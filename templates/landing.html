@@ -14,20 +14,22 @@
 
       <nav class="desktop-nav" aria-label="Navegação principal">
         <a href="#estudantes">Para estudantes</a>
-        <a href="#perfis-docentes">Perfis docentes</a>
+        <a href="#proposta">A proposta</a>
+        <a href="#em-coletivo">Em coletivo</a>
         <a href="#escolas">Para escolas</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
 
-      <a class="button button-primary header-cta" href="#como-funciona">Entrar <span aria-hidden="true">↗</span></a>
+      <span class="button button-primary header-cta" aria-disabled="true">Entrar</span>
       <details class="mobile-nav">
         <summary aria-label="Abrir menu de navegação"><span></span><span></span><span></span></summary>
         <nav aria-label="Navegação móvel">
           <a href="#estudantes">Para estudantes</a>
-          <a href="#perfis-docentes">Perfis docentes</a>
+          <a href="#proposta">A proposta</a>
+          <a href="#em-coletivo">Em coletivo</a>
           <a href="#escolas">Para escolas</a>
           <a href="#duvidas">Dúvidas</a>
-          <a href="#como-funciona">Entrar <span aria-hidden="true">↗</span></a>
+          <span class="mobile-nav-disabled" aria-disabled="true">Entrar</span>
         </nav>
       </details>
     </div>
@@ -42,7 +44,6 @@
           <p class="hero-lede">Um espaço para estudantes compartilharem como aprendem — e para escolas transformarem essas percepções em conversas e melhorias pedagógicas.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="#como-funciona">Entenda a proposta <span aria-hidden="true">↗</span></a>
-            <a class="text-link" href="#perfis-docentes">Conheça os perfis docentes <span aria-hidden="true">→</span></a>
           </div>
           <p class="trust-note"><span></span>Avaliações são pontos de partida para compreender experiências — não vereditos.</p>
         </div>
@@ -89,65 +90,37 @@
           </div>
         </div>
 
-        <div class="profile-scene" aria-label="Perfil docente">
-          <div class="profile-outline" aria-hidden="true"></div>
-          <article class="teacher-card">
-            <div class="teacher-head">
-              <div class="teacher-avatar" aria-hidden="true">LM</div>
-              <div class="teacher-ident"><h3>Luiza Martins</h3><p>Ciências · Ensino Fundamental</p></div>
-            </div>
-            <div class="rating-panel">
-              <div class="rating-main"><strong>4,2</strong><span class="stars" aria-hidden="true">★★★★★</span></div>
-              <div class="rating-label"><strong>Uma leitura entre várias</strong></div>
-            </div>
-            <p class="card-context">Uma nota oferece apenas um recorte. Conhecer o contexto e as diferentes dimensões ajuda a formar uma leitura mais cuidadosa.</p>
-            <div class="dimension-list" aria-label="Dimensões de avaliação">
-              <div class="dimension-row"><div><span>Clareza nas aulas</span><strong>4,3</strong></div><span class="bar-track"><i style="width:86%"></i></span></div>
-              <div class="dimension-row"><div><span>Espaço para dúvidas</span><strong>4,0</strong></div><span class="bar-track"><i style="width:80%"></i></span></div>
-              <div class="dimension-row"><div><span>Ritmo de aprendizagem</span><strong>4,5</strong></div><span class="bar-track"><i style="width:90%"></i></span></div>
-            </div>
+        <div class="reflection-scene">
+          <span class="reflection-orbit" aria-hidden="true"></span>
+          <article class="reflection-card">
+            <p>UM PONTO DE PARTIDA</p>
+            <h3>O que ajudou você a aprender hoje?</h3>
+            <span class="reflection-divider" aria-hidden="true"></span>
+            <p class="reflection-context">Cada experiência ganha sentido com contexto.</p>
           </article>
-          <span class="scene-sun" aria-hidden="true"></span>
+          <span class="reflection-accent" aria-hidden="true"></span>
         </div>
       </div>
     </section>
 
-    <section class="profiles-section section-pad" id="perfis-docentes">
-      <div class="site-container profiles-grid">
-        <div class="search-scene">
-          <div class="search-frame">
-            <div class="mock-browser">
-              <div class="mock-header">
-                <img class="mini-brand-mark" src="{% static 'img/logo-simbolo.png' %}" alt="">
-                <a href="#perfis-docentes">EXPLORAR PERFIS</a>
-              </div>
-              <div class="search-box">
-                <label class="sr-only" for="teacher-search">Buscar por disciplina ou nome</label>
-                <input id="teacher-search" type="search" placeholder="Busque por disciplina ou nome" readonly aria-readonly="true">
-                <button type="button" aria-label="Buscar por disciplina ou nome" disabled>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.2 4.2"></path></svg>
-                </button>
-              </div>
-              <a class="search-result" href="#principio">
-                <span class="question-mark" aria-hidden="true">?</span>
-                <span><strong>Uma consulta com contexto</strong><small>Perfis públicos para conhecer experiências</small></span>
-                <span class="result-arrow" aria-hidden="true">→</span>
-              </a>
-            </div>
+    <section class="proposal-section section-pad" id="proposta">
+      <div class="site-container proposal-grid">
+        <div class="proposal-card">
+          <p class="eyebrow"><span></span>UM OLHAR COM CONTEXTO</p>
+          <blockquote>Escutar com cuidado é o primeiro passo para compreender.</blockquote>
+          <div class="proposal-path" aria-label="Escutar, contextualizar e conversar">
+            <span>Escutar</span><i aria-hidden="true">→</i><span>Contextualizar</span><i aria-hidden="true">→</i><span>Conversar</span>
           </div>
-          <span class="search-decoration" aria-hidden="true">·</span>
         </div>
-
-        <div class="profiles-copy">
-          <p class="eyebrow"><span></span>ALÉM DA PRIMEIRA IMPRESSÃO</p>
-          <h2>Perfis públicos para conhecer, não para rotular.</h2>
-          <p class="section-lede">Os perfis docentes apresentam avaliações como parte de uma conversa maior sobre a experiência de aprender. Consulte as dimensões e considere que toda pontuação mostra só um recorte.</p>
+        <div class="proposal-copy">
+          <p class="eyebrow"><span></span>ALÉM DE UMA NOTA</p>
+          <h2>Uma experiência não cabe em um único número.</h2>
+          <p class="section-lede">As percepções ganham sentido quando vistas em seu contexto. A proposta da TRILHA é reconhecê-las como ponto de partida para conversas pedagógicas cuidadosas — sem transformar um recorte em rótulo.</p>
           <ul class="principle-list">
-            <li><span aria-hidden="true">↗</span>Veja as avaliações em relação ao que está sendo observado.</li>
-            <li><span aria-hidden="true">↗</span>Use a nota como referência inicial, nunca como retrato completo.</li>
-            <li><span aria-hidden="true">↗</span>Reconheça que contextos e experiências podem ser diferentes.</li>
+            <li><span aria-hidden="true">↗</span>Nenhuma avaliação conta sozinha toda a história.</li>
+            <li><span aria-hidden="true">↗</span>Experiências diferentes merecem ser consideradas.</li>
+            <li><span aria-hidden="true">↗</span>O contexto ajuda a abrir caminhos de reflexão.</li>
           </ul>
-          <a class="text-link context-link" href="#principio">Por que contexto importa? <span aria-hidden="true">→</span></a>
         </div>
       </div>
     </section>
@@ -161,6 +134,21 @@
         <figure class="quote-copy">
           <blockquote>“Uma nota é uma pergunta para aprofundar — não uma resposta definitiva sobre quem ensina.”</blockquote>
           <figcaption>Princípio de leitura da TRILHA. Não é um depoimento de estudante.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="collective-section section-pad" id="em-coletivo">
+      <div class="site-container collective-grid">
+        <div class="collective-copy">
+          <p class="eyebrow"><span></span>APRENDER É UM CAMINHO COMPARTILHADO</p>
+          <h2>Uma escola cresce quando diferentes experiências se encontram.</h2>
+          <p class="section-lede">Estudantes, educadores e equipes escolares vivem o cotidiano de maneiras próprias. A escuta ajuda a reconhecer essas perspectivas e a construir conversas com contexto, respeito e abertura para novos caminhos.</p>
+          <p class="collective-note"><span aria-hidden="true">✳</span>Mais do que buscar uma resposta única, importa compreender o que cada experiência pode ensinar.</p>
+        </div>
+        <figure class="collective-photo">
+          <img src="{% static 'img/escuta-coletiva.jpg' %}" alt="Professor conduz uma aula diante de estudantes em sala de aula." loading="lazy" decoding="async">
+          <figcaption>Foto de <a href="https://unsplash.com/@heyquilia" target="_blank" rel="noopener noreferrer">Quilia</a>, via <a href="https://unsplash.com/photos/zFSo6bnZJTw" target="_blank" rel="noopener noreferrer">Unsplash</a>.</figcaption>
         </figure>
       </div>
     </section>
@@ -212,7 +200,7 @@
         <div class="faq-list">
           <details class="faq-item"><summary>Uma nota define se um professor é bom?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Não. Uma avaliação é um ponto de partida para compreender experiências — não um veredito sobre quem ensina. O contexto e as diferentes dimensões ajudam a compor uma leitura mais cuidadosa.</p></details>
           <details class="faq-item"><summary>Para que servem as avaliações dos estudantes?<span class="faq-plus" aria-hidden="true">+</span></summary><p>As percepções podem compor uma visão mais ampla da experiência de aprendizagem e apoiar conversas pedagógicas e melhorias na escola.</p></details>
-          <details class="faq-item"><summary>O que encontro em um perfil docente?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Os perfis apresentam avaliações relacionadas a dimensões específicas. Toda pontuação mostra apenas um recorte, não um retrato completo de quem ensina.</p></details>
+          <details class="faq-item"><summary>Como as percepções devem ser interpretadas?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Como recortes de experiências que precisam ser considerados com contexto. Elas podem abrir conversas, mas não resumem uma aula nem definem quem ensina.</p></details>
           <details class="faq-item"><summary>Como a TRILHA trata as avaliações?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Como sinais para iniciar conversas respeitosas e contextualizadas, reconhecendo que diferentes experiências de aprendizagem podem coexistir.</p></details>
         </div>
       </div>
@@ -234,6 +222,16 @@
         <img class="brand-mark" src="{% static 'img/logo-texto.png' %}" alt="">
       </a>
       <p class="footer-signoff">Escuta respeitosa.<br>Aprendizagem em movimento.</p>
+    </div>
+    <div class="site-container footer-devs">
+      <h2>Desenvolvimento</h2>
+      <ul class="developer-list">
+        <li>Eduardo Vieira Roque</li>
+        <li>Gustavo Costa Trindade</li>
+        <li>Guilherme Vilares</li>
+        <li>Diogo Ferrata</li>
+        <li>Aron Maesta</li>
+      </ul>
     </div>
   </footer>
 {% endblock %}
