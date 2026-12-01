@@ -1,6 +1,6 @@
 # TRILHA — landing page
 
-Landing page em português brasileiro, servida por Django 5 com templates. O projeto não possui banco de dados de aplicação nem API; todas as imagens da página ficam no repositório em `static/img/`.
+Landing page em português brasileiro, servida por Django 5.2 com templates. Atualmente, este repositório não implementa o sistema interno, autenticação ou API; a especificação do produto está em `docs/SISTEMA_INTERNO.md`. A landing não possui banco de dados de aplicação, e suas imagens ficam no repositório em `static/img/`.
 
 ## Requisitos
 
@@ -9,11 +9,32 @@ Landing page em português brasileiro, servida por Django 5 com templates. O pro
 
 ## Executar localmente
 
+No Windows, usando PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python manage.py runserver
+```
+
+Em Linux ou macOS:
+
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python manage.py runserver
+```
+
+Se um ambiente virtual existente estiver quebrado ou apontar para uma instalação removida do Python, recrie-o. No Windows:
+
+```powershell
+if ($env:VIRTUAL_ENV) { deactivate }
+Remove-Item -Recurse -Force .venv
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
 Abra `http://127.0.0.1:8000/` no navegador. A página inicial é servida pela view `config.views.landing_page`.
@@ -37,9 +58,11 @@ manage.py              comandos Django
 config/                settings, URLs, view da landing e WSGI
 templates/base.html    metadados, fontes, CSS e estrutura comum
 templates/landing.html conteúdo da página
-static/src/input.css  fonte Tailwind e estilos da página
+static/src/input.css  fonte Tailwind e estilos da landing
 static/css/app.css    CSS compilado e versionado
 static/img/           logos e ilustração local
-docs/visuals.md       identidade visual e diretrizes
+docs/CONEXAO_SUPABASE.md conexão PostgreSQL, acesso e fluxo de migrations
+docs/IDENTIDADE_VISUAL.md identidade visual e diretrizes
+docs/SISTEMA_INTERNO.md especificação do sistema interno planejado
 requirements.txt      dependências Python fixadas
 ```
