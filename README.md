@@ -27,7 +27,7 @@ O ambiente local usa `config.settings.local`, carrega `.env` e exige a URL Postg
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-# copie .env.local.example para .env e preencha DATABASE_URL e BREVO_API_KEY sem expor os valores
+# copie .env.example para .env e preencha DATABASE_URL e BREVO_API_KEY sem expor os valores
 python manage.py check --settings=config.settings.local
 python manage.py test accounts --noinput --settings=config.settings.local
 python manage.py runserver

@@ -1,6 +1,6 @@
 .env
 .env.*
-!.env.local.example
+!.env.example
 !.env.render.example
 .venv/
 venv/
