@@ -42,9 +42,12 @@ public_url = urlparse(PUBLIC_BASE_URL)
 if public_url.scheme != "https" or not public_url.netloc:
     raise ImproperlyConfigured("PUBLIC_BASE_URL deve ser uma URL HTTPS pública.")
 
-if EMAIL_BACKEND == "accounts.email_backend.BrevoEmailBackend":
-    required_env("BREVO_API_KEY")
-    required_env("DEFAULT_FROM_EMAIL")
+if EMAIL_BACKEND != "accounts.email_backend.BrevoEmailBackend":
+    raise ImproperlyConfigured(
+        "EMAIL_BACKEND na produção deve ser accounts.email_backend.BrevoEmailBackend."
+    )
+required_env("BREVO_API_KEY")
+required_env("DEFAULT_FROM_EMAIL")
 
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

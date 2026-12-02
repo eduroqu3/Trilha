@@ -1,11 +1,13 @@
 import json
+import os
+import subprocess
+import sys
 from unittest.mock import patch
 from urllib import error
 
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives
-from django.test import override_settings
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from .email_backend import BrevoEmailBackend
@@ -130,6 +132,47 @@ class AuthenticationFlowTests(TestCase):
         self.assertEqual(self.school.deleted_by_id, self.user.pk)
         self.assertEqual(self.user.status, User.Status.DISABLED)
         self.assertTrue(AuditLog.objects.filter(action="school_deleted", actor=self.user, object_id=str(self.school.pk)).exists())
+
+
+class ProductionEmailSettingsTests(SimpleTestCase):
+    def import_production_settings(self, email_backend):
+        env = os.environ.copy()
+        env.update(
+            {
+                "DJANGO_SETTINGS_MODULE": "config.settings.production",
+                "DJANGO_SECRET_KEY": "synthetic-settings-secret",
+                "DATABASE_URL": "postgresql://synthetic:synthetic@localhost:5432/trilha_test",
+                "ALLOWED_HOSTS": "trilhaatual.onrender.com",
+                "CSRF_TRUSTED_ORIGINS": "https://trilhaatual.onrender.com",
+                "EMAIL_BACKEND": email_backend,
+                "BREVO_API_KEY": "synthetic-brevo-key",
+                "DEFAULT_FROM_EMAIL": "TRILHA <no-reply@example.com>",
+                "PUBLIC_BASE_URL": "https://trilhaatual.onrender.com",
+            }
+        )
+        return subprocess.run(
+            [sys.executable, "-c", "import config.settings.production"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_production_accepts_brevo_backend(self):
+        result = self.import_production_settings(
+            "accounts.email_backend.BrevoEmailBackend"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_production_rejects_smtp_backend(self):
+        result = self.import_production_settings(
+            "django.core.mail.backends.smtp.EmailBackend"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "EMAIL_BACKEND na produção deve ser accounts.email_backend.BrevoEmailBackend.",
+            result.stderr,
+        )
 
 
 class _FakeResponse:
