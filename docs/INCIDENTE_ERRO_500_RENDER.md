@@ -128,4 +128,8 @@ Validações locais após a alteração:
 - `check` passou; `check --deploy` mantém somente os avisos esperados do ambiente local;
 - a autenticação local anterior com POST de login seguido de `/conta/painel/` retornou HTTP 200.
 
-Ainda falta publicar esta última correção, aguardar o auto-deploy e repetir a navegação manual no Render, incluindo as rotas autenticadas. Até essa verificação, o login hospedado não deve ser considerado confirmado como corrigido.
+### Resultado no Render
+
+O commit `ed23e2c` foi publicado em `origin/master` e o auto-deploy do serviço `TrilhaAtual` terminou com status `live`. O login manual com `coordenacao1@teste.trilha.local` e a senha sintética padrão redirecionou para `/conta/painel/` sem erro 500.
+
+As seguintes rotas foram abertas manualmente após a autenticação, sem submeter alterações: `/conta/painel/`, `/conta/perfil/`, `/conta/perfil/senha/`, `/conta/escola/` e `/conta/convidar/`. O logout em `/conta/sair/` foi confirmado e redirecionou para `/`. A landing pública também retornou normalmente. A consulta de logs do Render no intervalo do teste não encontrou registros com status 500.
