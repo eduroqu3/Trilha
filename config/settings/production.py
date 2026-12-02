@@ -1,5 +1,7 @@
 """Configurações para o Web Service de produção no Render."""
 
+import socket
+
 from .base import *  # noqa: F403,F401
 
 DEBUG = False
@@ -20,6 +22,13 @@ DATABASES = {
         ssl_require=True,
     )
 }
+try:
+    DATABASES["default"].setdefault("OPTIONS", {})["hostaddr"] = socket.gethostbyname(
+        DATABASES["default"]["HOST"]
+    )
+except (OSError, KeyError):
+    # Alguns ambientes só fornecem resolução IPv6; nesse caso o driver usa HOST.
+    pass
 
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 if not CSRF_TRUSTED_ORIGINS:

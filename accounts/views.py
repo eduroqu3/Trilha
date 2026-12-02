@@ -1,12 +1,11 @@
 import hashlib
-import logging
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
-from django.db import DatabaseError, transaction
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -17,7 +16,6 @@ from .models import Invitation, School
 from .utils import create_invitation, log_event, send_invitation_email
 
 User = get_user_model()
-logger = logging.getLogger(__name__)
 
 
 def login_view(request):
@@ -31,10 +29,7 @@ def login_view(request):
             form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
         else:
             login(request, user)
-            try:
-                log_event("login", actor=user, object_type="user", object_id=user.pk)
-            except DatabaseError:
-                logger.exception("Falha ao registrar auditoria do login do usuário %s", user.pk)
+            log_event("login", actor=user, object_type="user", object_id=user.pk)
             return redirect(request.GET.get("next") or "accounts:dashboard")
     return render(request, "accounts/login.html", {"form": form})
 
