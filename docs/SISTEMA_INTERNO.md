@@ -2,7 +2,7 @@
 
 ## Objetivo e estado
 
-Apoiar ciclos de escuta pedagógica: percepções de estudantes ajudam escolas e educadores a refletir sobre a experiência de aprendizagem. **Estado atual:** o repositório implementa a landing page; autenticação, API e sistema interno ainda são requisitos, não funcionalidades disponíveis.
+Apoiar ciclos de escuta pedagógica: percepções de estudantes ajudam escolas e educadores a refletir sobre a experiência de aprendizagem. **Estado atual:** o repositório implementa landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas e resultados ainda são requisitos em implementação.
 
 ## Papéis e fluxos
 
@@ -19,6 +19,7 @@ Fluxo principal: coordenação configura questionários e ciclos → estudantes 
 - Autenticação por email e senha; senhas usam o hash seguro do Django. Recuperação envia link de uso único e validade limitada. A resposta não revela se o email está cadastrado.
 - Contas distinguem convite pendente, ativa e desativada. Ações autorizadas podem reenviar convite, suspender, desativar ou reativar; desativar bloqueia acesso sem apagar automaticamente o histórico necessário.
 - Email transacional configurável para convites, verificação, recuperação e avisos de ciclos/prazos/resultados. Mensagens não incluem respostas ou dados sensíveis; logs registram apenas estado de envio/falha, sem credenciais nem conteúdo sensível.
+- A implementação prevista usa Resend pela API HTTPS através de um backend de email Django. Detalhes estão em `docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`.
 
 ## Gestão, privacidade e auditoria
 
@@ -31,5 +32,7 @@ Fluxo principal: coordenação configura questionários e ciclos → estudantes 
 
 - Ações do sistema devem atualizar a área pertinente sem recarga completa. Exiba carregamento, sucesso e erro de forma acessível; preserve teclado e feedback não dependente só de cor/animação.
 - O servidor sempre valida sessão, permissões, dados e CSRF.
-- Stack prevista: Python 3.12, Django 5.2, templates Django, HTML/CSS/JavaScript, Tailwind CSS 4.3.5, Gunicorn e WhiteNoise.
-- Banco PostgreSQL no projeto Supabase **Trilha**, via `DATABASE_URL`. `.env` local é ignorado pelo Git; produção usa cofre de segredos. Migrations Django versionadas são a fonte de verdade. Detalhes de conexão/operação: `docs/CONEXAO_SUPABASE.md`.
+- Stack: Python 3.12, Django 5.2, templates Django, HTML/CSS/JavaScript, Tailwind CSS 4.3.5, Gunicorn e WhiteNoise.
+- Hospedagem inicial prevista: Render Web Service. Banco: PostgreSQL no projeto Supabase **Trilha**, via `DATABASE_URL`.
+- O Render gratuito é para protótipo/homologação e possui limitações de inatividade, filesystem e uso. A operação de produção será reavaliada antes da publicação.
+- Migrations Django versionadas são a fonte de verdade. O plano de pastas, schema, deploy, variáveis e responsabilidades das bibliotecas está em `docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`.

@@ -1,11 +1,25 @@
-# TRILHA — landing page
+# TRILHA — sistema de escuta pedagógica
 
-Landing page em português brasileiro, servida por Django 5.2. Atualmente, este repositório não implementa sistema interno, autenticação ou API; os requisitos do produto estão em `docs/SISTEMA_INTERNO.md`. A landing não usa banco de dados de aplicação; imagens ficam em `static/img/`.
+Aplicação Django em português brasileiro para apoiar ciclos de escuta pedagógica. O repositório já contém landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas agregadas e devolutivas ainda estão em implementação conforme [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md).
+
+## Stack
+
+- Python 3.12
+- Django 5.2
+- Templates Django, HTML, CSS e JavaScript
+- Tailwind CSS 4.3.5
+- PostgreSQL no Supabase Trilha via `DATABASE_URL`
+- Gunicorn e WhiteNoise para produção
+- Render como hospedagem inicial
+- Resend via API HTTPS para emails transacionais
+
+O planejamento consolidado de pastas, banco, deploy, variáveis e email está em [`docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`](docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md).
 
 ## Requisitos
 
 - Python 3.12
 - Dependências fixadas em `requirements.txt`
+- `.env` local baseado em `.env.example`
 
 ## Executar localmente
 
@@ -27,11 +41,11 @@ python -m pip install -r requirements.txt
 python manage.py runserver
 ```
 
-Se o ambiente virtual estiver quebrado ou apontar para um Python removido, recrie `.venv` e reinstale `requirements.txt`. Abra `http://127.0.0.1:8000/`; a página inicial é servida por `config.views.landing_page`.
+Abra `http://127.0.0.1:8000/`. O backend local usa o email de console quando configurado, portanto mensagens são exibidas no terminal e não enviadas a destinatários reais.
 
 ## CSS
 
-`static/css/app.css` é o arquivo compilado, versionado e servido pelo Django; a fonte é `static/src/input.css`. Para regenerar o CSS, baixe o executável standalone Tailwind CSS v4.3.5 apropriado ao sistema na [página oficial de releases](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5). Exemplo para Linux x86_64, sem Node.js:
+`static/css/app.css` é o arquivo compilado, versionado e servido pelo Django; a fonte é `static/src/input.css`. Para regenerar o CSS, use o executável standalone Tailwind CSS v4.3.5 apropriado ao sistema. Exemplo para Linux x86_64:
 
 ```bash
 curl -fL https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64 -o /tmp/tailwindcss
@@ -39,11 +53,23 @@ chmod +x /tmp/tailwindcss
 /tmp/tailwindcss -i static/src/input.css -o static/css/app.css --minify
 ```
 
+## Produção
+
+O deploy previsto usa Render Web Service. O build coleta estáticos e aplica migrations revisadas; o processo web inicia com Gunicorn:
+
+```bash
+pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate --noinput
+gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+```
+
+O banco continua no projeto Supabase Trilha. Segredos ficam nas variáveis de ambiente da hospedagem; nunca versione `.env` preenchido ou credenciais.
+
 ## Documentação
 
-Consulte apenas o guia pertinente à tarefa:
+Consulte somente o guia pertinente:
 
-- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): requisitos do produto e estado de implementação.
+- [`docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`](docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md): arquitetura final prevista, banco, hospedagem, build, variáveis e email.
+- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): requisitos, papéis, fluxos, privacidade e estado do produto.
 - [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, design, acessibilidade e tom de voz.
-- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): conexão PostgreSQL/Django, migrations e limites de operação.
-- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, configuração e instruções do agente.
+- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e conexão Django.
+- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, ambiente, deploy e regras de operação.
