@@ -3,7 +3,7 @@ services:
     name: trilha
     runtime: python
     buildCommand: bash build.sh
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.production
@@ -18,7 +18,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_CONN_MAX_AGE
-        value: "60"
+        value: "300"
       - key: EMAIL_BACKEND
         value: django.core.mail.backends.console.EmailBackend
       - key: DEFAULT_FROM_EMAIL

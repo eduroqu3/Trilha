@@ -77,6 +77,7 @@ LOGGING = {
     "loggers": {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "accounts": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "accounts.auth_timing": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 WSGI_APPLICATION = "config.wsgi.application"

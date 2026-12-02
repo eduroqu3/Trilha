@@ -1,4 +1,6 @@
 import hashlib
+import logging
+import time
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
@@ -16,21 +18,53 @@ from .models import Invitation, School
 from .utils import create_invitation, log_event, send_invitation_email
 
 User = get_user_model()
+auth_timing_logger = logging.getLogger("accounts.auth_timing")
 
 
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
+    started_at = time.perf_counter()
     form = LoginForm(request, data=request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.get_user()
-        if not user.can_authenticate():
-            log_event("login", actor=user, object_type="user", object_id=user.pk, result="blocked")
-            form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
+    if request.method == "POST":
+        validation_started_at = time.perf_counter()
+        is_valid = form.is_valid()
+        validation_ms = (time.perf_counter() - validation_started_at) * 1000
+        if is_valid:
+            user = form.get_user()
+            if not user.can_authenticate():
+                audit_started_at = time.perf_counter()
+                log_event("login", actor=user, object_type="user", object_id=user.pk, result="blocked")
+                audit_ms = (time.perf_counter() - audit_started_at) * 1000
+                form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
+                outcome = "blocked"
+            else:
+                login_started_at = time.perf_counter()
+                login(request, user)
+                login_ms = (time.perf_counter() - login_started_at) * 1000
+                audit_started_at = time.perf_counter()
+                log_event("login", actor=user, object_type="user", object_id=user.pk)
+                audit_ms = (time.perf_counter() - audit_started_at) * 1000
+                total_ms = (time.perf_counter() - started_at) * 1000
+                auth_timing_logger.info(
+                    "login_timing outcome=success validation_ms=%.1f login_ms=%.1f audit_ms=%.1f total_ms=%.1f",
+                    validation_ms,
+                    login_ms,
+                    audit_ms,
+                    total_ms,
+                )
+                return redirect(request.GET.get("next") or "accounts:dashboard")
         else:
-            login(request, user)
-            log_event("login", actor=user, object_type="user", object_id=user.pk)
-            return redirect(request.GET.get("next") or "accounts:dashboard")
+            outcome = "invalid"
+            audit_ms = 0.0
+        total_ms = (time.perf_counter() - started_at) * 1000
+        auth_timing_logger.info(
+            "login_timing outcome=%s validation_ms=%.1f audit_ms=%.1f total_ms=%.1f",
+            outcome,
+            validation_ms,
+            audit_ms,
+            total_ms,
+        )
     return render(request, "accounts/login.html", {"form": form})
 
 
