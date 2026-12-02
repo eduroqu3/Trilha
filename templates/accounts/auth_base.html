@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+{% block content %}
+<main class="auth-shell">
+  <a class="skip-link" href="#auth-content">Ir para o conteúdo</a>
+  <a class="auth-brand" href="{% url 'home' %}" aria-label="Voltar para a página inicial"><img src="{% static 'img/logo-completo.png' %}" alt="TRILHA"></a>
+  <section class="auth-layout" id="auth-content">
+    <div class="auth-intro"><p class="eyebrow"><span></span>ESPAÇO INTERNO</p><h1>{% block heading %}Um caminho de cada vez.{% endblock %}</h1><p>{% block intro %}Acesse a TRILHA para continuar sua conversa com a escola.{% endblock %}</p></div>
+    <div class="auth-card">
+      {% if messages %}<div class="messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+      {% block card %}{% endblock %}
+    </div>
+  </section>
+</main>
+{% endblock %}

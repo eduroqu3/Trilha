@@ -1,0 +1,5 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Seu acesso — TRILHA{% endblock %}
+{% block heading %}Este é o seu ponto de partida.{% endblock %}
+{% block intro %}A TRILHA reconhece o contexto de cada pessoa para mostrar apenas o que faz sentido para seu percurso.{% endblock %}
+{% block card %}<p class="eyebrow"><span></span>ACESSO AUTENTICADO</p><h2>Você está entrando como</h2><p class="role-label">{{ profile.get_role_display }}</p><p class="form-lede">Olá, {{ profile.get_full_name|default:profile.email }}. Esta área inicial é temporária.</p><div class="dashboard-actions"><a class="button button-primary" href="{% url 'accounts:profile' %}">Meu perfil <span aria-hidden="true">↗</span></a>{% if profile.role == 'coordinator' %}<a class="auth-link" href="{% url 'accounts:invite' %}">Convidar alguém →</a>{% if profile.school and profile.school.created_by_id == profile.pk and profile.school.is_active %}<a class="auth-link" href="{% url 'accounts:school' %}">Escola →</a>{% endif %}{% endif %}<form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="auth-link button-reset" type="submit">Sair →</button></form></div>{% endblock %}

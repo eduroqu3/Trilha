@@ -20,7 +20,7 @@
         <a href="#duvidas">Dúvidas</a>
       </nav>
 
-      <span class="button button-primary header-cta" aria-disabled="true">Entrar</span>
+      <a class="button button-primary header-cta" href="{% url 'accounts:login' %}">Entrar</a>
       <details class="mobile-nav">
         <summary aria-label="Abrir menu de navegação"><span></span><span></span><span></span></summary>
         <nav aria-label="Navegação móvel">
@@ -29,7 +29,7 @@
           <a href="#em-coletivo">Em coletivo</a>
           <a href="#escolas">Para escolas</a>
           <a href="#duvidas">Dúvidas</a>
-          <span class="mobile-nav-disabled" aria-disabled="true">Entrar</span>
+          <a href="{% url 'accounts:login' %}">Entrar</a>
         </nav>
       </details>
     </div>
