@@ -4,6 +4,8 @@
 
 - Gunicorn foi adicionado ao `requirements.txt` e o WSGI de produção usa `config.settings.production`.
 - WhiteNoise foi adicionado ao `requirements.txt`, incluído no middleware e configurado com `CompressedManifestStaticFilesStorage` em produção.
+- Python foi fixado em `3.12.11` no arquivo `.python-version`, evitando que o Render escolha automaticamente Python 3.14.
+- `psycopg[binary]` está fixado em `3.2.13`, versão compatível com o ambiente Python definido para o deploy.
 - As configurações foram separadas em:
   - `config/settings/base.py`: configuração compartilhada.
 - `config/settings/local.py`: `.env`, debug, PostgreSQL Supabase obrigatório, email de console e armazenamento estático simples.
