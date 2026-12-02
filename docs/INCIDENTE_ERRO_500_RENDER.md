@@ -104,3 +104,24 @@ python manage.py runserver
 ```
 
 Acesse `http://127.0.0.1:8000/`. O ambiente local exige `DATABASE_URL`; não usar SQLite para os testes deste projeto.
+
+
+## Incidente adicional — erro 500 após autenticação
+
+### Reprodução e diagnóstico
+
+Em 02/12/2026, o login manual com a conta sintética de coordenação reproduziu `POST /conta/entrar/` com HTTP 500 no Render. O deploy ativo era o commit `c15cc33`. Os logs de acesso não continham traceback da exceção.
+
+O fluxo local, usando o PostgreSQL do projeto Supabase Trilha, autenticou a mesma conta e redirecionou corretamente para `/conta/painel/`. O banco autorizado também foi conferido somente por leitura: as tabelas de usuários, escolas, auditoria e sessões existiam, e as migrações `accounts.0001` e `accounts.0002` estavam aplicadas.
+
+### Correção aplicada
+
+O registro de auditoria do login passou a capturar `DatabaseError` e registrar a exceção no log do servidor sem interromper a autenticação. Assim, uma indisponibilidade isolada do `AuditLog` não transforma o login em erro 500; a sessão e o redirecionamento continuam funcionando. Foi incluído teste focado para esse comportamento.
+
+Validações locais após a alteração:
+
+- 8 testes de `accounts` passaram usando banco de testes PostgreSQL.
+- `check` e `collectstatic` passaram.
+- POST de login seguido de `/conta/painel/` retornou HTTP 200.
+
+O commit e o novo deploy Render ainda devem ser verificados após o push, incluindo a navegação manual das rotas autenticadas.

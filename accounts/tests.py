@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 from django.core import mail
+from django.db import DatabaseError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -27,6 +30,12 @@ class AuthenticationFlowTests(TestCase):
         response = self.client.post(reverse("accounts:login"), {"username": self.user.email, "password": "SenhaSegura123!"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "não está ativa ou foi desativada")
+
+    @patch("accounts.views.log_event", side_effect=DatabaseError("auditoria indisponível"))
+    def test_login_continues_when_audit_log_fails(self, mocked_log_event):
+        response = self.client.post(reverse("accounts:login"), {"username": self.user.email, "password": "SenhaSegura123!"})
+        self.assertRedirects(response, reverse("accounts:dashboard"))
+        mocked_log_event.assert_called_once()
 
     def test_initial_registration_creates_school_and_coordinator(self):
         response = self.client.post(reverse("accounts:register"), {"school_name": "Nova Escola", "first_name": "Bia", "last_name": "Lima", "email": "bia@example.com", "password": "SenhaSegura123!", "password_confirm": "SenhaSegura123!"})
