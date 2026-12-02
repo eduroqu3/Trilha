@@ -1,11 +1,11 @@
 # TRILHA — landing page
 
-Landing page em português brasileiro, servida por Django 5.2 com templates. Atualmente, este repositório não implementa o sistema interno, autenticação ou API; a especificação do produto está em `docs/SISTEMA_INTERNO.md`. A landing não possui banco de dados de aplicação, e suas imagens ficam no repositório em `static/img/`.
+Landing page em português brasileiro, servida por Django 5.2. Atualmente, este repositório não implementa sistema interno, autenticação ou API; os requisitos do produto estão em `docs/SISTEMA_INTERNO.md`. A landing não usa banco de dados de aplicação; imagens ficam em `static/img/`.
 
 ## Requisitos
 
 - Python 3.12
-- Dependência Python listada e fixada em `requirements.txt`
+- Dependências fixadas em `requirements.txt`
 
 ## Executar localmente
 
@@ -27,21 +27,11 @@ python -m pip install -r requirements.txt
 python manage.py runserver
 ```
 
-Se um ambiente virtual existente estiver quebrado ou apontar para uma instalação removida do Python, recrie-o. No Windows:
+Se o ambiente virtual estiver quebrado ou apontar para um Python removido, recrie `.venv` e reinstale `requirements.txt`. Abra `http://127.0.0.1:8000/`; a página inicial é servida por `config.views.landing_page`.
 
-```powershell
-if ($env:VIRTUAL_ENV) { deactivate }
-Remove-Item -Recurse -Force .venv
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
+## CSS
 
-Abra `http://127.0.0.1:8000/` no navegador. A página inicial é servida pela view `config.views.landing_page`.
-
-## Compilar o CSS
-
-O arquivo compilado `static/css/app.css` é versionado e servido diretamente pelo Django. Para regenerá-lo, baixe o executável standalone Tailwind CSS v4.3.5 adequado ao seu sistema operacional da [página oficial de releases](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5). O exemplo abaixo usa Linux x86_64 e não requer Node.js:
+`static/css/app.css` é o arquivo compilado, versionado e servido pelo Django; a fonte é `static/src/input.css`. Para regenerar o CSS, baixe o executável standalone Tailwind CSS v4.3.5 apropriado ao sistema na [página oficial de releases](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5). Exemplo para Linux x86_64, sem Node.js:
 
 ```bash
 curl -fL https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64 -o /tmp/tailwindcss
@@ -49,20 +39,11 @@ chmod +x /tmp/tailwindcss
 /tmp/tailwindcss -i static/src/input.css -o static/css/app.css --minify
 ```
 
-A fonte do CSS está em `static/src/input.css`; ela inclui os tokens de tema e os estilos da landing. As fontes Fraunces e Manrope são carregadas pelo Google Fonts. O menu e as perguntas frequentes usam elementos HTML nativos, sem JavaScript de interação.
+## Documentação
 
-## Estrutura
+Consulte apenas o guia pertinente à tarefa:
 
-```text
-manage.py              comandos Django
-config/                settings, URLs, view da landing e WSGI
-templates/base.html    metadados, fontes, CSS e estrutura comum
-templates/landing.html conteúdo da página
-static/src/input.css  fonte Tailwind e estilos da landing
-static/css/app.css    CSS compilado e versionado
-static/img/           logos e ilustração local
-docs/CONEXAO_SUPABASE.md conexão PostgreSQL, acesso e fluxo de migrations
-docs/IDENTIDADE_VISUAL.md identidade visual e diretrizes
-docs/SISTEMA_INTERNO.md especificação do sistema interno planejado
-requirements.txt      dependências Python fixadas
-```
+- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): requisitos do produto e estado de implementação.
+- [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, design, acessibilidade e tom de voz.
+- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): conexão PostgreSQL/Django, migrations e limites de operação.
+- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, configuração e instruções do agente.

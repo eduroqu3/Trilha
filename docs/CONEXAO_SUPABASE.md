@@ -1,54 +1,36 @@
-# Conexão do TRILHA ao Supabase
+# Supabase e banco de dados Django
 
-## Projeto selecionado
+## Projeto e limites
 
-A conexão solicitada aponta ao projeto Supabase **Trilha**:
+A aplicação TRILHA usa o projeto Supabase **Trilha**: ref `jgslsdtuzocjldwxnztw`, região `sa-east-1`, API `https://jgslsdtuzocjldwxnztw.supabase.co` e PostgreSQL direto em `db.jgslsdtuzocjldwxnztw.supabase.co:5432`.
 
-- Project ref: `jgslsdtuzocjldwxnztw`
-- Região: `sa-east-1`
-- API URL: `https://jgslsdtuzocjldwxnztw.supabase.co`
-- Host PostgreSQL direto: `db.jgslsdtuzocjldwxnztw.supabase.co:5432`
-- Banco padrão: `postgres`; engine PostgreSQL 17.12
-- Estado observado em 01/12/2026: `ACTIVE_HEALTHY`; schema `public` sem tabelas e sem migrations registradas.
+Use somente esse projeto; nunca consulte ou altere `trilha-dev` nem qualquer outro projeto sem autorização explícita. Estado registrado em 01/12/2026: PostgreSQL 17.12 ativo, sem tabelas ou migrations. É apenas um retrato daquela data; confira o estado atual antes de depender dele.
 
-Somente este projeto está no escopo desta conexão. Não consultar, usar ou alterar qualquer outro projeto Supabase sem autorização explícita do usuário. Testes de integração devem usar um ambiente isolado e aprovado.
+## Conexão da aplicação
 
-## Como a aplicação se conecta
+O fluxo é **Django → PostgreSQL**, por `DATABASE_URL`; a aplicação não usa chave Supabase no frontend. `config/settings.py` carrega `.env` com `python-dotenv`, interpreta a URL com `dj-database-url`, usa `psycopg` com SSL e configura `DATABASE_CONN_MAX_AGE` (padrão: 60 s). Sem URL, o backend `dummy` permite apenas servir a landing; não oferece persistência nem funcionalidades internas.
 
-O fluxo de runtime é **Django → PostgreSQL do Supabase**. A aplicação usa a ORM do Django e a variável `DATABASE_URL`; não usa uma chave da API Supabase como senha do PostgreSQL e não acessa o banco pelo navegador.
+Copie `.env.example` para `.env` e substitua o placeholder pela URL obtida em **Supabase Dashboard → Trilha → Connect**. `.env` é ignorado pelo Git. Nunca revele, imprima, registre em logs, versione ou envie a URL preenchida ou outros segredos. Em produção, use o cofre de segredos da plataforma.
 
-`config/settings.py` carrega o `.env` local com `python-dotenv`. Se `DATABASE_URL` estiver definido, `dj-database-url` interpreta a URL, o driver `psycopg` conecta ao PostgreSQL e o SSL é exigido. O tempo de reutilização das conexões é configurável por `DATABASE_CONN_MAX_AGE` (padrão: 60 segundos). Sem URL, permanece o backend `dummy` apenas para que a landing estática atual continue funcionando; esse modo não permite persistir dados nem executar funcionalidades internas.
+A conexão direta requer acesso IPv6. Em rede somente IPv4, use a URL do pooler em modo **Session**; para servidor Django persistente, evite o modo **Transaction**. Exija SSL e codifique caracteres reservados da senha para URL.
 
-O arquivo `.env.example` contém apenas um modelo de URL, sem senha real. Copie-o para `.env` e substitua o placeholder pela string de conexão obtida em **Supabase Dashboard → projeto Trilha → Connect**. `.env` já é ignorado pelo Git. Nunca coloque a URL preenchida em commits, tickets ou código de frontend.
+## Acesso do assistente e verificações
 
-A URL direta do exemplo funciona quando o ambiente cliente alcança o endpoint IPv6 (ou se o projeto tiver conectividade IPv4 habilitada). Se a máquina/rede for apenas IPv4, copie do painel **Connect** a URL do pooler em modo **Session**. Para o servidor Django persistente, use conexão direta ou session pooler; o pooler **Transaction** é voltado a conexões curtas/serverless. Use SSL. Senhas com caracteres reservados precisam estar codificadas para URL.
+O conector Supabase MCP do assistente é separado da `DATABASE_URL` do Django. Ele não revela a senha do banco; permissões disponíveis dependem da conexão autorizada. Consultas devem ler apenas as colunas necessárias, incluir `LIMIT` e paginar resultados extensos. Prefira leitura para diagnóstico.
 
-## Verificação da conexão
-
-`manage.py check` valida a configuração Django, mas não prova que o banco aceitou a senha. Depois de preencher `.env`, esta chamada abre uma conexão real, sem gravar dados:
+`manage.py check` valida a configuração Django, não a conexão ao banco. Para testar a conexão real, sem escrita, com `.env` já configurado:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py shell -c "from django.db import connection; connection.ensure_connection(); print('Conectado:', connection.vendor)"
 ```
 
-Na verificação inicial, a consulta de leitura do conector confirmou comunicação com o PostgreSQL 17.12 do projeto `Trilha`. A conexão **do processo Django local** ainda depende de `DATABASE_URL` com a senha do banco; essa senha não é fornecida pelo conector Supabase e não está no repositório.
+A última verificação registrada via conector confirmou PostgreSQL 17.12; isso não substitui um teste do processo Django local.
 
-## Schema, migrations e testes
+## Schema, testes e operações
 
-- Modelos novos ou alterados devem gerar migrations Django (`python manage.py makemigrations`); revisar e versionar os arquivos de migration junto com o código.
-- Aplicar migrations só no ambiente de desenvolvimento escolhido (`python manage.py migrate`) e verificar os resultados pela aplicação.
-- Migrations Django versionadas são a fonte de verdade do schema. Operações DDL manuais pelo MCP (`apply_migration`) exigem atualizar/sincronizar a história de migrations do Django para evitar drift.
-- Executar testes de integração em uma base isolada, com dados sintéticos. Não usar uma base com dados reais de estudantes para testes; não copiar dados de produção para desenvolvimento.
-- Antes de aplicar mudanças em ambiente de produção, revisar o plano, impacto, backup e possibilidade de reversão.
+- Models e migrations Django versionadas são a fonte de verdade do schema. Revise e versione migrations geradas por `makemigrations`.
+- Aplique migrations (`migrate`) somente no ambiente autorizado para a tarefa. DDL via Supabase MCP precisa ser refletido na história de migrations Django para evitar divergência.
+- Testes de integração usam banco isolado e dados sintéticos; nunca copie dados reais de estudantes para desenvolvimento.
+- Antes de uma mudança em produção, exija autorização explícita e revise impacto, backup e reversão.
 
-## Como o assistente acessa o Supabase
-
-O assistente usa o conector **Supabase MCP** autorizado nesta sessão, separado das credenciais de runtime da aplicação. Esse conector permitiu localizar o projeto e executar uma consulta de leitura para confirmar o serviço. As ferramentas disponíveis incluem listar projetos/organizações, consultar status e metadados, listar tabelas e migrations, executar SQL e aplicar migrations. Também há operações de projeto/branch, como criar projeto (escolhendo a organização e confirmando qualquer custo), pausar/restaurar projeto e gerenciar branches.
-
-- Consultas de leitura devem selecionar somente as colunas necessárias e incluir `LIMIT`; resultados grandes devem ser paginados.
-- `execute_sql` é para consultas e operações DML pontuais; DDL deve usar `apply_migration` e ainda ser refletido em migrations Django.
-- O token de autorização do conector é gerenciado pela sessão e não é salvo neste repositório nem repassado à aplicação.
-- O conector não revelou a senha do banco. Para a aplicação Django conectar diretamente, o proprietário do projeto precisa preencher `DATABASE_URL` em `.env` ou no cofre de segredos da implantação.
-- Acesso para criar/provisionar projetos depende das organizações e permissões conectadas; criação com custo requer seleção de organização e confirmação do valor. O conector não equivale a acesso irrestrito à conta, faturamento ou gestão de credenciais pessoais.
-
-Documentação oficial: [conectar aplicações ao PostgreSQL Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres) e [conectar com SSL](https://supabase.com/docs/guides/database/psql).
+Referências: [conectar ao PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres) · [SSL](https://supabase.com/docs/guides/database/psql)

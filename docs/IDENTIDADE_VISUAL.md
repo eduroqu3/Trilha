@@ -1,104 +1,38 @@
-# TRILHA — Identidade Visual & Diretrizes de Design.
+# Identidade visual TRILHA
 
-Este documento é a fonte da verdade para qualquer alteração visual no projeto TRILHA. Ele deve ser consultado antes de qualquer mudança em templates, CSS ou novos componentes.
+Fonte de referência para alterações em templates, CSS, componentes e imagens.
 
----
+## Marca e cores
 
-## 1. Logotipo Oficial
+Use os PNGs existentes em `static/img/`; não distorça, recolora ou recrie o logotipo. A versão horizontal é padrão no cabeçalho e rodapé; o símbolo isolado serve para favicon e usos compactos; o wordmark pode ser usado quando o símbolo já estiver presente.
 
-O logotipo é composto por **símbolo + wordmark**. As imagens .png em /static/img devem ser utilizadas como logotipo oficial em todo o projeto.
-
-### Versões
-- **Horizontal (completo):** símbolo + "Trilha." — uso padrão no header e footer.
-- **Símbolo isolado:** círculo com arcos verde-escuro e "v" mostarda — uso em favicon, avatar, marcas d'água, miniaturas.
-- **Wordmark isolado:** "Trilha." em serifa verde-escuro com ponto mostarda — uso em contextos onde o símbolo já está presente.
-
----
-
-## 2. Paleta de Cores
-
-| Token | Hex | Uso |
+| Token | Cor | Uso principal |
 |---|---|---|
-| `--cream` | `#FAF6EE` | Fundo principal, texto sobre verde |
-| `--sand` | `#F0E9DA` | Seções alternadas, faixas |
-| `--deep` | `#216B58` | Marca, CTAs primários, títulos de destaque |
-| `--dark` | `#243A31` | Texto principal, títulos |
-| `--pale` | `#DCE8D4` | Fundos de cartões, ícones, destaques suaves |
-| `--sage` | `#9DBBA1` | Barras decorativas, elementos secundários |
-| `--mustard` | `#E6A447` | Acentos, traços de rótulo, ponto da marca, foco |
-| `--muted` | `#718078` | Texto de apoio, legendas |
-| `--line` | `#D7D2C7` | Divisórias finas |
-| `--white` | `#FFFDF8` | Cartões, superfícies elevadas |
+| `--cream` | `#FAF6EE` | Fundo principal e texto sobre verde |
+| `--sand` | `#F0E9DA` | Seções e faixas alternadas |
+| `--deep` | `#216B58` | Marca, títulos de destaque e CTA primário |
+| `--dark` | `#243A31` | Texto e títulos principais |
+| `--pale` | `#DCE8D4` | Cartões e realces suaves |
+| `--sage` | `#9DBBA1` | Elementos secundários |
+| `--mustard` | `#E6A447` | Acento, foco e ponto da marca; nunca fundo dominante |
+| `--muted` | `#718078` | Texto de apoio |
+| `--line` | `#D7D2C7` | Divisórias |
+| `--white` | `#FFFDF8` | Superfícies elevadas |
 
-**Regra:** verde profundo é a cor de marca; mostarda é sempre **acento**, nunca fundo dominante.
+## Tipografia e composição
 
----
+- **Fraunces** (400, itálico para ênfase): títulos, citações e números de destaque. Não usar em navegação ou botões.
+- **Manrope** (400, 500, 600, 700): corpo, navegação, botões e legendas. Não usar em títulos display.
+- Títulos: `letter-spacing: -.047em`, `line-height: 0.99–1.1`. Corpo: 14–15 px, `line-height: 1.65–1.9`. Microtexto: 8–11 px, maiúsculas e tracking `0.14–0.16em`.
+- Container: `min(100% - 56px, 1192px)` em desktop, margens laterais de 20 px em mobile e 16 px até 420 px. Seções usam espaçamento vertical generoso (`clamp(78px, 9vw, 125px)`).
+- Prefira duas colunas no desktop e empilhamento mobile que preserve a ordem narrativa. Botões e cartões têm raio máximo de 3 px. Sombras são planas, deslocadas e sem blur difuso.
 
-## 3. Tipografia
+## Componentes e acessibilidade
 
-| Papel | Fonte | Peso | Uso |
-|---|---|---|---|
-| Display / Títulos | **Fraunces** | 400 (regular), itálico para ênfase | H1, H2, citações, números serifados |
-| Texto / UI | **Manrope** | 400, 500, 600, 700 | Navegação, corpo, botões, legendas, microtexto |
+Eyebrow: traço mostarda de 27 px e texto verde em maiúsculas. CTA primário: fundo verde profundo, texto creme e seta `↗`; no hover escurece e sobe 2 px. Botão claro: fundo creme e texto verde, apenas sobre fundo verde. Link de texto verde: seta `→` desliza 3 px no hover. Cartões brancos usam borda fina e sombra plana deslocada em `--pale` ou `--mustard`; inclinação máxima de 2° apenas no desktop, sem blur difuso. Arcos e círculos decorativos ficam em baixa opacidade.
 
-### Regras
-- Títulos com `letter-spacing: -.047em` (tracking negativo) e `line-height` entre 0.99 e 1.1.
-- Corpo em 14–15px, `line-height: 1.65–1.9`.
-- Microtexto (eyebrows, legendas) em 8–11px, `letter-spacing: .14–.16em`, `text-transform: uppercase`.
-- **Nunca** usar Fraunces em botões ou navegação; **nunca** usar Manrope em títulos grandes.
-- Itálico verde em palavras-chave de títulos é assinatura da marca (ex.: *melhorar*, *conversa*).
+Acessibilidade é obrigatória: contraste WCAG AA; foco visível (`outline: 3px solid var(--mustard); outline-offset: 4px`); skip link; navegação e FAQ preferencialmente com `<details>/<summary>` nativos; respeito a `prefers-reduced-motion`; ícones decorativos com `aria-hidden="true"` e botões com ícone identificados por `aria-label`.
 
----
+## Tom de voz
 
-## 4. Espaçamento, Grid e Layout
-
-- **Container:** `width: min(100% - 56px, 1192px)` (desktop) / `100% - 40px` (mobile) / `100% - 32px` (≤420px).
-- **Seções:** `padding-block: clamp(78px, 9vw, 125px)`.
-- **Grid editorial:** duas colunas em desktop (texto | demonstração), empilhado em mobile **mantendo a ordem narrativa**.
-- **Ritmo:** generoso. Espaço em branco é parte da identidade. Nunca comprimir seções para "caber mais".
-- **Bordas:** raio máximo de 3px em botões e cartões. Sem `border-radius` grande (evitar estética "app genérico").
-- **Sombras:** deslocadas e planas (`box-shadow: 8px 9px 0 var(--pale)`, `11px 12px 0 ...`). **Nunca** sombras difusas ou `blur` alto.
-
----
-
-## 5. Componentes de Assinatura
-
-- **Rótulo (eyebrow):** traço mostarda de 27px + texto em maiúsculas verde profundo.
-- **Botão primário:** fundo `--deep`, texto creme, seta `↗`, hover escurece para `--dark` e sobe 2px.
-- **Botão claro:** fundo creme, texto verde, usado apenas sobre fundo verde.
-- **Link de texto:** cor verde, seta `→` que desliza 3px no hover.
-- **Cartões:** fundo `--white`, borda `#e5dfd4`, sombra plana colorida (`--pale` ou `--mustard`), inclinação máxima de 2° (remover em mobile).
-- **Círculos e arcos:** usados como motivo de "percurso/continuidade" — sempre em baixa opacidade quando decorativos.
-- **Marcadores:** losangos mostarda com borda fina para passos de processo.
-
----
-
-## 6. Acessibilidade (não negociável)
-
-- Contraste mínimo **WCAG AA** em todo texto.
-- Foco visível: `outline: 3px solid var(--mustard); outline-offset: 4px`.
-- Skip link no topo de cada página.
-- Menu e FAQ com `<details>/<summary>` nativos (sem JS de interação).
-- `prefers-reduced-motion` respeitado em todo CSS.
-- Ícones decorativos com `aria-hidden="true"`; botões com ícone sempre com `aria-label`.
-
----
-
-## 7. Tom de Voz
-
-- Acolhedor, reflexivo, respeitoso — nunca publicitário agressivo ou promocional.
-- Frases curtas, presente do indicativo, primeira pessoa do plural quando coletivo.
-- Palavras-chave: *escutar, contexto, caminho, conversa, experiência*.
-- **Proibido:** prometer funcionalidades, inventar dados, usar tom de veredito ("o melhor", "nota final", "ranking").
-
----
-
-## 8. Checklist antes de qualquer alteração visual
-
-- [ ] A alteração respeita a paleta e não introduziu cores fora da tabela?
-- [ ] Fraunces e Manrope mantidos nos papéis corretos?
-- [ ] Sombras continuam planas e deslocadas (sem blur)?
-- [ ] Raio de borda ≤ 3px?
-- [ ] Layout mobile mantém a ordem narrativa e a visibilidade?
-- [ ] Foco, contraste e `aria` preservados?
-- [ ] Logotipo não foi distorcido, recolorido ou recriado?
+Acolhedor, reflexivo e respeitoso; frases curtas, no presente, sem publicidade agressiva. Priorize “escutar”, “contexto”, “caminho”, “conversa” e “experiência”. Não prometa funções inexistentes, invente dados, classifique pessoas ou use linguagem de veredito/ranking.
