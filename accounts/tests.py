@@ -37,6 +37,12 @@ class AuthenticationFlowTests(TestCase):
         created = User.objects.get(email="bia@example.com")
         self.assertEqual(created.school.created_by_id, created.pk)
 
+    def test_initial_registration_rejects_weak_password(self):
+        response = self.client.post(reverse("accounts:register"), {"school_name": "Escola Fraca", "first_name": "Bia", "last_name": "Lima", "email": "fraca@example.com", "password": "12345678", "password_confirm": "12345678"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Esta senha é inteiramente numérica.")
+        self.assertFalse(User.objects.filter(email="fraca@example.com").exists())
+
     def test_password_reset_response_does_not_reveal_account_existence(self):
         known = self.client.post(reverse("accounts:password_reset"), {"email": self.user.email})
         unknown = self.client.post(reverse("accounts:password_reset"), {"email": "unknown@example.com"})
@@ -96,6 +102,14 @@ class AuthenticationFlowTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("NovaSenhaSegura123!"))
         self.assertTrue(AuditLog.objects.filter(action="password_changed", actor=self.user).exists())
+
+    def test_owner_cannot_change_to_weak_password(self):
+        self.login()
+        response = self.client.post(reverse("accounts:password_change"), {"old_password": "SenhaSegura123!", "new_password1": "12345678", "new_password2": "12345678"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Esta senha é inteiramente numérica.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("SenhaSegura123!"))
 
     def test_only_owner_can_access_school_area(self):
         self.login()

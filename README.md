@@ -12,10 +12,12 @@ O TRILHA prioriza uma experiência rápida e estável, especialmente na aplicaç
 - HTML, CSS/JavaScript e Tailwind CSS 4.3.5; o CSS distribuível já está compilado em `static/css/`.
 - PostgreSQL do projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`, sempre por `DATABASE_URL`.
 - Gunicorn + WhiteNoise no Render Web Service; `runserver` apenas local.
-- Email local em console; produção usa SMTP do Gmail com templates texto/HTML e links derivados de `PUBLIC_BASE_URL`.
+- Email local e produção usam SMTP do Gmail com templates texto/HTML e links derivados de `PUBLIC_BASE_URL`.
 - Monólito Django modular. Não introduzir API REST, Celery, Redis, Channels ou microsserviços sem necessidade comprovada.
 
 O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Models e migrations Django versionadas são a fonte de verdade do schema. O frontend não acessa o banco nem usa chave Supabase.
+
+Cadastro, ativação, redefinição e troca de senha usam a mesma política forte: mínimo de oito caracteres, bloqueio de senhas comuns, somente numéricas e muito semelhantes aos dados da conta.
 
 ## Ambiente local
 

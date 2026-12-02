@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
@@ -27,6 +28,11 @@ class RegistrationForm(forms.Form):
         if User.objects.filter(email__iexact=email).exists():
             raise ValidationError("Já existe uma conta com este email.")
         return email
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        validate_password(password)
+        return password
 
     def clean(self):
         cleaned = super().clean()

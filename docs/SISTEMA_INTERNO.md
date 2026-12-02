@@ -17,7 +17,7 @@ Fluxo previsto: coordenação configura questionário e ciclo → estudantes res
 
 ## Segurança e privacidade
 
-Senhas usam o hash do Django. Recuperação usa link de uso único, validade limitada e resposta que não revela se o email existe. Contas podem ser ativadas, suspensas, desativadas e reativadas; desativação não apaga automaticamente histórico necessário.
+Senhas usam o hash do Django e os validadores comuns de senha forte: mínimo de oito caracteres, bloqueio de senhas comuns, somente numéricas e muito semelhantes aos dados da conta. A mesma política vale para cadastro, ativação, redefinição e troca de senha. Recuperação usa link de uso único, validade limitada e resposta que não revela se o email existe. Contas podem ser ativadas, suspensas, desativadas e reativadas; desativação não apaga automaticamente histórico necessário.
 
 O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Participação (quem respondeu) deve ficar separada do conteúdo anônimo. Resultados só podem ser publicados após o limiar mínimo configurado; anonimato reduz associação direta, mas não elimina inferências por contexto. Auditoria registra ator, ação, objeto e resultado de operações sensíveis, sem senhas, tokens, segredos, respostas ou texto aberto.
 
