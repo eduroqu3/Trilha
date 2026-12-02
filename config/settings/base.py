@@ -109,9 +109,9 @@ USE_TZ = True
 STATIC_URL = "/static/"
 # O fonte Tailwind em static/src é usado na compilação, não é um artefato servido.
 STATICFILES_DIRS = [
-    BASE_DIR / "static/css",
-    BASE_DIR / "static/img",
-    BASE_DIR / "static/js",
+    ("css", BASE_DIR / "static/css"),
+    ("img", BASE_DIR / "static/img"),
+    ("js", BASE_DIR / "static/js"),
 ]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {

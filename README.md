@@ -83,3 +83,4 @@ Consulte somente o guia pertinente:
 - [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e conexão Django.
 - [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, ambiente, deploy e regras de operação.
 - [`render.env.example`](render.env.example): checklist de variáveis para o painel do Render.
+- [`docs/INCIDENTE_ERRO_500_RENDER.md`](docs/INCIDENTE_ERRO_500_RENDER.md): diagnóstico e correção do erro 500 no primeiro deploy.

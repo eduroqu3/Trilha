@@ -1,0 +1,106 @@
+# Incidente — erro 500 no Render
+
+## Sintoma
+
+Após o deploy do commit `4d07def`, o serviço `TrilhaAtual` aparecia como `live`, mas a página inicial retornava `Server Error (500)`. Os logs do Render mostravam várias respostas `GET /` com status 500, enquanto o Gunicorn iniciava normalmente.
+
+## Causa encontrada
+
+A configuração de `STATICFILES_DIRS` havia sido dividida em três caminhos absolutos:
+
+```python
+STATICFILES_DIRS = [
+    BASE_DIR / "static/css",
+    BASE_DIR / "static/img",
+    BASE_DIR / "static/js",
+]
+```
+
+O Django coletava os arquivos sem os prefixos originais. Por exemplo, `static/img/favicon.svg` virava `staticfiles/favicon.svg`, mas os templates solicitavam `img/favicon.svg`.
+
+Com o WhiteNoise usando `CompressedManifestStaticFilesStorage`, a renderização do template falhava com:
+
+```text
+ValueError: Missing staticfiles manifest entry for 'img/favicon.svg'
+```
+
+Como `DEBUG=False`, o navegador recebia apenas `Server Error (500)`.
+
+## Correção aplicada
+
+Os diretórios foram mantidos separados, mas com seus prefixos explícitos:
+
+```python
+STATICFILES_DIRS = [
+    ("css", BASE_DIR / "static/css"),
+    ("img", BASE_DIR / "static/img"),
+    ("js", BASE_DIR / "static/js"),
+]
+```
+
+Assim, a coleta preserva os caminhos esperados:
+
+```text
+staticfiles/css/app.css
+staticfiles/img/favicon.svg
+staticfiles/img/hero.svg
+staticfiles/js/password-toggle.js
+```
+
+O fonte Tailwind em `static/src` continua fora da coleta de produção, porque não é incluído nesses diretórios distribuíveis.
+
+## Validações locais
+
+Todas foram executadas sem SQLite:
+
+```powershell
+python manage.py check --settings=config.settings.local
+python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print('POSTGRES_CONNECTION_OK')"
+python manage.py test accounts --noinput --settings=config.settings.local
+```
+
+Resultado:
+
+- Conexão PostgreSQL Supabase confirmada.
+- 7 testes passaram usando o banco de testes PostgreSQL.
+- `collectstatic` de produção gerou o manifesto corretamente.
+- `staticfiles/img/favicon.svg` foi encontrado.
+- GET `/` com `config.settings.production` retornou HTTP 200.
+
+## Deploy Render
+
+O serviço usa:
+
+```text
+Build: bash build.sh
+Start: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+```
+
+O auto-deploy ocorre a cada push na branch `master`. Depois do deploy, testar:
+
+```text
+https://trilhaatual.onrender.com/
+```
+
+Também conferir no log do Render:
+
+```text
+Your service is live
+GET / ... 200
+```
+
+Migrations continuam fora do `build.sh` e não foram executadas no banco de produção. Elas exigem autorização separada.
+
+## Execução local
+
+Com Python 3.12.11 e a `DATABASE_URL` do PostgreSQL Supabase Trilha no `.env`:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python manage.py check --settings=config.settings.local
+python manage.py runserver
+```
+
+Acesse `http://127.0.0.1:8000/`. O ambiente local exige `DATABASE_URL`; não usar SQLite para os testes deste projeto.
