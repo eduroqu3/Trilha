@@ -1,61 +1,37 @@
 # Supabase e banco de dados Django
 
-## Projeto e limites
+## Projeto autorizado
 
-A aplicação TRILHA usa somente o projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`. Nunca consulte ou altere `trilha-dev` nem qualquer outro projeto sem autorização explícita.
+O TRILHA usa somente o projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`. Não consultar ou alterar `trilha-dev` nem qualquer outro projeto sem autorização explícita. O banco da aplicação é PostgreSQL Supabase, não SQLite nem PostgreSQL do Render.
 
-O estado registrado anteriormente do banco é apenas um retrato. Confira o estado atual antes de depender dele. O banco de produção deve ser PostgreSQL no Supabase, não SQLite nem o PostgreSQL gratuito do Render.
-
-## Conexão da aplicação
-
-O fluxo é:
+## Fluxo e segredo
 
 ```text
-Django → PostgreSQL Supabase
+Django → DATABASE_URL → PostgreSQL Supabase Trilha
 ```
 
-A aplicação usa `DATABASE_URL`, carregada localmente por `python-dotenv` e fornecida em produção pelo cofre de segredos do Render. `dj-database-url` interpreta a URL, `psycopg` fornece o driver e `DATABASE_CONN_MAX_AGE` controla a reutilização das conexões.
+Localmente, `python-dotenv` carrega `.env`; no Render, `DATABASE_URL` vem do cofre de variáveis. `dj-database-url` interpreta a URL, `psycopg` fornece o driver e `DATABASE_CONN_MAX_AGE` controla a reutilização das conexões. O frontend não usa chave Supabase.
 
-A aplicação não usa chave Supabase no frontend. Sem `DATABASE_URL`, o fallback SQLite serve apenas ao desenvolvimento local e não oferece persistência de produção.
+Copie `.env.example` para `.env` e preencha a URL obtida no painel **Supabase → Trilha → Connect**, com SSL. Nunca revele, imprima, registre, versione ou envie a URL preenchida, senha ou qualquer segredo. O ambiente local rejeita a execução sem `DATABASE_URL`; SQLite não deve ser usado em desenvolvimento, checks ou testes.
 
-Copie `.env.example` para `.env` e substitua o placeholder pela URL obtida em **Supabase Dashboard → Trilha → Connect**. `.env` é ignorado pelo Git. Nunca revele, imprima, registre em logs, versione ou envie a URL preenchida, senha ou qualquer segredo.
-
-## Escolha da conexão
-
-- Backend persistente com IPv6: conexão direta do painel **Connect**.
-- Rede IPv4-only: pooler compartilhado em modo **Session**.
-- Funções serverless: pooler compartilhado em modo **Transaction**, com as limitações próprias desse modo.
-
-O Render será usado como backend web tradicional com Gunicorn. A URL final deve ser copiada do painel Supabase; não monte host, usuário ou pooler manualmente. Exija SSL e faça percent-encoding de caracteres reservados da senha.
-
-## Verificações
-
-O conector Supabase MCP do assistente é separado da `DATABASE_URL` do Django. Consultas de diagnóstico devem ler apenas as colunas necessárias, incluir `LIMIT` e paginar resultados extensos. Prefira leitura.
-
-`manage.py check` valida a configuração Django, não a conexão real. Para testar a conexão sem escrita, com `.env` configurado:
-
-```powershell
-.\.venv\Scripts\python.exe manage.py shell -c "from django.db import connection; connection.ensure_connection(); print('Conectado:', connection.vendor)"
-```
-
-Antes de produção, rode também:
-
-```bash
-python manage.py check --deploy
-```
+Para o Render, a configuração de produção converte automaticamente um host direto `db.<ref>.supabase.co` no Session Pooler IPv4 oficial, evitando dependência de rota IPv6. Não monte endpoints manualmente nem altere a URL sem revisar a conexão oficial do projeto.
 
 ## Schema e operações
 
-- Models e migrations Django versionadas são a fonte de verdade do schema.
-- DDL via Supabase MCP precisa ser refletido nas migrations para evitar divergência.
-- Aplique `migrate` somente no ambiente autorizado e após revisar a migration.
-- Testes de integração usam banco isolado e dados sintéticos.
-- Não copie dados reais de estudantes para desenvolvimento.
-- Antes de uma mudança de produção, exija autorização explícita e revise backup, impacto e reversão.
-- Uploads de usuários não devem ser gravados no filesystem efêmero do Render; quando existirem, deverão usar armazenamento de objetos planejado separadamente.
+Models e migrations Django versionadas são a fonte de verdade. Qualquer DDL aplicada por ferramenta externa deve ser refletida em migration. Testes usam banco de teste PostgreSQL derivado de `DATABASE_URL` e dados sintéticos; nunca copiar dados reais.
 
-## Hospedagem relacionada
+Não executar `migrate`, DDL, DML ou alterações de produção sem autorização explícita e revisão de impacto, backup e reversão. Uploads persistentes não devem usar o filesystem efêmero do Render.
 
-O plano completo de Render, Gunicorn, WhiteNoise, build, variáveis e Resend está em [`PLANO_ARQUITETURA_DEPLOY_EMAIL.md`](PLANO_ARQUITETURA_DEPLOY_EMAIL.md). O Render gratuito é adequado para protótipo/homologação, mas pode suspender o serviço por inatividade e não deve ser tratado como garantia de produção contínua.
+## Segurança do banco
 
-Referências: [conectar ao PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres) · [SSL](https://supabase.com/docs/guides/database/psql)
+Na última verificação somente leitura, o Supabase informou RLS desabilitado nas tabelas públicas Django. Isso é um risco crítico caso uma chave pública do Supabase seja exposta: as tabelas podem ficar acessíveis aos papéis `anon` e `authenticated`. O backend atual usa `DATABASE_URL` e não expõe chave Supabase no frontend, mas a correção definitiva exige definir políticas compatíveis com o Django antes de habilitar RLS. Não aplicar o SQL de habilitação automaticamente nem sem autorização explícita, pois habilitar RLS sem políticas pode bloquear o acesso da aplicação.
+
+## Verificações sem escrita
+
+```powershell
+python manage.py check --settings=config.settings.local
+python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print('POSTGRES_CONNECTION_OK', connection.vendor)"
+python manage.py test accounts --noinput --settings=config.settings.local
+```
+
+`manage.py check` valida a configuração; `ensure_connection()` confirma acesso real ao PostgreSQL. Antes de deploy, o build roda `python manage.py check --deploy`. Consultas via conector Supabase devem ler apenas as colunas necessárias, usar `LIMIT` explícito e paginar leituras extensas.

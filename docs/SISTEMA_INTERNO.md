@@ -1,38 +1,30 @@
-# Sistema interno TRILHA — requisitos
+# Sistema interno TRILHA
 
-## Objetivo e estado
+## Objetivo e estado atual
 
-Apoiar ciclos de escuta pedagógica: percepções de estudantes ajudam escolas e educadores a refletir sobre a experiência de aprendizagem. **Estado atual:** o repositório implementa landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas e resultados ainda são requisitos em implementação.
+O TRILHA apoia ciclos de escuta pedagógica para que percepções de estudantes ajudem escolas e educadores a refletir sobre a experiência de aprendizagem.
 
-## Papéis e fluxos
+Implementado hoje: landing page, autenticação por email e senha, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas, agregações e devolutivas ainda são requisitos em implementação.
 
-- **Coordenação:** administra usuários e vínculos da escola, turmas, disciplinas, professores e alunos; importa CSV com prévia e validação; cria, edita, copia e revisa questionários; gerencia ciclos, modera respostas abertas e publica resultados agregados e devolutivas pedagógicas.
-- **Professor:** consulta vínculos e resultados publicados autorizados, acompanha/responde devolutivas e pode cadastrar alunos somente dentro do escopo de escola/turmas permitido.
-- **Aluno:** vê pendências, responde o questionário do vínculo e recebe confirmação de envio.
-- **Todos:** acessam e atualizam dados principais do próprio perfil. Campos editáveis respeitam o papel; ninguém pode elevar as próprias permissões ou alterar vínculos institucionais sem autorização.
+## Papéis e fluxo
 
-Fluxo principal: coordenação configura questionários e ciclos → estudantes respondem → usuários autorizados moderam/publicam resultados agregados → professores e coordenação consultam resultados e conduzem devolutivas. Alunos só respondem questionários disponíveis para seus vínculos.
+- **Coordenação:** administra usuários e vínculos da escola; futuramente gerenciará turmas, disciplinas, importação CSV, questionários, ciclos, moderação e publicação.
+- **Professor:** consulta vínculos e resultados autorizados e participa das devolutivas.
+- **Aluno:** vê pendências, responde questionários disponíveis ao seu vínculo e recebe confirmação.
+- **Todos:** podem atualizar o próprio perfil dentro dos limites do papel; ninguém eleva a própria permissão ou altera vínculos sem autorização.
 
-## Contas, segurança e email
+Fluxo previsto: coordenação configura questionário e ciclo → estudantes respondem → usuários autorizados moderam e publicam resultados agregados → escola conduz devolutivas.
 
-- Cadastro inicial cria a escola e a conta de coordenação. Coordenação autorizada pode convidar professores e alunos; convite exige verificação de email e ativação.
-- Autenticação por email e senha; senhas usam o hash seguro do Django. Recuperação envia link de uso único e validade limitada. A resposta não revela se o email está cadastrado.
-- Contas distinguem convite pendente, ativa e desativada. Ações autorizadas podem reenviar convite, suspender, desativar ou reativar; desativar bloqueia acesso sem apagar automaticamente o histórico necessário.
-- Email transacional configurável para convites, verificação, recuperação e avisos de ciclos/prazos/resultados. Mensagens não incluem respostas ou dados sensíveis; logs registram apenas estado de envio/falha, sem credenciais nem conteúdo sensível.
-- A implementação prevista usa Resend pela API HTTPS através de um backend de email Django. Detalhes estão em `docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`.
+## Segurança e privacidade
 
-## Gestão, privacidade e auditoria
+Senhas usam o hash do Django. Recuperação usa link de uso único, validade limitada e resposta que não revela se o email existe. Contas podem ser ativadas, suspensas, desativadas e reativadas; desativação não apaga automaticamente histórico necessário.
 
-- Servidor valida permissões, escopo escolar, dados CSV e vínculos; importação mostra prévia, duplicidades e erros por linha antes de gravar.
-- Transferir ou desativar aluno preserva histórico e não associa sua identidade ao conteúdo anônimo das avaliações.
-- Registro de participação (quem respondeu) é separado do conteúdo da resposta. Resultados só são agregados e publicados após o limiar mínimo configurado pela escola. O anonimato reduz associação direta, mas não elimina inferências por contexto ou escrita.
-- Auditoria registra ator, data/hora, ação, objeto e resultado para operações sensíveis (contas/permissões, vínculos, questionários/ciclos, moderação e publicação). Acesso é restrito e retenção definida. Nunca registrar senhas, tokens, segredos, respostas ou texto aberto.
+O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Participação (quem respondeu) deve ficar separada do conteúdo anônimo. Resultados só podem ser publicados após o limiar mínimo configurado; anonimato reduz associação direta, mas não elimina inferências por contexto. Auditoria registra ator, ação, objeto e resultado de operações sensíveis, sem senhas, tokens, segredos, respostas ou texto aberto.
 
-## Experiência e arquitetura
+Importação CSV deve apresentar prévia, duplicidades e erros por linha antes de gravar. Dados de teste são sintéticos. Migrations Django são a fonte de verdade do schema e o PostgreSQL autorizado é o Supabase Trilha via `DATABASE_URL`.
 
-- Ações do sistema devem atualizar a área pertinente sem recarga completa. Exiba carregamento, sucesso e erro de forma acessível; preserve teclado e feedback não dependente só de cor/animação.
-- O servidor sempre valida sessão, permissões, dados e CSRF.
-- Stack: Python 3.12, Django 5.2, templates Django, HTML/CSS/JavaScript, Tailwind CSS 4.3.5, Gunicorn e WhiteNoise.
-- Hospedagem inicial prevista: Render Web Service. Banco: PostgreSQL no projeto Supabase **Trilha**, via `DATABASE_URL`.
-- O Render gratuito é para protótipo/homologação e possui limitações de inatividade, filesystem e uso. A operação de produção será reavaliada antes da publicação.
-- Migrations Django versionadas são a fonte de verdade. O plano de pastas, schema, deploy, variáveis e responsabilidades das bibliotecas está em `docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`.
+## Experiência e evolução
+
+A interface deve informar carregamento, sucesso e erro de forma acessível, preservar teclado e não depender só de cor ou animação. O monólito Django continuará modular; novas filas, APIs, WebSockets ou microsserviços só entram diante de necessidade comprovada. Velocidade hospedada é prioridade: reduzir consultas redundantes, reutilizar conexões e manter estáticos comprimidos sem enfraquecer segurança ou privacidade.
+
+Email transacional real ainda não está ativo: o ambiente atual usa console. Resend por API HTTPS, domínio verificado e logs técnicos mínimos são uma etapa futura.

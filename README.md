@@ -1,86 +1,96 @@
 # TRILHA — sistema de escuta pedagógica
 
-Aplicação Django em português brasileiro para apoiar ciclos de escuta pedagógica. O repositório já contém landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas agregadas e devolutivas ainda estão em implementação conforme [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md).
+Aplicação Django em português brasileiro para apoiar ciclos de escuta pedagógica. O estado atual inclui landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas agregadas e devolutivas ainda estão em implementação.
 
-## Stack
+## Prioridades do projeto
 
-- Python 3.12
-- Django 5.2
-- Templates Django, HTML, CSS e JavaScript
-- Tailwind CSS 4.3.5
-- PostgreSQL no Supabase Trilha via `DATABASE_URL`
-- Gunicorn e WhiteNoise para produção
-- Render como hospedagem inicial
-- Resend via API HTTPS para emails transacionais
+O TRILHA prioriza uma experiência rápida e estável, especialmente na aplicação hospedada, com respostas ágeis nas ações mais usadas. Cada evolução deve preservar privacidade, anonimato, proteção dos dados importantes e uma experiência acessível. Antes de entregar uma mudança, o fluxo afetado deve ser testado tanto tecnicamente quanto, quando aplicável, por uma simulação manual do uso real.
 
-O planejamento consolidado de pastas, banco, deploy, variáveis e email está em [`docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`](docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md).
+## Stack e arquitetura
 
-## Requisitos
+- Python 3.12.11 (`.python-version`), Django 5.2.19 e templates Django.
+- HTML, CSS/JavaScript e Tailwind CSS 4.3.5; o CSS distribuível já está compilado em `static/css/`.
+- PostgreSQL do projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`, sempre por `DATABASE_URL`.
+- Gunicorn + WhiteNoise no Render Web Service; `runserver` apenas local.
+- Email local em console. Resend por API HTTPS permanece previsto, mas ainda não implementado.
+- Monólito Django modular. Não introduzir API REST, Celery, Redis, Channels ou microsserviços sem necessidade comprovada.
 
-- Python 3.12
-- Dependências fixadas em `requirements.txt`
-- `.env` local baseado em `.env.example`
+O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Models e migrations Django versionadas são a fonte de verdade do schema. O frontend não acessa o banco nem usa chave Supabase.
 
-## Executar localmente
+## Ambiente local
 
-No Windows, usando PowerShell:
+O ambiente local usa `config.settings.local`, carrega `.env` e exige a URL PostgreSQL do Supabase Trilha. **Não usar SQLite**, inclusive para checks e testes.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+# copie .env.example para .env e preencha DATABASE_URL sem expor o valor
+python manage.py check --settings=config.settings.local
+python manage.py test accounts --noinput --settings=config.settings.local
 python manage.py runserver
 ```
 
-Em Linux ou macOS:
+Abra `http://127.0.0.1:8000/`. Emails são exibidos no terminal pelo backend de console. Para testar a conexão sem escrita:
 
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python manage.py runserver
+```powershell
+python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print(connection.vendor)"
 ```
 
-Abra `http://127.0.0.1:8000/`. O backend local usa o email de console quando configurado, portanto mensagens são exibidas no terminal e não enviadas a destinatários reais.
+O banco de testes do Django deve ser derivado da conexão PostgreSQL configurada e conter somente dados sintéticos. Não executar migrations ou alterar dados de produção sem autorização explícita.
 
-## CSS
+## Render e produção
 
-`static/css/app.css` é o arquivo compilado, versionado e servido pelo Django; a fonte é `static/src/input.css`. Para regenerar o CSS, use o executável standalone Tailwind CSS v4.3.5 apropriado ao sistema. Exemplo para Linux x86_64:
+Fluxo hospedado: navegador HTTPS → Render/Gunicorn → Django → PostgreSQL Supabase. WhiteNoise serve os estáticos coletados; o filesystem do Render é efêmero e não deve receber uploads persistentes.
 
-```bash
-curl -fL https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64 -o /tmp/tailwindcss
-chmod +x /tmp/tailwindcss
-/tmp/tailwindcss -i static/src/input.css -o static/css/app.css --minify
-```
+O Render usa `config.settings.production`, exige `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`, ativa HTTPS e cookies seguros e transforma a conexão direta `db.<ref>.supabase.co` no Session Pooler IPv4 oficial em produção quando necessário. A variável efetiva `DATABASE_CONN_MAX_AGE` é 300 s.
 
-## Produção
-
-O deploy previsto usa Render Web Service. O build instala dependências, executa `check --deploy` e coleta estáticos; migrations não são aplicadas automaticamente nesta fase para evitar alteração não autorizada no banco de produção.
-
-Build command:
+**Build:**
 
 ```bash
 bash build.sh
 ```
 
-Start command:
+O build instala dependências, executa `check --deploy` e `collectstatic --no-input`. Ele não executa migrations.
+
+**Start:**
 
 ```bash
-gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload
 ```
 
-O banco continua no projeto Supabase Trilha. Configure as variáveis do Render conforme [`render.env.example`](render.env.example) e [`render.yaml`](render.yaml). Segredos ficam nas variáveis de ambiente da hospedagem; nunca versione `.env` preenchido ou credenciais.
+A operação prioriza velocidade e estabilidade hospedadas: consultas sem redundância, conexões reutilizadas, estáticos comprimidos/versionados, logs sem dados sensíveis e medição das rotas críticas. O plano gratuito do Render pode suspender o serviço após inatividade e acrescentar cold start; isso deve ser considerado nas medições.
 
-As configurações são separadas em `config/settings/local.py` e `config/settings/production.py`. O ambiente local carrega `.env`; o ambiente de produção exige `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`, sem fallback inseguro.
+Variáveis reais ficam no cofre do Render. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, senha, chave, token ou resposta de usuário. Para envio real de email ainda faltam domínio verificado, backend Resend e `RESEND_API_KEY`.
 
-## Documentação
+## Organização do repositório
 
-Consulte somente o guia pertinente:
+```text
+accounts/              usuários, escola, convites, autenticação e migrations
+config/                settings base/local/production, URLs e WSGI
+templates/             templates Django
+static/                fontes e artefatos estáticos versionados
+build.sh               build do Render
+render.yaml            configuração declarativa do Web Service
+requirements.txt       dependências fixadas
+docs/                  quatro referências fixas, por assunto
+```
 
-- [`docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md`](docs/PLANO_ARQUITETURA_DEPLOY_EMAIL.md): arquitetura final prevista, banco, hospedagem, build, variáveis e email.
-- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): requisitos, papéis, fluxos, privacidade e estado do produto.
-- [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, design, acessibilidade e tom de voz.
-- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e conexão Django.
-- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, ambiente, deploy e regras de operação.
-- [`render.env.example`](render.env.example): checklist de variáveis para o painel do Render.
-- [`docs/INCIDENTE_ERRO_500_RENDER.md`](docs/INCIDENTE_ERRO_500_RENDER.md): diagnóstico e correção do erro 500 no primeiro deploy.
+`staticfiles/`, `.venv/`, `__pycache__/`, `.env` e bancos SQLite locais são ignorados pelo Git. O CSS fonte fica em `static/src/input.css`; somente CSS, imagens e JavaScript distribuíveis entram na coleta.
+
+## Qualidade e segurança
+
+O servidor deve proteger sessão, permissões, escopo escolar e CSRF. Dados importantes devem ser protegidos em trânsito e em repouso conforme a configuração do ambiente; não compartilhar credenciais, dados pessoais, respostas ou informações que possam identificar estudantes. O anonimato das respostas deve ser preservado desde a participação até os resultados agregados.
+
+Toda alteração deve receber as verificações adequadas ao risco: testes focados para código, validação de configuração para deploy, revisão visual para interface e simulação manual do fluxo real quando houver impacto na experiência do usuário. A entrega deve informar claramente o que foi e não foi verificado.
+
+## Documentação fixa
+
+Leia apenas o documento pertinente à tarefa:
+
+- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): workspace, fontes, permissões, conectores e operação do agente.
+- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): objetivo, papéis, fluxos, privacidade e estado do produto.
+- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e verificações de conexão.
+- [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, interface, acessibilidade e tom de voz.
+
+O README é a documentação operacional viva e deve ser atualizado quando o código, o ambiente ou o comportamento de deploy mudar. Os documentos em `docs/` são referências estáveis e só mudam quando uma regra ou decisão correspondente mudar.
