@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!render.env.example
 .venv/
 venv/
 __pycache__/

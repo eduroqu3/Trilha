@@ -29,3 +29,4 @@ Leia somente o que se aplica à tarefa:
 - Use dados sintéticos nos testes; não copie dados reais de estudantes.
 - Rode `python manage.py check --deploy` antes de uma implantação.
 - Em produção, use `DEBUG=False`, `ALLOWED_HOSTS`, HTTPS, cookies seguros e segredos fora do Git.
+- O build do Render usa `bash build.sh`, que executa `check --deploy` e `collectstatic`; migrations ficam separadas e exigem autorização explícita.

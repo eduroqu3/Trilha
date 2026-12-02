@@ -55,14 +55,23 @@ chmod +x /tmp/tailwindcss
 
 ## Produção
 
-O deploy previsto usa Render Web Service. O build coleta estáticos e aplica migrations revisadas; o processo web inicia com Gunicorn:
+O deploy previsto usa Render Web Service. O build instala dependências, executa `check --deploy` e coleta estáticos; migrations não são aplicadas automaticamente nesta fase para evitar alteração não autorizada no banco de produção.
+
+Build command:
 
 ```bash
-pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate --noinput
+bash build.sh
+```
+
+Start command:
+
+```bash
 gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
 ```
 
-O banco continua no projeto Supabase Trilha. Segredos ficam nas variáveis de ambiente da hospedagem; nunca versione `.env` preenchido ou credenciais.
+O banco continua no projeto Supabase Trilha. Configure as variáveis do Render conforme [`render.env.example`](render.env.example) e [`render.yaml`](render.yaml). Segredos ficam nas variáveis de ambiente da hospedagem; nunca versione `.env` preenchido ou credenciais.
+
+As configurações são separadas em `config/settings/local.py` e `config/settings/production.py`. O ambiente local carrega `.env`; o ambiente de produção exige `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`, sem fallback inseguro.
 
 ## Documentação
 
@@ -73,3 +82,4 @@ Consulte somente o guia pertinente:
 - [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, design, acessibilidade e tom de voz.
 - [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e conexão Django.
 - [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): escopo, ambiente, deploy e regras de operação.
+- [`render.env.example`](render.env.example): checklist de variáveis para o painel do Render.

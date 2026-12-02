@@ -122,10 +122,10 @@ Navegador --HTTPS--> Render Web Service --Gunicorn--> Django
 Build command:
 
 ```bash
-pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate --noinput
+bash build.sh
 ```
 
-A migration deve ser executada somente após revisão e autorização da alteração. Quando disponível no plano adotado, preferir o pre-deploy do Render para migrations.
+O `build.sh` executa `python manage.py check --deploy` e `python manage.py collectstatic --no-input`. Migrations não são executadas automaticamente nesta fase: devem ser aplicadas somente após revisão e autorização explícita para o banco de produção.
 
 Start command:
 
