@@ -12,7 +12,7 @@ O TRILHA prioriza uma experiência rápida e estável, especialmente na aplicaç
 - HTML, CSS/JavaScript e Tailwind CSS 4.3.5; o CSS distribuível já está compilado em `static/css/`.
 - PostgreSQL do projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`, sempre por `DATABASE_URL`.
 - Gunicorn + WhiteNoise no Render Web Service; `runserver` apenas local.
-- Email local em console. Resend por API HTTPS permanece previsto, mas ainda não implementado.
+- Email local em console; produção usa SMTP do Gmail com templates texto/HTML e links derivados de `PUBLIC_BASE_URL`.
 - Monólito Django modular. Não introduzir API REST, Celery, Redis, Channels ou microsserviços sem necessidade comprovada.
 
 O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Models e migrations Django versionadas são a fonte de verdade do schema. O frontend não acessa o banco nem usa chave Supabase.
@@ -61,7 +61,7 @@ gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 
 
 A operação prioriza velocidade e estabilidade hospedadas: consultas sem redundância, conexões reutilizadas, estáticos comprimidos/versionados, logs sem dados sensíveis e medição das rotas críticas. O plano gratuito do Render pode suspender o serviço após inatividade e acrescentar cold start; isso deve ser considerado nas medições.
 
-Variáveis reais ficam no cofre do Render. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, senha, chave, token ou resposta de usuário. Para envio real de email ainda faltam domínio verificado, backend Resend e `RESEND_API_KEY`.
+Variáveis reais ficam no cofre do Render. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, senha, chave, token ou resposta de usuário. Para envio real, configure `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_HOST_USER` com a conta Gmail, `EMAIL_HOST_PASSWORD` com uma senha de app e `DEFAULT_FROM_EMAIL` com o mesmo endereço. `PUBLIC_BASE_URL` deve apontar para o domínio Render ou próprio em HTTPS. A troca futura da conta remetente não exige alteração de código: basta substituir `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL` no ambiente. O backend registra apenas tipo, resultado e quantidade técnica; não registra destinatários, conteúdo, senhas, tokens ou credenciais.
 
 ## Organização do repositório
 

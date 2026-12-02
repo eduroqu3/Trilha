@@ -27,4 +27,4 @@ Importação CSV deve apresentar prévia, duplicidades e erros por linha antes d
 
 A interface deve informar carregamento, sucesso e erro de forma acessível, preservar teclado e não depender só de cor ou animação. O monólito Django continuará modular; novas filas, APIs, WebSockets ou microsserviços só entram diante de necessidade comprovada. Velocidade hospedada é prioridade: reduzir consultas redundantes, reutilizar conexões e manter estáticos comprimidos sem enfraquecer segurança ou privacidade.
 
-Email transacional real ainda não está ativo: o ambiente atual usa console. Resend por API HTTPS, domínio verificado e logs técnicos mínimos são uma etapa futura.
+Email transacional é enviado pelo backend SMTP nativo do Django em produção, usando uma conta Gmail e senha de app mantida como segredo do ambiente. O desenvolvimento local permanece em console por padrão. Convites e redefinições usam versões texto/HTML, links derivados de `PUBLIC_BASE_URL` e logs técnicos mínimos sem destinatários, conteúdo, tokens ou credenciais. A conta remetente pode ser trocada somente pela configuração do ambiente.

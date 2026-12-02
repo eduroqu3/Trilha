@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -19,6 +19,7 @@ from .utils import create_invitation, log_event, send_invitation_email
 
 User = get_user_model()
 auth_timing_logger = logging.getLogger("accounts.auth_timing")
+email_logger = logging.getLogger("accounts.email")
 
 
 def login_view(request):
@@ -164,6 +165,7 @@ def invite_view(request):
         try:
             send_invitation_email(request, invitation, raw_token)
         except Exception:
+            email_logger.exception("invitation_delivery status=failed")
             log_event("invitation_sent", actor=request.user, object_type="invitation", object_id=invitation.pk, result="failed")
             form.add_error(None, "Não foi possível enviar o convite agora. Tente novamente.")
         else:
@@ -202,13 +204,31 @@ def activate_view(request, token):
 class SafePasswordResetView(PasswordResetView):
     template_name = "registration/password_reset_form.html"
     email_template_name = "registration/password_reset_email.txt"
+    html_email_template_name = "registration/password_reset_email.html"
     subject_template_name = "registration/password_reset_subject.txt"
     success_url = reverse_lazy("accounts:password_reset_done")
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        log_event("password_reset_requested", object_type="user", result="success")
-        return response
+        from .utils import public_url
+
+        try:
+            reset_base_url = public_url(self.request, "")
+            form.save(
+                domain_override=reset_base_url.split("//", 1)[-1].rstrip("/"),
+                use_https=reset_base_url.startswith("https://"),
+                token_generator=self.token_generator,
+                from_email=self.from_email,
+                email_template_name=self.email_template_name,
+                subject_template_name=self.subject_template_name,
+                html_email_template_name=self.html_email_template_name,
+                request=self.request,
+                extra_email_context=self.extra_email_context,
+            )
+        except Exception:
+            log_event("password_reset_requested", object_type="user", result="failed")
+        else:
+            log_event("password_reset_requested", object_type="user", result="success")
+        return HttpResponseRedirect(self.get_success_url())
 
 
 class SafePasswordResetConfirmView(PasswordResetConfirmView):

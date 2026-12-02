@@ -77,6 +77,7 @@ LOGGING = {
     "loggers": {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "accounts": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "accounts.email": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "accounts.auth_timing": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
@@ -100,6 +101,13 @@ LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "TRILHA <no-reply@localhost>")
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
+PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", "")
 PASSWORD_RESET_TIMEOUT = 3600
 
 SESSION_COOKIE_HTTPONLY = True

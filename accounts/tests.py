@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 from django.core import mail
+from django.test import override_settings
 from django.test import TestCase
 from django.urls import reverse
 
@@ -40,6 +43,51 @@ class AuthenticationFlowTests(TestCase):
         self.assertRedirects(known, reverse("accounts:password_reset_done"))
         self.assertRedirects(unknown, reverse("accounts:password_reset_done"))
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
+    def test_password_reset_email_uses_public_https_domain_and_html(self):
+        response = self.client.post(reverse("accounts:password_reset"), {"email": self.user.email})
+        self.assertRedirects(response, reverse("accounts:password_reset_done"))
+        message = mail.outbox[-1]
+        self.assertIn("https://app.trilha.example/conta/senha/redefinir/", message.body)
+        self.assertTrue(message.alternatives)
+        self.assertIn("text/html", message.alternatives[0][1])
+
+    @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
+    def test_invitation_email_is_multipart_and_uses_public_domain(self):
+        self.login()
+        response = self.client.post(
+            reverse("accounts:invite"),
+            {"email": "professor@example.com", "role": User.Role.TEACHER},
+        )
+        self.assertEqual(response.status_code, 302, response.content.decode())
+        message = mail.outbox[-1]
+        self.assertIn("https://app.trilha.example/conta/ativar/", message.body)
+        self.assertTrue(message.alternatives)
+        self.assertIn("Professor", message.alternatives[0][0])
+
+    @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
+    def test_invitation_provider_failure_is_audited_without_exposing_error(self):
+        self.login()
+        with patch(
+            "django.core.mail.backends.smtp.EmailBackend.open",
+            side_effect=OSError("provider down"),
+        ):
+            with override_settings(
+                EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+                EMAIL_HOST="smtp.gmail.com",
+                EMAIL_PORT=587,
+                EMAIL_USE_TLS=True,
+                EMAIL_HOST_USER="trilha.synthetic@gmail.com",
+                EMAIL_HOST_PASSWORD="synthetic-app-password",
+            ):
+                response = self.client.post(
+                    reverse("accounts:invite"),
+                    {"email": "falha@example.com", "role": User.Role.STUDENT},
+                )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Não foi possível enviar o convite agora.")
+        self.assertTrue(AuditLog.objects.filter(action="invitation_sent", result="failed").exists())
 
     def test_owner_can_change_password_and_keep_session(self):
         self.login()

@@ -61,5 +61,5 @@ Para produção, o `build.sh` executa `check --deploy` e `collectstatic`; migrat
 - **Git/GitHub:** usar o repositório `eduroqu3/TrilhaAtual` quando necessário; confirmar acesso antes de operações remotas e nunca presumir que a API está disponível só porque o remoto Git existe.
 - **Supabase:** usar somente Trilha, ref `jgslsdtuzocjldwxnztw`; consultas de diagnóstico devem ser somente leitura, limitadas às colunas necessárias e com `LIMIT`; DDL/DML e migrations exigem autorização.
 - **Render:** usar o conector autenticado e um `workspaceId` confirmado; consultar configuração, logs e métricas quando necessário, mas alterações de serviço, variáveis ou deploy exigem autorização.
-- **Email/Resend:** só usar quando o conector estiver autenticado e autorizado; não presumir envio real nem inventar credenciais.
+- **Email/Gmail SMTP:** usar o backend SMTP nativo do Django com `smtp.gmail.com:587`, TLS e senha de app armazenada somente no ambiente hospedado; não presumir envio real nem inventar credenciais.
 - Se um conector ou API estiver indisponível, registrar a limitação e não afirmar que a operação foi verificada.

@@ -2,6 +2,8 @@
 
 from .base import *  # noqa: F403,F401
 
+from urllib.parse import urlparse
+
 DEBUG = False
 
 # Produção nunca aceita fallback de chave, banco SQLite ou wildcard de host.
@@ -34,6 +36,17 @@ if not CSRF_TRUSTED_ORIGINS:
     raise ImproperlyConfigured(
         "CSRF_TRUSTED_ORIGINS deve conter as origens HTTPS da aplicação."
     )
+
+PUBLIC_BASE_URL = required_env("PUBLIC_BASE_URL").rstrip("/")
+public_url = urlparse(PUBLIC_BASE_URL)
+if public_url.scheme != "https" or not public_url.netloc:
+    raise ImproperlyConfigured("PUBLIC_BASE_URL deve ser uma URL HTTPS pública.")
+
+if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+    required_env("EMAIL_HOST")
+    required_env("EMAIL_HOST_USER")
+    required_env("EMAIL_HOST_PASSWORD")
+    required_env("DEFAULT_FROM_EMAIL")
 
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

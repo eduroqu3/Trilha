@@ -3,7 +3,8 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
@@ -28,11 +29,27 @@ def create_invitation(*, email, school, role, invited_by):
 
 
 def send_invitation_email(request, invitation, raw_token):
-    link = request.build_absolute_uri(reverse("accounts:activate", kwargs={"token": raw_token}))
-    send_mail(
+    link = public_url(request, reverse("accounts:activate", kwargs={"token": raw_token}))
+    context = {
+        "invite_url": link,
+        "school_name": invitation.school.name,
+        "role_label": invitation.get_role_display(),
+    }
+    message = EmailMultiAlternatives(
         subject="Seu convite para a TRILHA",
-        message=f"Acesse este link para ativar sua conta: {link}",
+        body=render_to_string("accounts/invitation_email.txt", context),
         from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@trilha.local"),
-        recipient_list=[invitation.email],
-        fail_silently=False,
+        to=[invitation.email],
     )
+    message.attach_alternative(
+        render_to_string("accounts/invitation_email.html", context), "text/html"
+    )
+    message.extra_headers["X-Trilha-Email-Type"] = "invitation"
+    message.send(fail_silently=False)
+
+
+def public_url(request, path):
+    base_url = getattr(settings, "PUBLIC_BASE_URL", "").rstrip("/")
+    if not base_url:
+        return request.build_absolute_uri(path)
+    return f"{base_url}{path}"
