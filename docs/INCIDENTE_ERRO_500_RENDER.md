@@ -116,13 +116,16 @@ O fluxo local, usando o PostgreSQL do projeto Supabase Trilha, autenticou a mesm
 
 ### Correção aplicada
 
-A configuração de produção passou a resolver o host do PostgreSQL para IPv4 e informar esse endereço ao driver via `hostaddr`, preservando o host original, SSL e a URL secreta existente. Isso evita a tentativa de rota IPv6 indisponível no Render. A configuração de logging também foi adicionada para encaminhar exceções Django ao log do serviço.
+A configuração de produção passou a usar automaticamente o **Session Pooler IPv4 oficial** do projeto Trilha quando a `DATABASE_URL` aponta para o host direto `db.<ref>.supabase.co`. O endpoint confirmado no dashboard do projeto é `aws-1-sa-east-1.pooler.supabase.com:5432`, com usuário `postgres.<ref>`, banco `postgres`, SSL obrigatório e a senha já existente na variável `DATABASE_URL`. Isso evita a tentativa de rota IPv6 indisponível na rede do Render. A configuração de logging também foi adicionada para encaminhar exceções Django ao log do serviço.
+
+Não foi feita nenhuma migração nem alteração de dados no banco de produção.
 
 Validações locais após a alteração:
 
-- 7 testes de `accounts` passaram usando banco de testes PostgreSQL.
-- `check` e `collectstatic` passaram.
-- POST de login seguido de `/conta/painel/` retornou HTTP 200.
-- `check --deploy` e autenticação com as configurações de produção passaram localmente usando o PostgreSQL Supabase Trilha.
+- conexão direta com o Session Pooler oficial confirmada;
+- Django com `config.settings.production` conectou ao pooler, sem SQLite;
+- 7 testes de `accounts` passaram usando o PostgreSQL Supabase Trilha;
+- `check` passou; `check --deploy` mantém somente os avisos esperados do ambiente local;
+- a autenticação local anterior com POST de login seguido de `/conta/painel/` retornou HTTP 200.
 
-O commit da correção IPv4 e o novo deploy Render ainda devem ser verificados, incluindo a navegação manual das rotas autenticadas.
+Ainda falta publicar esta última correção, aguardar o auto-deploy e repetir a navegação manual no Render, incluindo as rotas autenticadas. Até essa verificação, o login hospedado não deve ser considerado confirmado como corrigido.
