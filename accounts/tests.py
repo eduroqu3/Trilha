@@ -1,10 +1,14 @@
+import json
 from unittest.mock import patch
+from urllib import error
 
 from django.core import mail
+from django.core.mail import EmailMultiAlternatives
 from django.test import override_settings
 from django.test import TestCase
 from django.urls import reverse
 
+from .email_backend import BrevoEmailBackend
 from .models import AuditLog, School, User
 
 
@@ -75,17 +79,10 @@ class AuthenticationFlowTests(TestCase):
     @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
     def test_invitation_provider_failure_is_audited_without_exposing_error(self):
         self.login()
-        with patch(
-            "django.core.mail.backends.smtp.EmailBackend.open",
-            side_effect=OSError("provider down"),
-        ):
+        with patch("accounts.email_backend.request.urlopen", side_effect=OSError("provider down")):
             with override_settings(
-                EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
-                EMAIL_HOST="smtp.gmail.com",
-                EMAIL_PORT=587,
-                EMAIL_USE_TLS=True,
-                EMAIL_HOST_USER="trilha.synthetic@gmail.com",
-                EMAIL_HOST_PASSWORD="synthetic-app-password",
+                EMAIL_BACKEND="accounts.email_backend.BrevoEmailBackend",
+                BREVO_API_KEY="synthetic-api-key",
             ):
                 response = self.client.post(
                     reverse("accounts:invite"),
@@ -133,3 +130,92 @@ class AuthenticationFlowTests(TestCase):
         self.assertEqual(self.school.deleted_by_id, self.user.pk)
         self.assertEqual(self.user.status, User.Status.DISABLED)
         self.assertTrue(AuditLog.objects.filter(action="school_deleted", actor=self.user, object_id=str(self.school.pk)).exists())
+
+
+class _FakeResponse:
+    def __init__(self, status=201):
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def _message(**overrides):
+    message = EmailMultiAlternatives(
+        subject="Convite sintético",
+        body="Olá, texto simples.",
+        from_email="TRILHA <no-reply@trilha.example>",
+        to=["pessoa@example.com"],
+        cc=["coord@example.com"],
+    )
+    message.attach_alternative("<p>Olá, HTML.</p>", "text/html")
+    message.extra_headers["X-Trilha-Email-Type"] = "invitation"
+    for key, value in overrides.items():
+        setattr(message, key, value)
+    return message
+
+
+@override_settings(
+    EMAIL_BACKEND="accounts.email_backend.BrevoEmailBackend",
+    BREVO_API_KEY="synthetic-api-key",
+    BREVO_API_URL="https://api.brevo.example/v3/smtp/email",
+    EMAIL_TIMEOUT=7,
+)
+class BrevoEmailBackendTests(TestCase):
+    def test_payload_uses_brevo_api_without_exposing_secrets_in_body(self):
+        captured = {}
+
+        def fake_urlopen(http_request, timeout=None):
+            captured["url"] = http_request.full_url
+            captured["timeout"] = timeout
+            captured["headers"] = dict(http_request.headers)
+            captured["payload"] = json.loads(http_request.data.decode("utf-8"))
+            return _FakeResponse()
+
+        with patch("accounts.email_backend.request.urlopen", side_effect=fake_urlopen):
+            sent = BrevoEmailBackend().send_messages([_message()])
+
+        self.assertEqual(sent, 1)
+        self.assertEqual(captured["url"], "https://api.brevo.example/v3/smtp/email")
+        self.assertEqual(captured["timeout"], 7)
+        self.assertEqual(captured["headers"]["Api-key"], "synthetic-api-key")
+        payload = captured["payload"]
+        self.assertEqual(payload["sender"], {"email": "no-reply@trilha.example", "name": "TRILHA"})
+        self.assertEqual(payload["to"], [{"email": "pessoa@example.com"}])
+        self.assertEqual(payload["cc"], [{"email": "coord@example.com"}])
+        self.assertEqual(payload["textContent"], "Olá, texto simples.")
+        self.assertEqual(payload["htmlContent"], "<p>Olá, HTML.</p>")
+        self.assertEqual(payload["headers"], {"X-Trilha-Email-Type": "invitation"})
+        self.assertNotIn("synthetic-api-key", json.dumps(payload))
+
+    def test_missing_api_key_fails_without_network_call(self):
+        with override_settings(BREVO_API_KEY=""):
+            with patch("accounts.email_backend.request.urlopen") as urlopen:
+                with self.assertRaises(ValueError):
+                    BrevoEmailBackend().send_messages([_message()])
+                urlopen.assert_not_called()
+
+    def test_missing_api_key_returns_zero_when_fail_silently(self):
+        with override_settings(BREVO_API_KEY=""):
+            backend = BrevoEmailBackend(fail_silently=True)
+            self.assertEqual(backend.send_messages([_message()]), 0)
+
+    def test_http_error_is_not_masked(self):
+        http_error = error.HTTPError("https://api.brevo.example", 400, "Bad Request", {}, None)
+        with patch("accounts.email_backend.request.urlopen", side_effect=http_error):
+            with self.assertRaises(error.HTTPError):
+                BrevoEmailBackend().send_messages([_message()])
+
+    def test_logs_technical_fields_only(self):
+        with patch("accounts.email_backend.request.urlopen", return_value=_FakeResponse()):
+            with self.assertLogs("accounts.email", level="INFO") as logs:
+                BrevoEmailBackend().send_messages([_message()])
+
+        output = "\n".join(logs.output)
+        self.assertIn("type=invitation", output)
+        self.assertIn("result=success", output)
+        self.assertNotIn("pessoa@example.com", output)
+        self.assertNotIn("synthetic-api-key", output)
