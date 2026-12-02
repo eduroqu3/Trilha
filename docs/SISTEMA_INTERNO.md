@@ -13,8 +13,6 @@ Implementado hoje: landing page, autenticação por email e senha, cadastro inic
 - **Aluno:** vê pendências, responde questionários disponíveis ao seu vínculo e recebe confirmação.
 - **Todos:** podem atualizar o próprio perfil dentro dos limites do papel; ninguém eleva a própria permissão ou altera vínculos sem autorização.
 
-Fluxo previsto: coordenação configura questionário e ciclo → estudantes respondem → usuários autorizados moderam e publicam resultados agregados → escola conduz devolutivas.
-
 ## Segurança e privacidade
 
 Senhas usam o hash do Django e os validadores comuns de senha forte: mínimo de oito caracteres, bloqueio de senhas comuns, somente numéricas e muito semelhantes aos dados da conta. A mesma política vale para cadastro, ativação, redefinição e troca de senha. Recuperação usa link de uso único, validade limitada e resposta que não revela se o email existe. Contas podem ser ativadas, suspensas, desativadas e reativadas; desativação não apaga automaticamente histórico necessário.

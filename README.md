@@ -4,7 +4,7 @@ Aplicação Django em português brasileiro para apoiar ciclos de escuta pedagó
 
 ## Prioridades do projeto
 
-O TRILHA prioriza uma experiência rápida e estável, especialmente na aplicação hospedada, com respostas ágeis nas ações mais usadas. Cada evolução deve preservar privacidade, anonimato, proteção dos dados importantes e uma experiência acessível. Antes de entregar uma mudança, o fluxo afetado deve ser testado tanto tecnicamente quanto, quando aplicável, por uma simulação manual do uso real.
+Prioridade: manter respostas rápidas e estabilidade na aplicação hospedada, preservando privacidade, anonimato, acessibilidade e proteção de dados.
 
 ## Stack e arquitetura
 
@@ -27,7 +27,7 @@ O ambiente local usa `config.settings.local`, carrega `.env` e exige a URL Postg
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-# copie .env.example para .env e preencha DATABASE_URL e BREVO_API_KEY sem expor os valores
+# copie .env.local.example para .env e preencha DATABASE_URL e BREVO_API_KEY sem expor os valores
 python manage.py check --settings=config.settings.local
 python manage.py test accounts --noinput --settings=config.settings.local
 python manage.py runserver
@@ -80,9 +80,7 @@ docs/                  quatro referências fixas, por assunto
 
 `staticfiles/`, `.venv/`, `__pycache__/`, `.env` e bancos SQLite locais são ignorados pelo Git. O CSS fonte fica em `static/src/input.css`; somente CSS, imagens e JavaScript distribuíveis entram na coleta.
 
-## Qualidade e segurança
-
-O servidor deve proteger sessão, permissões, escopo escolar e CSRF. Dados importantes devem ser protegidos em trânsito e em repouso conforme a configuração do ambiente; não compartilhar credenciais, dados pessoais, respostas ou informações que possam identificar estudantes. O anonimato das respostas deve ser preservado desde a participação até os resultados agregados.
+## Validação
 
 Toda alteração deve receber as verificações adequadas ao risco: testes focados para código, validação de configuração para deploy, revisão visual para interface e simulação manual do fluxo real quando houver impacto na experiência do usuário. A entrega deve informar claramente o que foi e não foi verificado.
 
