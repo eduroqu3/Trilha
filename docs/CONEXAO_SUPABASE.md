@@ -10,9 +10,9 @@ O TRILHA usa somente o projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`. 
 Django → DATABASE_URL → PostgreSQL Supabase Trilha
 ```
 
-Localmente, `python-dotenv` carrega `.env`; no Render, `DATABASE_URL` vem do cofre de variáveis. `dj-database-url` interpreta a URL, `psycopg` fornece o driver e `DATABASE_CONN_MAX_AGE` controla a reutilização das conexões. O frontend não usa chave Supabase.
+Localmente, `python-dotenv` carrega `.env` criado a partir de `.env.local.example`; no Render, use `.env.render.example` como referência e mantenha os valores reais no cofre de variáveis. `dj-database-url` interpreta a URL, `psycopg` fornece o driver e `DATABASE_CONN_MAX_AGE` controla a reutilização das conexões. O frontend não usa chave Supabase.
 
-Copie `.env.example` para `.env` e preencha a URL obtida no painel **Supabase → Trilha → Connect**, com SSL. Nunca revele, imprima, registre, versione ou envie a URL preenchida, senha ou qualquer segredo. O ambiente local rejeita a execução sem `DATABASE_URL`; SQLite não deve ser usado em desenvolvimento, checks ou testes.
+Copie `.env.local.example` para `.env` e preencha a URL obtida no painel **Supabase → Trilha → Connect**, com SSL. Nunca revele, imprima, registre, versione ou envie a URL preenchida, senha ou qualquer segredo. O ambiente local rejeita a execução sem `DATABASE_URL`; SQLite não deve ser usado em desenvolvimento, checks ou testes.
 
 Para o Render, a configuração de produção converte automaticamente um host direto `db.<ref>.supabase.co` no Session Pooler IPv4 oficial, evitando dependência de rota IPv6. Não monte endpoints manualmente nem altere a URL sem revisar a conexão oficial do projeto.
 

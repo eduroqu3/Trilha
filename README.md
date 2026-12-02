@@ -25,13 +25,13 @@ O ambiente local usa `config.settings.local`, carrega `.env` e exige a URL Postg
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-# copie .env.example para .env e preencha DATABASE_URL sem expor o valor
+# copie .env.local.example para .env e preencha DATABASE_URL e a senha SMTP sem expor os valores
 python manage.py check --settings=config.settings.local
 python manage.py test accounts --noinput --settings=config.settings.local
 python manage.py runserver
 ```
 
-Abra `http://127.0.0.1:8000/`. Emails são exibidos no terminal pelo backend de console. Para testar a conexão sem escrita:
+Abra `http://127.0.0.1:8000/`. O ambiente local usa o mesmo backend Gmail SMTP da produção e envia emails reais. Configure `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` com a senha de app e `DEFAULT_FROM_EMAIL` com o mesmo endereço antes de iniciar o servidor. Para um teste isolado sem envio real, substitua explicitamente `EMAIL_BACKEND` por `django.core.mail.backends.console.EmailBackend` no `.env`. Para testar a conexão do banco sem escrita:
 
 ```powershell
 python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print(connection.vendor)"
@@ -61,7 +61,7 @@ gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 
 
 A operação prioriza velocidade e estabilidade hospedadas: consultas sem redundância, conexões reutilizadas, estáticos comprimidos/versionados, logs sem dados sensíveis e medição das rotas críticas. O plano gratuito do Render pode suspender o serviço após inatividade e acrescentar cold start; isso deve ser considerado nas medições.
 
-Variáveis reais ficam no cofre do Render. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, senha, chave, token ou resposta de usuário. Para envio real, configure `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_HOST_USER` com a conta Gmail, `EMAIL_HOST_PASSWORD` com uma senha de app e `DEFAULT_FROM_EMAIL` com o mesmo endereço. `PUBLIC_BASE_URL` deve apontar para o domínio Render ou próprio em HTTPS. A troca futura da conta remetente não exige alteração de código: basta substituir `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL` no ambiente. O backend registra apenas tipo, resultado e quantidade técnica; não registra destinatários, conteúdo, senhas, tokens ou credenciais.
+Variáveis reais ficam no cofre do Render, e as locais ficam somente no `.env` ignorado pelo Git. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, senha, chave, token ou resposta de usuário. Local e produção usam `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_HOST_USER` com a conta Gmail, `EMAIL_HOST_PASSWORD` com uma senha de app e `DEFAULT_FROM_EMAIL` com o mesmo endereço. `PUBLIC_BASE_URL` deve apontar para `http://127.0.0.1:8000` localmente e para o domínio Render ou próprio em HTTPS na produção. A troca futura da conta remetente não exige alteração de código: basta substituir `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` e `DEFAULT_FROM_EMAIL` no ambiente. O backend registra apenas tipo, resultado e quantidade técnica; não registra destinatários, conteúdo, senhas, tokens ou credenciais.
 
 ## Organização do repositório
 

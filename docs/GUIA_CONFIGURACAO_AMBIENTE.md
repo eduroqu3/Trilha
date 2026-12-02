@@ -27,7 +27,8 @@ Alterações locais no workspace são permitidas dentro do escopo da tarefa. Git
 | `render.yaml` | configuração declarativa do serviço e variáveis não secretas |
 | `build.sh` | instalação, `check --deploy` e coleta de estáticos |
 | `requirements.txt` | dependências e versões fixadas |
-| `.env.example` | nomes e exemplos seguros para ambiente local |
+| `.env.local.example` | nomes e valores-modelo seguros para ambiente local |
+| `.env.render.example` | nomes e valores-modelo seguros para o ambiente Render |
 | `.python-version` | versão Python usada pelo Render e pelo desenvolvimento |
 | `accounts/migrations/` | schema versionado; fonte de verdade do banco |
 
@@ -61,5 +62,5 @@ Para produção, o `build.sh` executa `check --deploy` e `collectstatic`; migrat
 - **Git/GitHub:** usar o repositório `eduroqu3/TrilhaAtual` quando necessário; confirmar acesso antes de operações remotas e nunca presumir que a API está disponível só porque o remoto Git existe.
 - **Supabase:** usar somente Trilha, ref `jgslsdtuzocjldwxnztw`; consultas de diagnóstico devem ser somente leitura, limitadas às colunas necessárias e com `LIMIT`; DDL/DML e migrations exigem autorização.
 - **Render:** usar o conector autenticado e um `workspaceId` confirmado; consultar configuração, logs e métricas quando necessário, mas alterações de serviço, variáveis ou deploy exigem autorização.
-- **Email/Gmail SMTP:** usar o backend SMTP nativo do Django com `smtp.gmail.com:587`, TLS e senha de app armazenada somente no ambiente hospedado; não presumir envio real nem inventar credenciais.
+- **Email/Gmail SMTP:** usar o backend SMTP nativo do Django com `smtp.gmail.com:587` e TLS em desenvolvimento e produção. A senha de app fica somente no `.env` local ignorado pelo Git ou no ambiente hospedado; não presumir envio real nem inventar credenciais.
 - Se um conector ou API estiver indisponível, registrar a limitação e não afirmar que a operação foi verificada.
