@@ -1,78 +1,16 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}"><link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=20261203-2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}"><link rel="stylesheet" href="{% static 'css/workspace.css' %}">{% endblock %}
 {% block content %}
-<div class="workspace-shell">
-  <a class="skip-link workspace-skip" href="#auth-content">Ir para o conteúdo</a>
-  <header class="workspace-topbar">
-    <a class="workspace-brand" href="{% if request.user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'accounts:login' %}{% endif %}" aria-label="{% if request.user.is_authenticated %}Ir para o painel{% else %}Ir para o acesso TRILHA{% endif %}">
-      <img src="{% static 'img/logo-completo.png' %}" alt="TRILHA">
-    </a>
-    {% if request.user.is_authenticated %}
-      <details class="workspace-dropdown workspace-navigation">
-        <summary><span>Navegar</span><span class="dropdown-caret" aria-hidden="true">▾</span></summary>
-        <nav class="workspace-dropdown-panel" aria-label="Navegação principal">
-          <a href="{% url 'accounts:dashboard' %}">Painel</a>
-          {% if request.user.role == 'coordinator' %}
-            <a href="{% url 'accounts:school_management' %}">Gestão escolar</a>
-            <a href="{% url 'accounts:evaluation_period_create' %}">Períodos e avaliações</a>
-            <a href="{% url 'accounts:dashboard' %}#periodos">Resultados</a>
-            <a href="{% url 'accounts:feedback_list' %}">Devolutivas</a>
-            <a href="{% url 'accounts:announcement_manage' %}">Avisos</a>
-            <a href="{% url 'accounts:invite' %}">Convidar usuário</a>
-          {% elif request.user.role == 'teacher' %}
-            <a href="{% url 'accounts:dashboard' %}#minhas-turmas">Minhas turmas</a>
-            <a href="{% url 'accounts:dashboard' %}#minhas-avaliacoes">Minhas avaliações</a>
-            <a href="{% url 'accounts:invite' %}">Incluir estudante</a>
-            <a href="{% url 'accounts:feedback_list' %}">Devolutivas</a>
-          {% elif request.user.role == 'student' %}
-            <a href="{% url 'accounts:dashboard' %}#avaliacoes-disponiveis">Avaliações disponíveis</a>
-            <a href="{% url 'accounts:coordinator_rating' %}">Avaliar coordenação</a>
-            <a href="{% url 'accounts:announcement_list' %}">Avisos</a>
-          {% endif %}
-        </nav>
-      </details>
-      <a class="workspace-back" href="{% url 'accounts:dashboard' %}" onclick="if (document.referrer && document.referrer.startsWith(location.origin + '/')) { history.back(); return false; }" aria-label="Voltar à tela anterior">
-        <span aria-hidden="true">←</span><span class="workspace-back-label">Voltar</span>
-      </a>
-      <span class="workspace-topbar-spacer" aria-hidden="true"></span>
-      <details class="workspace-dropdown workspace-account">
-        <summary><span class="account-full-label">Minha conta</span><span class="account-short-label">Conta</span><span class="dropdown-caret" aria-hidden="true">▾</span></summary>
-        <nav class="workspace-dropdown-panel" aria-label="Menu da conta">
-          <a href="{% url 'accounts:profile' %}">Minha conta</a>
-          {% if request.user.role == 'coordinator' and request.user.school and request.user.school.created_by_id == request.user.pk and request.user.school.is_active %}
-            <a href="{% url 'accounts:school' %}">Minha escola</a>
-          {% endif %}
-          <a href="{% url 'accounts:password_change' %}">Trocar senha</a>
-        </nav>
-      </details>
-      <form class="workspace-logout" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" aria-label="Sair da TRILHA">Sair</button></form>
-    {% else %}
-      <span class="workspace-topbar-spacer" aria-hidden="true"></span>
-      <nav class="workspace-public-links" aria-label="Acesso">
-        <a href="{% url 'accounts:login' %}">Entrar</a>
-        <a class="button button-primary" href="{% url 'accounts:register' %}">Criar acesso</a>
-      </nav>
-    {% endif %}
-  </header>
-  <main class="workspace-main" id="auth-content">
-    <div class="workspace-page-heading">
-      <div>
-        {% if request.user.is_authenticated %}
-          <p class="workspace-kicker">{{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</p>
-        {% else %}
-          <p class="workspace-kicker">TRILHA · ÁREA INTERNA</p>
-        {% endif %}
-        <h1>{% block heading %}Área interna{% endblock %}</h1>
-      </div>
-      <div class="workspace-page-actions">{% block page_actions %}{% endblock %}</div>
+<main class="auth-shell">
+  <a class="skip-link" href="#auth-content">Ir para o conteúdo</a>
+  <a class="auth-brand" href="{% url 'home' %}" aria-label="Voltar para a página inicial"><img src="{% static 'img/logo-completo.png' %}" alt="TRILHA"></a>
+  <section class="auth-layout" id="auth-content">
+    <div class="auth-intro"><p class="eyebrow"><span></span>ESPAÇO INTERNO</p><h1>{% block heading %}Um caminho de cada vez.{% endblock %}</h1><p>{% block intro %}Acesse a TRILHA para continuar sua conversa com a escola.{% endblock %}</p></div>
+    <div class="auth-card">
+      {% if messages %}<div class="messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+      {% block card %}{% endblock %}
     </div>
-    {% if messages %}
-      <div class="workspace-messages" role="status" aria-live="polite">
-        {% for message in messages %}<div class="workspace-alert {{ message.tags }}">{{ message }}</div>{% endfor %}
-      </div>
-    {% endif %}
-    <div class="workspace-content">{% block card %}{% endblock %}</div>
-  </main>
-</div>
+  </section>
+</main>
 {% endblock %}

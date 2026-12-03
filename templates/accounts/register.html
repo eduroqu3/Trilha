@@ -1,6 +1,6 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Criar acesso — TRILHA{% endblock %}
-{% block heading %}Criar acesso{% endblock %}
+{% block heading %}Comece pela escola.{% endblock %}
 {% block intro %}Crie o primeiro acesso de coordenação e abra este caminho para sua equipe.{% endblock %}
 {% block card %}<h2>Criar acesso</h2><p class="form-lede">Você poderá convidar professores e alunos depois.</p>
 <form method="post" novalidate>{% csrf_token %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Continuar <span aria-hidden="true">↗</span></button></form>

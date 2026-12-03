@@ -1,144 +1,28 @@
 {% extends "accounts/auth_base.html" %}
-{% block title %}Painel — TRILHA{% endblock %}
-{% block heading %}Painel{% endblock %}
+{% block title %}Seu painel — TRILHA{% endblock %}
+{% block heading %}Este é o seu ponto de partida.{% endblock %}
+{% block intro %}A TRILHA reconhece o contexto de cada pessoa para mostrar apenas o que faz sentido para seu percurso.{% endblock %}
 {% block card %}
-<div class="dashboard-user">
-  <h2>{{ profile.get_full_name|default:profile.email }}</h2>
-  <span class="status-chip">{{ profile.get_role_display }}</span>
-</div>
-
+<p class="eyebrow"><span></span>ESPAÇO INTERNO</p>
+<h2>Olá, {{ profile.get_full_name|default:profile.email }}.</h2>
+<p class="role-label">{{ profile.get_role_display }}</p>
 {% if profile.role == 'coordinator' %}
-  <div class="quick-actions">
-    <a class="button button-primary" href="{% url 'accounts:school_management' %}">Gestão escolar</a>
-    <a class="button button-secondary" href="{% url 'accounts:invite' %}">Convidar usuário</a>
-    <a class="button button-secondary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período de avaliação</a>
-  </div>
-  <div class="metric-grid" aria-label="Resumo da escola">
-    <article class="metric-card"><span>Turmas cadastradas</span><strong>{{ classrooms|length }}</strong></article>
-    <article class="metric-card"><span>Períodos de avaliação</span><strong>{{ evaluation_periods|length }}</strong></article>
-    <article class="metric-card"><span>Coordenação · últimos 12 meses</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>{% if coordinator_metrics.released %}{{ coordinator_metrics.count }} respostas agregadas{% else %}Indicador protegido pelo limiar de respostas{% endif %}</small></article>
-  </div>
-  <div class="workspace-grid">
-    <section class="workspace-section" id="estrutura">
-      <div class="section-heading"><h2>Estrutura escolar</h2><a class="auth-link" href="{% url 'accounts:school_management' %}">Gerenciar estrutura</a></div>
-      {% if classrooms %}
-        <ul class="workspace-list">{% for classroom in classrooms %}<li><div><strong>{{ classroom.name }}</strong><span>{{ classroom.academic_year }} · {{ classroom.enrollments.count }} matrículas</span></div></li>{% endfor %}</ul>
-      {% else %}
-        <p class="empty-state">Nenhuma turma cadastrada.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="indicador-coordenacao">
-      <h2>Avaliação da coordenação</h2>
-      {% if coordinator_metrics.released %}
-        <p class="metric-average">{{ coordinator_metrics.average }} <span>em {{ coordinator_metrics.count }} respostas · últimos 12 meses</span></p>
-      {% else %}
-        <p class="threshold-note">O resultado permanece oculto até alcançar o mínimo de respostas.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section workspace-section--wide" id="periodos">
-      <div class="section-heading"><h2>Períodos e resultados</h2><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período</a></div>
-      <p class="form-lede">Os resultados agregados só são exibidos quando cada recorte alcança cinco respostas.</p>
-      {% if evaluation_periods %}
-        {% for period in evaluation_periods %}
-          <article class="period-block">
-            <div class="period-heading"><h3>{{ period.name }}</h3><span class="role-label">{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</span></div>
-            {% for evaluation in period.teacher_evaluations.all %}
-              <div class="workspace-row">
-                <div><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><small>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</small></div>
-                <a class="button button-secondary" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Ver resultados</a>
-              </div>
-            {% empty %}
-              <p class="empty-state">Nenhuma avaliação vinculada a este período.</p>
-            {% endfor %}
-          </article>
-        {% endfor %}
-      {% else %}
-        <p class="empty-state">Nenhum período de avaliação criado.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="comunicacao">
-      <h2>Comunicação</h2>
-      <div class="workspace-inline-actions">
-        <a class="button button-primary" href="{% url 'accounts:announcement_manage' %}">Publicar aviso</a>
-        <a class="button button-secondary" href="{% url 'accounts:feedback_list' %}">Devolutivas</a>
-      </div>
-    </section>
-  </div>
-
+  <p class="form-lede">Organize a estrutura da escola e acompanhe as próximas etapas da escuta pedagógica.</p>
+  <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:school_management' %}">Gestão escolar <span aria-hidden="true">↗</span></a><a class="auth-link" href="{% url 'accounts:invite' %}">Convidar alguém →</a>{% if profile.school and profile.school.created_by_id == profile.pk and profile.school.is_active %}<a class="auth-link" href="{% url 'accounts:school' %}">Dados da escola →</a>{% endif %}</div>
+  <section class="workspace-section"><h3>Estrutura cadastrada</h3>{% if classrooms %}<ul class="workspace-list">{% for classroom in classrooms %}<li><strong>{{ classroom.name }}</strong><span>{{ classroom.academic_year }} · {{ classroom.enrollments.count }} matrículas</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Ainda não há turmas. Comece pela gestão escolar.</p>{% endif %}</section>
+  <section class="workspace-section"><h3>Períodos de avaliação</h3><p class="management-empty">As avaliações usam perguntas comuns e resultados agregados. Cada recorte só é divulgado quando atinge cinco respostas.</p><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir um período <span aria-hidden="true">↗</span></a>{% if evaluation_periods %}<ul class="workspace-list">{% for period in evaluation_periods %}<li><strong>{{ period.name }}</strong><span>{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</span></li>{% for evaluation in period.teacher_evaluations.all %}<li><strong>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><a class="auth-link" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Resultados e comentários →</a></li>{% endfor %}{% endfor %}</ul>{% endif %}</section>
+  <section class="workspace-section"><h3>Avaliação contínua da coordenação</h3><p class="management-empty">Janela móvel de 12 meses. {% if coordinator_metrics.released %}{{ coordinator_metrics.count }} respostas agregadas · média {{ coordinator_metrics.average }}.{% else %}Ainda não há respostas suficientes para exibir um resultado.{% endif %}</p></section>
 {% elif profile.role == 'teacher' %}
-  <div class="quick-actions"><a class="button button-primary" href="{% url 'accounts:invite' %}">Incluir estudante</a><a class="button button-secondary" href="{% url 'accounts:feedback_list' %}">Ver devolutivas</a></div>
-  <div class="metric-grid" aria-label="Resumo do professor">
-    <article class="metric-card"><span>Vínculos de ensino</span><strong>{{ teaching_assignments|length }}</strong></article>
-    <article class="metric-card"><span>Períodos avaliados</span><strong>{{ teacher_evaluations|length }}</strong></article>
-    <article class="metric-card"><span>Coordenação · últimos 12 meses</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>{% if coordinator_metrics.released %}{{ coordinator_metrics.count }} respostas agregadas{% else %}Indicador protegido pelo limiar de respostas{% endif %}</small></article>
-  </div>
-  <div class="workspace-grid">
-    <section class="workspace-section" id="minhas-turmas">
-      <div class="section-heading"><h2>Minhas turmas e disciplinas</h2><a class="auth-link" href="{% url 'accounts:invite' %}">Incluir estudante</a></div>
-      {% if teaching_assignments %}
-        <ul class="workspace-list">{% for assignment in teaching_assignments %}<li><div><strong>{{ assignment.classroom.name }} · {{ assignment.subject.name }}</strong><span>{{ assignment.classroom.academic_year }} · {{ assignment.classroom.enrollments.count }} matrículas</span></div></li>{% endfor %}</ul>
-      {% else %}
-        <p class="empty-state">Nenhum vínculo de ensino cadastrado para esta conta.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="devolutivas">
-      <h2>Devolutivas pedagógicas</h2>
-      <p class="form-lede">Acompanhe as conversas privadas com a coordenação.</p>
-      <a class="button button-secondary" href="{% url 'accounts:feedback_list' %}">Abrir devolutivas</a>
-    </section>
-    <section class="workspace-section workspace-section--wide" id="minhas-avaliacoes">
-      <h2>Minhas avaliações</h2>
-      <p class="form-lede">Resultados agregados ficam disponíveis quando o recorte atinge cinco respostas.</p>
-      {% if teacher_evaluations %}
-        <div class="workspace-row-list">{% for evaluation in teacher_evaluations %}<div class="workspace-row"><div><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><small>{{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</small></div><a class="button button-secondary" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Ver dados agregados</a></div>{% endfor %}</div>
-      {% else %}
-        <p class="empty-state">Nenhum período de avaliação disponível.</p>
-      {% endif %}
-    </section>
-  </div>
-
+  <p class="form-lede">Consulte suas turmas e disciplinas. A inclusão de alunos fica limitada às turmas sob sua responsabilidade.</p>
+  <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:invite' %}">Incluir aluno <span aria-hidden="true">↗</span></a></div>
+  <section class="workspace-section"><h3>Minhas turmas e disciplinas</h3>{% if teaching_assignments %}<ul class="workspace-list">{% for assignment in teaching_assignments %}<li><strong>{{ assignment.classroom.name }} · {{ assignment.subject.name }}</strong><span>{{ assignment.classroom.academic_year }} · {{ assignment.classroom.enrollments.count }} matrículas</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Ainda não há vínculos de ensino para sua conta. Fale com a coordenação.</p>{% endif %}</section>
+  <section class="workspace-section"><h3>Resultados das minhas avaliações</h3><p class="management-empty">Resultados aparecem apenas em recortes com pelo menos cinco respostas.</p>{% if teacher_evaluations %}<ul class="workspace-list">{% for evaluation in teacher_evaluations %}<li><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><a class="auth-link" href="{% url 'accounts:evaluation_results' evaluation.pk %}">{{ evaluation.period.name }} · ver dados agregados →</a></li>{% endfor %}</ul>{% else %}<p class="management-empty">Ainda não há períodos de avaliação.</p>{% endif %}<p class="management-empty">Nota da coordenação{% if coordinator_metrics.released %}: {{ coordinator_metrics.average }} em {{ coordinator_metrics.count }} respostas nos últimos 12 meses.{% else %}: resultado indisponível até atingir cinco respostas.{% endif %}</p></section>
 {% else %}
-  <div class="metric-grid" aria-label="Resumo do estudante">
-    <article class="metric-card"><span>Minhas turmas</span><strong>{{ enrollments|length }}</strong></article>
-    <article class="metric-card"><span>Avaliações disponíveis</span><strong>{{ open_evaluations|length }}</strong></article>
-    <article class="metric-card"><span>Minha escola</span><strong>{% if profile.school %}{{ profile.school.name }}{% else %}—{% endif %}</strong></article>
-  </div>
-  <div class="workspace-grid">
-    <section class="workspace-section workspace-section--wide" id="avaliacoes-disponiveis">
-      <h2>Avaliações de professores</h2>
-      <p class="form-lede">As respostas são anônimas nos resultados; comentários passam por moderação.</p>
-      {% if open_evaluations %}
-        <div class="workspace-row-list">{% for evaluation in open_evaluations %}<div class="workspace-row"><div><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><small>{{ evaluation.period.name }} · prazo até {{ evaluation.period.ends_on|date:"d/m/Y" }}</small></div><a class="button button-primary" href="{% url 'accounts:student_evaluation' evaluation.pk %}">Avaliar aula</a></div>{% endfor %}</div>
-      {% else %}
-        <p class="empty-state">Nenhuma avaliação de professor aberta para suas turmas.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="minhas-turmas">
-      <h2>Minhas turmas</h2>
-      {% if enrollments %}
-        <ul class="workspace-list">{% for enrollment in enrollments %}<li><div><strong>{{ enrollment.classroom.name }}</strong><span>Ano letivo {{ enrollment.classroom.academic_year }}</span></div></li>{% endfor %}</ul>
-      {% else %}
-        <p class="empty-state">Nenhuma matrícula vinculada à sua conta.</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="avaliar-coordenacao">
-      <h2>Avaliação da coordenação</h2>
-      {% if coordinator_rating_available %}
-        <p class="form-lede">Envie uma nota de 1 a 5. O intervalo entre respostas é de 90 dias.</p>
-        <a class="button button-primary" href="{% url 'accounts:coordinator_rating' %}">Avaliar coordenação</a>
-      {% else %}
-        <p class="empty-state">{% if coordinator_next_available %}Próxima resposta disponível a partir de {{ coordinator_next_available|date:"d/m/Y" }}.{% else %}A avaliação não está disponível neste momento.{% endif %}</p>
-      {% endif %}
-    </section>
-    <section class="workspace-section" id="indicadores">
-      <h2>Indicadores da escola</h2>
-      <div class="workspace-row"><div><strong>Avaliações de professores</strong><small>Períodos encerrados</small></div>{% if school_general_metrics.released %}<span class="metric-inline-value">{{ school_general_metrics.average }} · {{ school_general_metrics.count }} respostas</span>{% else %}<span class="role-label">Dados ainda não liberados</span>{% endif %}</div>
-      <div class="workspace-row"><div><strong>Coordenação</strong><small>Últimos 12 meses</small></div>{% if coordinator_metrics.released %}<span class="metric-inline-value">{{ coordinator_metrics.average }} · {{ coordinator_metrics.count }} respostas</span>{% else %}<span class="role-label">Dados ainda não liberados</span>{% endif %}</div>
-    </section>
-    <section class="workspace-section" id="avisos">
-      <h2>Avisos</h2>
-      <a class="button button-secondary" href="{% url 'accounts:announcement_list' %}">Consultar avisos</a>
-    </section>
-  </div>
+  <p class="form-lede">Seu espaço reúne as informações relacionadas à sua vida escolar. Os indicadores pedagógicos estarão disponíveis quando os ciclos de avaliação forem abertos.</p>
+  <section class="workspace-section"><h3>Minhas turmas</h3>{% if enrollments %}<ul class="workspace-list">{% for enrollment in enrollments %}<li><strong>{{ enrollment.classroom.name }}</strong><span>Ano letivo {{ enrollment.classroom.academic_year }}</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Nenhuma matrícula está vinculada à sua conta.</p>{% endif %}</section>
+  <section class="workspace-section"><h3>Avaliações disponíveis</h3>{% if open_evaluations %}<ul class="workspace-list">{% for evaluation in open_evaluations %}<li><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><a class="auth-link" href="{% url 'accounts:student_evaluation' evaluation.pk %}">Responder até {{ evaluation.period.ends_on|date:"d/m/Y" }} →</a></li>{% endfor %}</ul>{% else %}<p class="management-empty">Não há avaliações de professores abertas para suas turmas neste momento.</p>{% endif %}</section>
+  <section class="workspace-section"><h3>Avaliar a coordenação</h3><p class="management-empty">Uma nota de 1 a 5, sem campo de texto. O intervalo entre respostas é de 90 dias.{% if coordinator_next_available %} Próxima resposta a partir de {{ coordinator_next_available|date:"d/m/Y" }}.{% endif %}</p>{% if coordinator_rating_available %}<a class="button button-primary" href="{% url 'accounts:coordinator_rating' %}">Avaliar coordenação <span aria-hidden="true">↗</span></a>{% else %}<span class="management-empty">A próxima avaliação ficará disponível após o intervalo.</span>{% endif %}<p class="management-empty">Resultado geral da escola nos períodos encerrados{% if school_general_metrics.released %}: {{ school_general_metrics.average }} em {{ school_general_metrics.count }} respostas liberadas.{% else %}: ainda sem respostas suficientes para exibição.{% endif %}</p><p class="management-empty">Avaliação agregada da coordenação nos últimos 12 meses{% if coordinator_metrics.released %}: {{ coordinator_metrics.average }} em {{ coordinator_metrics.count }} respostas.{% else %}: ainda sem respostas suficientes para exibição.{% endif %}</p></section>
 {% endif %}
+{% if profile.role == 'coordinator' %}<section class="workspace-section"><h3>Comunicação</h3><div class="workspace-actions"><a class="auth-link" href="{% url 'accounts:feedback_list' %}">Devolutivas pedagógicas →</a><a class="auth-link" href="{% url 'accounts:announcement_manage' %}">Publicar e acompanhar avisos →</a></div></section>{% elif profile.role == 'teacher' %}<section class="workspace-section"><h3>Comunicação</h3><a class="auth-link" href="{% url 'accounts:feedback_list' %}">Acompanhar devolutivas →</a></section>{% else %}<section class="workspace-section"><h3>Comunicação</h3><a class="auth-link" href="{% url 'accounts:announcement_list' %}">Consultar avisos →</a></section>{% endif %}
+<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:profile' %}">Meu perfil →</a><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="auth-link button-reset" type="submit">Sair →</button></form></div>
 {% endblock %}

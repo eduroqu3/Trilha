@@ -1,11 +1,11 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Avaliar experiência de aula — TRILHA{% endblock %}
-{% block heading %}Avaliar aula{% endblock %}
+{% block heading %}Sua experiência ajuda a abrir conversa.{% endblock %}
 {% block intro %}As respostas são tratadas sem vínculo com seu nome na consulta de resultados. Comentários passam por moderação e podem conter pistas identificadoras; evite citar nomes ou detalhes pessoais.{% endblock %}
 {% block card %}
 <h2>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</h2>
 <p class="form-lede">{{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}<br>Marque de 1 a 5. Use “Não se aplica” quando a pergunta não fizer sentido para sua experiência.</p>
-<form method="post" class="workspace-form-wide" novalidate>{% csrf_token %}
+<form method="post" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   {% for field in form %}
     <fieldset class="evaluation-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.name == "comment" %}<p class="management-empty">Opcional · até 1.200 caracteres · será revisado antes de qualquer exibição.</p>{% endif %}</fieldset>
