@@ -1,6 +1,6 @@
 # Agente TRILHA
 
-Ponto de entrada para o trabalho neste repositório. Leia este arquivo e somente a referência pertinente à tarefa; consulte o `README.md` para operação vigente e o código para confirmar comportamento.
+Ponto de entrada para o trabalho neste repositório. Leia este arquivo e somente a referência pertinente à tarefa; consulte o `README.md` para operação vigente e o código para confirmar comportamento. `PRODUTO.md` contém o planejamento funcional do sistema de avaliação a ser construído; `BANCO_DADOS.md` inclui o MER inicial que orienta a modelagem futura.
 
 ## Escopo
 
@@ -36,6 +36,6 @@ Nunca exponha segredos, `DATABASE_URL`, tokens, credenciais, dados pessoais ou r
 ## Índice
 
 - [`AMBIENTE.md`](AMBIENTE.md): stack, configuração, deploy e conectores.
-- [`BANCO_DADOS.md`](BANCO_DADOS.md): PostgreSQL, schema, dados e testes.
-- [`PRODUTO.md`](PRODUTO.md): estado, papéis, fluxos, privacidade e evolução.
+- [`BANCO_DADOS.md`](BANCO_DADOS.md): PostgreSQL, schema, dados de teste e MER inicial orientador.
+- [`PRODUTO.md`](PRODUTO.md): planejamento funcional do sistema de avaliação a ser construído, papéis, fluxos e privacidade.
 - [`INTERFACE.md`](INTERFACE.md): identidade visual, componentes e acessibilidade.
