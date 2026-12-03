@@ -17,6 +17,7 @@ class School(models.Model):
 
     class Meta:
         ordering = ["name"]
+        db_table = "escola_escolas"
         verbose_name = "escola"
         verbose_name_plural = "escolas"
 
@@ -77,6 +78,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         ordering = ["first_name", "last_name", "email"]
+        db_table = "escola_usuarios"
 
     def __str__(self):
         return self.email
@@ -96,6 +98,7 @@ class Classroom(models.Model):
 
     class Meta:
         ordering = ["academic_year", "name"]
+        db_table = "escola_turmas"
         constraints = [models.UniqueConstraint(fields=["school", "name", "academic_year"], name="unique_school_classroom_year")]
         verbose_name = "turma"
         verbose_name_plural = "turmas"
@@ -111,6 +114,7 @@ class Subject(models.Model):
 
     class Meta:
         ordering = ["name"]
+        db_table = "escola_disciplinas"
         constraints = [models.UniqueConstraint(fields=["school", "name"], name="unique_school_subject_name")]
         verbose_name = "disciplina"
         verbose_name_plural = "disciplinas"
@@ -127,6 +131,7 @@ class Enrollment(models.Model):
 
     class Meta:
         ordering = ["classroom__name", "student__last_name", "student__first_name"]
+        db_table = "escola_matriculas"
         constraints = [models.UniqueConstraint(fields=["student", "classroom"], name="unique_student_classroom_enrollment")]
         verbose_name = "matrícula"
         verbose_name_plural = "matrículas"
@@ -144,6 +149,7 @@ class TeachingAssignment(models.Model):
 
     class Meta:
         ordering = ["classroom__name", "subject__name", "teacher__last_name", "teacher__first_name"]
+        db_table = "escola_vinculos_docencia"
         constraints = [models.UniqueConstraint(fields=["teacher", "classroom", "subject"], name="unique_teacher_class_subject")]
         verbose_name = "vínculo de ensino"
         verbose_name_plural = "vínculos de ensino"
@@ -162,6 +168,7 @@ class EvaluationPeriod(models.Model):
 
     class Meta:
         ordering = ["-starts_on", "name"]
+        db_table = "avaliacao_periodos"
         verbose_name = "período de avaliação"
         verbose_name_plural = "períodos de avaliação"
 
@@ -189,6 +196,7 @@ class EvaluationQuestion(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        db_table = "avaliacao_perguntas"
         verbose_name = "pergunta de avaliação"
         verbose_name_plural = "perguntas de avaliação"
 
@@ -202,6 +210,7 @@ class TeacherEvaluation(models.Model):
 
     class Meta:
         ordering = ["teaching_assignment__classroom__name", "teaching_assignment__subject__name"]
+        db_table = "avaliacao_avaliacoes_docentes"
         constraints = [models.UniqueConstraint(fields=["teaching_assignment", "period"], name="unique_assignment_period_evaluation")]
         verbose_name = "avaliação de professor"
         verbose_name_plural = "avaliações de professores"
@@ -219,6 +228,7 @@ class EvaluationParticipation(models.Model):
     evaluation = models.ForeignKey(TeacherEvaluation, on_delete=models.CASCADE, related_name="participations")
 
     class Meta:
+        db_table = "avaliacao_participacoes"
         constraints = [models.UniqueConstraint(fields=["student", "evaluation"], name="unique_student_evaluation_participation")]
         verbose_name = "participação em avaliação"
         verbose_name_plural = "participações em avaliações"
@@ -231,6 +241,7 @@ class AnonymousAnswerSheet(models.Model):
     evaluation = models.ForeignKey(TeacherEvaluation, on_delete=models.CASCADE, related_name="answer_sheets")
 
     class Meta:
+        db_table = "avaliacao_conjuntos_respostas"
         verbose_name = "conjunto anônimo de respostas"
         verbose_name_plural = "conjuntos anônimos de respostas"
 
@@ -242,6 +253,7 @@ class AnonymousAnswer(models.Model):
     score = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
+        db_table = "avaliacao_respostas"
         constraints = [
             models.UniqueConstraint(fields=["sheet", "question"], name="unique_question_anonymous_sheet"),
             models.CheckConstraint(condition=models.Q(score__isnull=True) | models.Q(score__gte=1, score__lte=5), name="anonymous_score_null_or_1_to_5"),
@@ -265,6 +277,7 @@ class AnonymousComment(models.Model):
 
     class Meta:
         ordering = ["id"]
+        db_table = "avaliacao_comentarios"
         verbose_name = "comentário anônimo"
         verbose_name_plural = "comentários anônimos"
 
@@ -277,6 +290,7 @@ class CoordinatorEvaluationControl(models.Model):
     next_available_at = models.DateTimeField()
 
     class Meta:
+        db_table = "avaliacao_controles_coordenacao"
         constraints = [models.UniqueConstraint(fields=["student", "school"], name="unique_student_coordinator_control")]
 
 
@@ -290,6 +304,7 @@ class CoordinatorRating(models.Model):
 
     class Meta:
         ordering = ["month"]
+        db_table = "avaliacao_notas_coordenacao"
         constraints = [models.CheckConstraint(condition=models.Q(score__gte=1, score__lte=5), name="coordinator_score_1_to_5")]
         verbose_name = "nota anônima da coordenação"
         verbose_name_plural = "notas anônimas da coordenação"
@@ -304,6 +319,7 @@ class FeedbackThread(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        db_table = "comunicacao_devolutivas"
         verbose_name = "devolutiva pedagógica"
         verbose_name_plural = "devolutivas pedagógicas"
 
@@ -316,6 +332,7 @@ class FeedbackMessage(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+        db_table = "comunicacao_mensagens_devolutiva"
         verbose_name = "mensagem de devolutiva"
         verbose_name_plural = "mensagens de devolutiva"
 
@@ -331,12 +348,13 @@ class Announcement(models.Model):
     title = models.CharField(max_length=160)
     body = models.TextField(max_length=4000)
     scope = models.CharField(max_length=12, choices=Scope.choices)
-    classrooms = models.ManyToManyField(Classroom, blank=True, related_name="announcements")
-    students = models.ManyToManyField(User, blank=True, related_name="targeted_announcements")
+    classrooms = models.ManyToManyField(Classroom, blank=True, related_name="announcements", db_table="comunicacao_avisos_turmas")
+    students = models.ManyToManyField(User, blank=True, related_name="targeted_announcements", db_table="comunicacao_avisos_alunos")
     published_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-published_at", "-id"]
+        db_table = "comunicacao_avisos"
         verbose_name = "aviso"
         verbose_name_plural = "avisos"
 
@@ -347,6 +365,7 @@ class AnnouncementRead(models.Model):
     read_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = "comunicacao_leituras_avisos"
         constraints = [models.UniqueConstraint(fields=["announcement", "student"], name="unique_announcement_read_student")]
         verbose_name = "leitura de aviso"
         verbose_name_plural = "leituras de avisos"
@@ -360,6 +379,7 @@ class EmailDelivery(models.Model):
     sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        db_table = "comunicacao_entregas_email"
         constraints = [models.UniqueConstraint(fields=["user", "kind", "target_type", "target_id"], name="unique_email_delivery_target")]
         verbose_name = "registro de notificação por email"
         verbose_name_plural = "registros de notificações por email"
@@ -377,6 +397,7 @@ class Invitation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = "escola_convites"
         ordering = ["-created_at"]
 
     @property
@@ -394,6 +415,7 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        db_table = "escola_registros_auditoria"
 
     def __str__(self):
         return f"{self.action} — {self.result}"
