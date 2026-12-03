@@ -1,4 +1,5 @@
 # TRILHA — escuta que vira caminho
+<!-- Este README é voltado ao cliente final: deve apresentar apenas informações pertinentes ao usuário, sem detalhes técnicos desnecessários, e acompanhar a versão atual do RILHA. Revise-o quando funcionalidades, disponibilidade ou formas de acesso mudarem. -->
 
 <p align="center">
   <img src="static/img/logo-completo.png" alt="Marca TRILHA" width="320">
@@ -27,7 +28,6 @@
 - [Demonstração](#demonstração)
 - [Tecnologias utilizadas](#tecnologias-utilizadas)
 - [Pessoas desenvolvedoras](#pessoas-desenvolvedoras)
-- [Licença](#licença)
 
 ## Sobre o TRILHA
 
@@ -35,16 +35,16 @@ O TRILHA é uma plataforma em desenvolvimento, pensada para aproximar as experi�
 
 ## Status do projeto
 
-O projeto está em desenvolvimento. A criação de escolas e contas, os convites e os recursos básicos de acesso já estão disponíveis. As ferramentas de escuta pedagógica ainda estão sendo construídas.
+O projeto está em desenvolvimento. A primeira versão da área interna reúne gestão escolar, avaliações anônimas com resultados agregados, relatórios e comunicação entre os perfis. A disponibilidade no ambiente publicado depende da validação e atualização dessa versão.
 
 ## O que já está disponível
 
-- Cadastro inicial de uma escola e de sua coordenação.
-- Convite de professores e estudantes por email e ativação de conta.
-- Entrada na plataforma, edição de informações básicas do perfil e troca ou recuperação de senha.
-- Gestão básica das informações da escola pela coordenação.
-
-Questionários, ciclos de escuta, respostas e devolutivas ainda não estão disponíveis.
+- Gestão de contas, turmas, disciplinas e vínculos de ensino pela coordenação; professores incluem estudantes somente em turmas sob sua responsabilidade.
+- Ciclos de avaliação de professores e avaliação contínua da coordenação, com separação entre participação e respostas anônimas.
+- Resultados e relatórios agregados em PDF e CSV, com limiar de cinco respostas; comentários passam por moderação.
+- Devolutivas em conversas privadas entre coordenação e professor, avisos direcionados a estudantes e registro agregado de leitura.
+- Painéis por perfil, dados da própria conta, convites e credenciais provisórias de uso único com troca obrigatória de senha.
+- Notificações por email complementares à área interna; mensagens não incluem respostas individuais nem conteúdo privado.
 
 ## Acesso ao projeto
 
@@ -67,11 +67,3 @@ O TRILHA é uma aplicação web construída com Python e Django, com dados armaz
 - Guilherme Vilares
 - Diogo Ferrata
 - Aron Maesta
-
-## Atualização das informações
-
-Este README é voltado ao cliente final: deve apresentar apenas informações pertinentes ao usuário, sem detalhes técnicos desnecessários, e acompanhar a versão atual do TRILHA. Revise-o quando funcionalidades, disponibilidade ou formas de acesso mudarem.
-
-## Licença
-
-Ainda não há uma licença publicada neste repositório.

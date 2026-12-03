@@ -1,0 +1,15 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Avaliar a coordenação — TRILHA{% endblock %}
+{% block heading %}Uma nota também pode abrir caminho.{% endblock %}
+{% block intro %}A avaliação contínua da coordenação aceita uma resposta a cada 90 dias. Não há campo de texto e a nota não fica vinculada ao seu nome nos resultados.{% endblock %}
+{% block card %}
+<h2>Avaliar a coordenação</h2>
+{% if can_rate %}
+  <p class="form-lede">Escolha uma nota de 1 a 5, considerando sua experiência geral com a coordenação.</p>
+  <form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}<fieldset class="evaluation-field"><legend>{{ form.score.label }}</legend>{{ form.score }}{% for error in form.score.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</fieldset><button class="button button-primary" type="submit">Enviar nota <span aria-hidden="true">↗</span></button></form>
+{% else %}
+  <p class="form-lede">Sua próxima resposta ficará disponível em {{ next_available_at|date:"d/m/Y" }}. A opção permanece visível no seu painel.</p>
+{% endif %}
+<section class="workspace-section"><h3>Resultado agregado</h3><p class="management-empty">Janela: {{ metrics.start_month|date:"m/Y" }} a {{ metrics.end_month|date:"m/Y" }}.</p>{% if metrics.released %}<p class="aggregate-score">{{ metrics.average }} <span>em {{ metrics.count }} respostas</span></p>{% if metrics.months %}<ul class="workspace-list">{% for month in metrics.months %}<li><strong>{{ month.month|date:"m/Y" }}</strong><span>{{ month.average }} · {{ month.count }} respostas</span></li>{% endfor %}</ul>{% endif %}{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar um resultado agregado.</p>{% endif %}</section>
+<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
+{% endblock %}

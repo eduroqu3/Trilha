@@ -1,0 +1,22 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Devolutivas — TRILHA{% endblock %}
+{% block heading %}Uma conversa de cada vez.{% endblock %}
+{% block intro %}Devolutivas pedagógicas permanecem restritas à coordenação e ao professor destinatário.{% endblock %}
+{% block card %}
+<p class="eyebrow"><span></span>DEVOLUTIVAS</p>
+<h2>Conversas pedagógicas</h2>
+{% if is_coordinator %}<div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:feedback_start' %}">Nova devolutiva <span aria-hidden="true">↗</span></a></div>{% endif %}
+{% if threads %}
+  <ul class="workspace-list communication-list">
+    {% for thread in threads %}
+      <li class="communication-item">
+        <div><strong>{{ thread.title }}</strong><span>{% if is_coordinator %}Para {{ thread.teacher.get_full_name|default:thread.teacher.email }}{% else %}Da coordenação{% endif %} · {{ thread.created_at|date:"d/m/Y" }}</span></div>
+        <a class="auth-link" href="{% url 'accounts:feedback_detail' thread.pk %}">Abrir conversa →</a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="threshold-note">Ainda não há devolutivas para sua conta.</p>
+{% endif %}
+<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:dashboard' %}">Voltar ao painel →</a></div>
+{% endblock %}

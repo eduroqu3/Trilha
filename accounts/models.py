@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
@@ -63,6 +65,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     role = models.CharField(max_length=20, choices=Role.choices)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     email_verified = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
@@ -85,10 +88,288 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.is_active and self.status == self.Status.ACTIVE and self.email_verified and bool(self.school_id and self.school.is_active)
 
 
+class Classroom(models.Model):
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="classrooms")
+    name = models.CharField(max_length=80)
+    academic_year = models.CharField(max_length=9)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["academic_year", "name"]
+        constraints = [models.UniqueConstraint(fields=["school", "name", "academic_year"], name="unique_school_classroom_year")]
+        verbose_name = "turma"
+        verbose_name_plural = "turmas"
+
+    def __str__(self):
+        return f"{self.name} · {self.academic_year}"
+
+
+class Subject(models.Model):
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="subjects")
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["school", "name"], name="unique_school_subject_name")]
+        verbose_name = "disciplina"
+        verbose_name_plural = "disciplinas"
+
+    def __str__(self):
+        return self.name
+
+
+class Enrollment(models.Model):
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="enrollments")
+    classroom = models.ForeignKey(Classroom, on_delete=models.CASCADE, related_name="enrollments")
+    created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_enrollments")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["classroom__name", "student__last_name", "student__first_name"]
+        constraints = [models.UniqueConstraint(fields=["student", "classroom"], name="unique_student_classroom_enrollment")]
+        verbose_name = "matrícula"
+        verbose_name_plural = "matrículas"
+
+    def __str__(self):
+        return f"{self.student} · {self.classroom}"
+
+
+class TeachingAssignment(models.Model):
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE, related_name="teaching_assignments")
+    classroom = models.ForeignKey(Classroom, on_delete=models.CASCADE, related_name="teaching_assignments")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="teaching_assignments")
+    created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_teaching_assignments")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["classroom__name", "subject__name", "teacher__last_name", "teacher__first_name"]
+        constraints = [models.UniqueConstraint(fields=["teacher", "classroom", "subject"], name="unique_teacher_class_subject")]
+        verbose_name = "vínculo de ensino"
+        verbose_name_plural = "vínculos de ensino"
+
+    def __str__(self):
+        return f"{self.teacher} · {self.subject} · {self.classroom}"
+
+
+class EvaluationPeriod(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="evaluation_periods")
+    name = models.CharField(max_length=120)
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_evaluation_periods")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-starts_on", "name"]
+        verbose_name = "período de avaliação"
+        verbose_name_plural = "períodos de avaliação"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.ends_on and self.starts_on and self.ends_on < self.starts_on:
+            raise ValidationError({"ends_on": "A data final deve ser igual ou posterior à inicial."})
+
+    @property
+    def is_open(self):
+        today = timezone.localdate()
+        return self.starts_on <= today <= self.ends_on
+
+    def __str__(self):
+        return self.name
+
+
+class EvaluationQuestion(models.Model):
+    key = models.SlugField(max_length=50, unique=True)
+    text = models.CharField(max_length=240)
+    position = models.PositiveSmallIntegerField(default=0)
+    is_general = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "pergunta de avaliação"
+        verbose_name_plural = "perguntas de avaliação"
+
+    def __str__(self):
+        return self.text
+
+
+class TeacherEvaluation(models.Model):
+    teaching_assignment = models.ForeignKey(TeachingAssignment, on_delete=models.CASCADE, related_name="evaluations")
+    period = models.ForeignKey(EvaluationPeriod, on_delete=models.CASCADE, related_name="teacher_evaluations")
+
+    class Meta:
+        ordering = ["teaching_assignment__classroom__name", "teaching_assignment__subject__name"]
+        constraints = [models.UniqueConstraint(fields=["teaching_assignment", "period"], name="unique_assignment_period_evaluation")]
+        verbose_name = "avaliação de professor"
+        verbose_name_plural = "avaliações de professores"
+
+    def __str__(self):
+        assignment = self.teaching_assignment
+        return f"{assignment.teacher} · {assignment.subject} · {assignment.classroom} · {self.period}"
+
+
+class EvaluationParticipation(models.Model):
+    """Controle de resposta única; não aponta para registros de conteúdo anônimo."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="evaluation_participations")
+    evaluation = models.ForeignKey(TeacherEvaluation, on_delete=models.CASCADE, related_name="participations")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["student", "evaluation"], name="unique_student_evaluation_participation")]
+        verbose_name = "participação em avaliação"
+        verbose_name_plural = "participações em avaliações"
+
+
+class AnonymousAnswerSheet(models.Model):
+    """Conteúdo sem estudante, participação ou instante individual de envio."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    evaluation = models.ForeignKey(TeacherEvaluation, on_delete=models.CASCADE, related_name="answer_sheets")
+
+    class Meta:
+        verbose_name = "conjunto anônimo de respostas"
+        verbose_name_plural = "conjuntos anônimos de respostas"
+
+
+class AnonymousAnswer(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sheet = models.ForeignKey(AnonymousAnswerSheet, on_delete=models.CASCADE, related_name="answers")
+    question = models.ForeignKey(EvaluationQuestion, on_delete=models.PROTECT, related_name="answers")
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["sheet", "question"], name="unique_question_anonymous_sheet"),
+            models.CheckConstraint(condition=models.Q(score__isnull=True) | models.Q(score__gte=1, score__lte=5), name="anonymous_score_null_or_1_to_5"),
+        ]
+        verbose_name = "resposta anônima"
+        verbose_name_plural = "respostas anônimas"
+
+
+class AnonymousComment(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        APPROVED = "approved", "Aprovado"
+        HIDDEN = "hidden", "Oculto"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    evaluation = models.ForeignKey(TeacherEvaluation, on_delete=models.CASCADE, related_name="comments")
+    text = models.TextField(max_length=1200)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    moderated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="moderated_comments")
+    moderated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "comentário anônimo"
+        verbose_name_plural = "comentários anônimos"
+
+
+class CoordinatorEvaluationControl(models.Model):
+    """Calendário individual de elegibilidade, sem vínculo com a nota enviada."""
+
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="coordinator_evaluation_controls")
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="coordinator_evaluation_controls")
+    next_available_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["student", "school"], name="unique_student_coordinator_control")]
+
+
+class CoordinatorRating(models.Model):
+    """Nota mensal agregável, sem chave, estudante ou data/hora individual."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="coordinator_ratings")
+    score = models.PositiveSmallIntegerField()
+    month = models.DateField()
+
+    class Meta:
+        ordering = ["month"]
+        constraints = [models.CheckConstraint(condition=models.Q(score__gte=1, score__lte=5), name="coordinator_score_1_to_5")]
+        verbose_name = "nota anônima da coordenação"
+        verbose_name_plural = "notas anônimas da coordenação"
+
+
+class FeedbackThread(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="feedback_threads")
+    coordinator = models.ForeignKey(User, on_delete=models.CASCADE, related_name="coordinated_feedback_threads")
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_feedback_threads")
+    title = models.CharField(max_length=160)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "devolutiva pedagógica"
+        verbose_name_plural = "devolutivas pedagógicas"
+
+
+class FeedbackMessage(models.Model):
+    thread = models.ForeignKey(FeedbackThread, on_delete=models.CASCADE, related_name="messages")
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="feedback_messages")
+    text = models.TextField(max_length=3000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "mensagem de devolutiva"
+        verbose_name_plural = "mensagens de devolutiva"
+
+
+class Announcement(models.Model):
+    class Scope(models.TextChoices):
+        ALL = "all", "Todos os alunos"
+        CLASSROOMS = "classrooms", "Turmas selecionadas"
+        STUDENTS = "students", "Alunos selecionados"
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="announcements")
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="announcements")
+    title = models.CharField(max_length=160)
+    body = models.TextField(max_length=4000)
+    scope = models.CharField(max_length=12, choices=Scope.choices)
+    classrooms = models.ManyToManyField(Classroom, blank=True, related_name="announcements")
+    students = models.ManyToManyField(User, blank=True, related_name="targeted_announcements")
+    published_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-published_at", "-id"]
+        verbose_name = "aviso"
+        verbose_name_plural = "avisos"
+
+
+class AnnouncementRead(models.Model):
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="reads")
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name="announcement_reads")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["announcement", "student"], name="unique_announcement_read_student")]
+        verbose_name = "leitura de aviso"
+        verbose_name_plural = "leituras de avisos"
+
+
+class EmailDelivery(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="email_deliveries")
+    kind = models.CharField(max_length=40)
+    target_type = models.CharField(max_length=40)
+    target_id = models.CharField(max_length=80)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "kind", "target_type", "target_id"], name="unique_email_delivery_target")]
+        verbose_name = "registro de notificação por email"
+        verbose_name_plural = "registros de notificações por email"
+
+
 class Invitation(models.Model):
     email = models.EmailField()
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="invitations")
     role = models.CharField(max_length=20, choices=User.Role.choices)
+    classroom = models.ForeignKey(Classroom, null=True, blank=True, on_delete=models.SET_NULL, related_name="invitations")
     invited_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="sent_invitations")
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()

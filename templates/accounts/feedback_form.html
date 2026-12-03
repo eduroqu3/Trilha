@@ -1,0 +1,15 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Nova devolutiva — TRILHA{% endblock %}
+{% block heading %}Escuta que abre caminho.{% endblock %}
+{% block intro %}Compartilhe uma devolutiva pedagógica com um professor em uma conversa privada.{% endblock %}
+{% block card %}
+<p class="eyebrow"><span></span>DEVOLUTIVA PEDAGÓGICA</p>
+<h2>Iniciar conversa</h2>
+<p class="threshold-note">Use somente referências agregadas. Não inclua nomes de estudantes nem conteúdo que permita identificar respostas individuais.</p>
+<form method="post" class="communication-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="button button-primary" type="submit">Enviar devolutiva <span aria-hidden="true">↗</span></button>
+</form>
+<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:feedback_list' %}">Cancelar e voltar →</a></div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Avisos — TRILHA{% endblock %}
+{% block heading %}Informação para acompanhar seu percurso.{% endblock %}
+{% block intro %}Os avisos destinados a você ficam reunidos aqui; marque quando terminar de ler.{% endblock %}
+{% block card %}
+<p class="eyebrow"><span></span>AVISOS DA ESCOLA</p>
+<h2>Meus avisos</h2>
+{% if announcements %}
+  <div class="announcement-list">
+    {% for announcement in announcements %}
+      <article class="announcement-card{% if announcement.viewer_reads %} announcement-read{% endif %}">
+        <div class="announcement-meta"><time datetime="{{ announcement.published_at|date:'c' }}">{{ announcement.published_at|date:"d/m/Y H:i" }}</time><span>{% if announcement.viewer_reads %}Lido{% else %}Novo{% endif %}</span></div>
+        <h3>{{ announcement.title }}</h3>
+        <div class="announcement-body">{{ announcement.body|linebreaksbr }}</div>
+        {% if not announcement.viewer_reads %}
+          <form method="post" action="{% url 'accounts:announcement_read' announcement.pk %}">
+            {% csrf_token %}
+            <button class="button button-secondary" type="submit">Marcar como lido</button>
+          </form>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="threshold-note">Não há avisos publicados para você neste momento.</p>
+{% endif %}
+<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:dashboard' %}">Voltar ao painel →</a></div>
+{% endblock %}

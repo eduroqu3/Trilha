@@ -1,0 +1,4 @@
+
+.communication-form input[type="checkbox"] { width: 17px; min-height: 17px; margin: 0; padding: 0; accent-color: var(--deep); }
+.communication-form [id$="classrooms"], .communication-form [id$="students"] { display: grid; gap: 8px; }
+.communication-form [id$="classrooms"] label, .communication-form [id$="students"] label { display: flex; align-items: center; gap: 8px; font-weight: 500; }

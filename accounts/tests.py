@@ -9,9 +9,11 @@ from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .email_backend import BrevoEmailBackend
-from .models import AuditLog, School, User
+from .evaluation_metrics import ensure_default_questions
+from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, AuditLog, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment, User
 
 
 class AuthenticationFlowTests(TestCase):
@@ -132,6 +134,326 @@ class AuthenticationFlowTests(TestCase):
         self.assertEqual(self.school.deleted_by_id, self.user.pk)
         self.assertEqual(self.user.status, User.Status.DISABLED)
         self.assertTrue(AuditLog.objects.filter(action="school_deleted", actor=self.user, object_id=str(self.school.pk)).exists())
+
+
+class AcademicAccessTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Escola Sintética", slug="escola-sintetica")
+        self.coordinator = User.objects.create_user(
+            email="coordenacao@example.test", password="SenhaSegura123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.teacher = User.objects.create_user(
+            email="docente@example.test", password="SenhaSegura123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="aluno@example.test", password="SenhaSegura123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma A", academic_year="2026")
+        self.other_classroom = Classroom.objects.create(school=self.school, name="Turma B", academic_year="2026")
+        self.subject = Subject.objects.create(school=self.school, name="Ciências")
+        TeachingAssignment.objects.create(teacher=self.teacher, classroom=self.classroom, subject=self.subject, created_by=self.coordinator)
+
+    def test_teacher_invite_form_only_offers_owned_classrooms(self):
+        self.client.force_login(self.teacher)
+        response = self.client.get(reverse("accounts:invite"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Turma A")
+        self.assertNotContains(response, "Turma B")
+
+    def test_teacher_cannot_enroll_student_outside_owned_classroom(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("accounts:invite"), {
+            "email": "novo-aluno@example.test", "role": User.Role.STUDENT, "classroom": self.other_classroom.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Invitation.objects.exists())
+        self.assertFalse(Enrollment.objects.exists())
+
+    def test_teacher_can_enroll_existing_student_in_owned_classroom(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("accounts:invite"), {
+            "email": self.student.email, "role": User.Role.STUDENT, "classroom": self.classroom.pk,
+        })
+        self.assertRedirects(response, reverse("accounts:dashboard"))
+        self.assertTrue(Enrollment.objects.filter(student=self.student, classroom=self.classroom, created_by=self.teacher).exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_teacher_can_invite_new_student_only_into_owned_classroom(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("accounts:invite"), {
+            "email": "novo-aluno@example.test", "role": User.Role.STUDENT, "classroom": self.classroom.pk,
+        })
+        self.assertRedirects(response, reverse("accounts:dashboard"))
+        invitation = Invitation.objects.get(email="novo-aluno@example.test")
+        self.assertEqual(invitation.classroom_id, self.classroom.pk)
+        self.assertEqual(invitation.invited_by_id, self.teacher.pk)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_activation_creates_enrollment_from_valid_invitation(self):
+        from .utils import create_invitation
+
+        invitation, token = create_invitation(
+            email="novo-aluno@example.test", school=self.school, role=User.Role.STUDENT,
+            invited_by=self.teacher, classroom=self.classroom,
+        )
+        response = self.client.post(reverse("accounts:activate", args=[token]), {
+            "new_password1": "SenhaNovaRobusta!2026", "new_password2": "SenhaNovaRobusta!2026",
+        })
+        self.assertRedirects(response, reverse("accounts:dashboard"))
+        new_student = User.objects.get(email=invitation.email)
+        self.assertTrue(Enrollment.objects.filter(student=new_student, classroom=self.classroom).exists())
+
+    def test_teacher_cannot_open_school_management(self):
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(reverse("accounts:school_management")).status_code, 404)
+
+    def test_coordinator_can_manage_school_but_cannot_assign_foreign_records(self):
+        foreign_school = School.objects.create(name="Outra escola", slug="outra-escola")
+        foreign_classroom = Classroom.objects.create(school=foreign_school, name="Turma externa", academic_year="2026")
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:school_management"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Turma A")
+        self.assertNotContains(page, "Turma externa")
+        response = self.client.post(reverse("accounts:invite"), {
+            "email": "novo-aluno@example.test", "role": User.Role.STUDENT, "classroom": foreign_classroom.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Invitation.objects.exists())
+
+    def test_temporary_credential_is_shown_once_and_forces_password_change(self):
+        self.client.force_login(self.coordinator)
+        url = reverse("accounts:temporary_credential", args=[self.student.pk])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        temporary_password = response.context["temporary_password"]
+        self.assertTrue(temporary_password)
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.must_change_password)
+        self.assertTrue(self.student.check_password(temporary_password))
+
+        student_client = self.client_class()
+        login_response = student_client.post(reverse("accounts:login"), {
+            "username": self.student.email, "password": temporary_password,
+        })
+        self.assertRedirects(login_response, reverse("accounts:password_change"), fetch_redirect_response=False)
+        blocked = student_client.get(reverse("accounts:dashboard"))
+        self.assertRedirects(blocked, reverse("accounts:password_change"), fetch_redirect_response=False)
+        changed = student_client.post(reverse("accounts:password_change"), {
+            "old_password": temporary_password,
+            "new_password1": "NovaSenhaRobusta!2026",
+            "new_password2": "NovaSenhaRobusta!2026",
+        })
+        self.assertRedirects(changed, reverse("accounts:profile"), fetch_redirect_response=False)
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.must_change_password)
+        self.assertTrue(self.student.check_password("NovaSenhaRobusta!2026"))
+        self.assertEqual(student_client.get(reverse("accounts:dashboard")).status_code, 200)
+
+
+class EvaluationPrivacyTests(TestCase):
+    def setUp(self):
+        self.today = timezone.localdate()
+        self.school = School.objects.create(name="Escola de Avaliação", slug="escola-avaliacao")
+        self.coordinator = User.objects.create_user(
+            email="coord-avaliacao@example.test", password="SenhaSegura123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.teacher = User.objects.create_user(
+            email="prof-avaliacao@example.test", password="SenhaSegura123!", first_name="Professora",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="estudante-avaliacao@example.test", password="SenhaSegura123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma de Teste", academic_year=str(self.today.year))
+        self.subject = Subject.objects.create(school=self.school, name="Linguagens")
+        self.assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=self.classroom, subject=self.subject, created_by=self.coordinator,
+        )
+        Enrollment.objects.create(student=self.student, classroom=self.classroom, created_by=self.coordinator)
+        self.period = EvaluationPeriod.objects.create(
+            school=self.school, name="Ciclo sintético", starts_on=self.today, ends_on=self.today + timezone.timedelta(days=7), created_by=self.coordinator,
+        )
+        self.evaluation = TeacherEvaluation.objects.create(teaching_assignment=self.assignment, period=self.period)
+        ensure_default_questions()
+        self.questions = list(EvaluationQuestion.objects.filter(is_active=True))
+
+    def response_payload(self, value="4"):
+        return {**{question.key: value for question in self.questions}, "comment": "Comentário sintético sem identificação."}
+
+    def add_anonymous_sheet(self, score=4):
+        sheet = AnonymousAnswerSheet.objects.create(evaluation=self.evaluation)
+        AnonymousAnswer.objects.bulk_create([
+            AnonymousAnswer(sheet=sheet, question=question, score=score)
+            for question in self.questions
+        ])
+        return sheet
+
+    def test_student_can_submit_once_without_linking_answers_to_identity(self):
+        self.client.force_login(self.student)
+        page = self.client.get(reverse("accounts:student_evaluation", args=[self.evaluation.pk]))
+        self.assertEqual(page.status_code, 200)
+        submitted = self.client.post(reverse("accounts:student_evaluation", args=[self.evaluation.pk]), self.response_payload())
+        self.assertRedirects(submitted, reverse("accounts:dashboard"))
+        self.assertEqual(EvaluationParticipation.objects.filter(student=self.student, evaluation=self.evaluation).count(), 1)
+        self.assertEqual(AnonymousAnswerSheet.objects.filter(evaluation=self.evaluation).count(), 1)
+        sheet = AnonymousAnswerSheet.objects.get(evaluation=self.evaluation)
+        self.assertEqual(sheet.answers.count(), len(self.questions))
+        self.assertNotIn("student", {field.name for field in AnonymousAnswerSheet._meta.fields})
+        self.assertNotIn("participation", {field.name for field in AnonymousAnswerSheet._meta.fields})
+        self.assertNotIn("student", {field.name for field in AnonymousComment._meta.fields})
+        self.assertNotIn("student", {field.name for field in AnonymousAnswer._meta.fields})
+        repeated = self.client.get(reverse("accounts:student_evaluation", args=[self.evaluation.pk]))
+        self.assertRedirects(repeated, reverse("accounts:dashboard"))
+        self.assertEqual(AnonymousAnswerSheet.objects.filter(evaluation=self.evaluation).count(), 1)
+
+    def test_student_outside_class_cannot_view_or_submit_evaluation(self):
+        outsider = User.objects.create_user(
+            email="sem-matricula@example.test", password="SenhaSegura123!", first_name="Sem matrícula",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.client.force_login(outsider)
+        url = reverse("accounts:student_evaluation", args=[self.evaluation.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, self.response_payload()).status_code, 404)
+        self.assertEqual(AnonymousAnswerSheet.objects.count(), 0)
+
+    def test_coordinator_can_open_period_only_for_own_school_assignments(self):
+        other_school = School.objects.create(name="Outra escola", slug="outra-avaliacao")
+        other_class = Classroom.objects.create(school=other_school, name="Externa", academic_year=str(self.today.year))
+        other_subject = Subject.objects.create(school=other_school, name="Música")
+        other_teacher = User.objects.create_user(
+            email="outro-prof@example.test", password="SenhaSegura123!", first_name="Outro",
+            school=other_school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        foreign_assignment = TeachingAssignment.objects.create(teacher=other_teacher, classroom=other_class, subject=other_subject)
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:evaluation_period_create"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Turma de Teste")
+        self.assertNotContains(page, "Externa")
+        response = self.client.post(reverse("accounts:evaluation_period_create"), {
+            "name": "Novo ciclo", "starts_on": self.today.isoformat(),
+            "ends_on": (self.today + timezone.timedelta(days=5)).isoformat(),
+            "teaching_assignments": [self.assignment.pk, foreign_assignment.pk],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EvaluationPeriod.objects.filter(name="Novo ciclo").exists())
+
+    def test_cycle_creation_creates_scoped_evaluations_and_common_questions(self):
+        self.client.force_login(self.coordinator)
+        response = self.client.post(reverse("accounts:evaluation_period_create"), {
+            "name": "Período válido", "starts_on": self.today.isoformat(),
+            "ends_on": (self.today + timezone.timedelta(days=5)).isoformat(),
+            "teaching_assignments": [self.assignment.pk],
+        })
+        self.assertRedirects(response, reverse("accounts:dashboard"))
+        created_period = EvaluationPeriod.objects.get(name="Período válido")
+        self.assertEqual(created_period.teacher_evaluations.count(), 1)
+        self.assertEqual(EvaluationQuestion.objects.filter(is_active=True).count(), 5)
+
+    def test_results_and_comments_are_hidden_until_five_responses(self):
+        comment = AnonymousComment.objects.create(evaluation=self.evaluation, text="Comentário único confidencial.")
+        self.client.force_login(self.coordinator)
+        results_url = reverse("accounts:evaluation_results", args=[self.evaluation.pk])
+        self.add_anonymous_sheet()
+        response = self.client.get(results_url)
+        self.assertContains(response, "mínimo de cinco respostas")
+        self.assertNotContains(response, "Comentário único confidencial")
+        self.assertNotContains(response, "4.0")
+        moderate_url = reverse("accounts:moderate_comment", args=[comment.pk])
+        self.assertEqual(self.client.post(moderate_url, {"status": AnonymousComment.Status.APPROVED}).status_code, 404)
+
+        for _ in range(4):
+            self.add_anonymous_sheet()
+        released = self.client.get(results_url)
+        self.assertContains(released, "Comentário único confidencial")
+        self.assertContains(released, "4,0")
+        moderated = self.client.post(moderate_url, {"status": AnonymousComment.Status.APPROVED})
+        self.assertRedirects(moderated, results_url)
+        comment.refresh_from_db()
+        self.assertEqual(comment.status, AnonymousComment.Status.APPROVED)
+
+    def test_csv_and_pdf_exports_contain_only_aggregates(self):
+        for _ in range(5):
+            self.add_anonymous_sheet(score=4)
+        self.client.force_login(self.coordinator)
+        csv_response = self.client.get(reverse("accounts:evaluation_csv", args=[self.evaluation.pk]))
+        self.assertEqual(csv_response.status_code, 200)
+        csv_text = csv_response.content.decode("utf-8-sig")
+        self.assertIn("Respostas consideradas", csv_text)
+        self.assertIn("4.00", csv_text)
+        self.assertNotIn(self.student.email, csv_text)
+        self.assertNotIn(self.student.get_full_name(), csv_text)
+
+        pdf_response = self.client.get(reverse("accounts:evaluation_pdf", args=[self.evaluation.pk]))
+        self.assertEqual(pdf_response.status_code, 200)
+        self.assertEqual(pdf_response["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_response.content.startswith(b"%PDF-1.4"))
+        self.assertTrue(pdf_response.content.endswith(b"%%EOF\n"))
+        self.assertNotIn(self.student.email.encode(), pdf_response.content)
+        self.assertNotIn(self.student.get_full_name().encode(), pdf_response.content)
+
+    def test_exports_are_unavailable_below_threshold_and_outside_permissions(self):
+        csv_url = reverse("accounts:evaluation_csv", args=[self.evaluation.pk])
+        pdf_url = reverse("accounts:evaluation_pdf", args=[self.evaluation.pk])
+        self.client.force_login(self.coordinator)
+        self.assertEqual(self.client.get(csv_url).status_code, 404)
+        self.assertEqual(self.client.get(pdf_url).status_code, 404)
+        for _ in range(5):
+            self.add_anonymous_sheet()
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(csv_url).status_code, 404)
+        self.assertEqual(self.client.get(pdf_url).status_code, 404)
+
+    def test_teacher_cannot_see_another_teachers_results_and_student_cannot_see_details(self):
+        other_teacher = User.objects.create_user(
+            email="outro-docente@example.test", password="SenhaSegura123!", first_name="Outro docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.client.force_login(other_teacher)
+        self.assertEqual(self.client.get(reverse("accounts:evaluation_results", args=[self.evaluation.pk])).status_code, 404)
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse("accounts:evaluation_results", args=[self.evaluation.pk])).status_code, 404)
+
+    def test_coordinator_rating_is_anonymous_limited_to_ninety_days_and_aggregated(self):
+        self.client.force_login(self.student)
+        page = self.client.get(reverse("accounts:coordinator_rating"))
+        self.assertEqual(page.status_code, 200)
+        invalid = self.client.post(reverse("accounts:coordinator_rating"), {"score": "6"})
+        self.assertEqual(invalid.status_code, 200)
+        self.assertEqual(CoordinatorRating.objects.count(), 0)
+        submitted = self.client.post(reverse("accounts:coordinator_rating"), {"score": "5"})
+        self.assertRedirects(submitted, reverse("accounts:dashboard"))
+        rating = CoordinatorRating.objects.get()
+        control = CoordinatorEvaluationControl.objects.get(student=self.student, school=self.school)
+        self.assertEqual(rating.score, 5)
+        self.assertEqual(rating.month, self.today.replace(day=1))
+        self.assertGreaterEqual(control.next_available_at, timezone.now() + timezone.timedelta(days=89))
+        self.assertNotIn("student", {field.name for field in CoordinatorRating._meta.fields})
+        self.assertNotIn("created_at", {field.name for field in CoordinatorRating._meta.fields})
+        limited = self.client.post(reverse("accounts:coordinator_rating"), {"score": "3"})
+        self.assertEqual(limited.status_code, 200)
+        self.assertEqual(CoordinatorRating.objects.count(), 1)
+
+    def test_coordinator_rating_suppresses_small_aggregates_and_releases_at_five(self):
+        CoordinatorRating.objects.bulk_create([
+            CoordinatorRating(school=self.school, score=score, month=self.today.replace(day=1))
+            for score in (1, 2, 3, 4)
+        ])
+        self.client.force_login(self.student)
+        hidden = self.client.get(reverse("accounts:coordinator_rating"))
+        self.assertContains(hidden, "Ainda não há respostas suficientes")
+        self.assertNotContains(hidden, "2,50")
+        CoordinatorRating.objects.create(school=self.school, score=5, month=self.today.replace(day=1))
+        released = self.client.get(reverse("accounts:coordinator_rating"))
+        self.assertContains(released, "3,0")
+        self.assertContains(released, "5 respostas")
 
 
 class ProductionEmailSettingsTests(SimpleTestCase):
@@ -262,3 +584,163 @@ class BrevoEmailBackendTests(TestCase):
         self.assertIn("result=success", output)
         self.assertNotIn("pessoa@example.com", output)
         self.assertNotIn("synthetic-api-key", output)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    PUBLIC_BASE_URL="https://trilha.example",
+)
+class CommunicationFlowTests(TestCase):
+    def setUp(self):
+        from .models import Classroom, Enrollment, School, Subject, TeachingAssignment, User
+
+        self.school = School.objects.create(name="Escola de Comunicação", slug="escola-comunicacao")
+        self.coordinator = User.objects.create_user(
+            email="coord-comunicacao@example.test", password="SenhaSegura123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.teacher = User.objects.create_user(
+            email="docente-comunicacao@example.test", password="SenhaSegura123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.other_teacher = User.objects.create_user(
+            email="outro-docente-comunicacao@example.test", password="SenhaSegura123!", first_name="Outro docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="estudante-comunicacao@example.test", password="SenhaSegura123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.other_student = User.objects.create_user(
+            email="outro-estudante-comunicacao@example.test", password="SenhaSegura123!", first_name="Outro estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma Avisos A", academic_year="2026")
+        self.other_classroom = Classroom.objects.create(school=self.school, name="Turma Avisos B", academic_year="2026")
+        self.subject = Subject.objects.create(school=self.school, name="Projeto")
+        TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=self.classroom, subject=self.subject, created_by=self.coordinator,
+        )
+        Enrollment.objects.create(student=self.student, classroom=self.classroom, created_by=self.coordinator)
+        Enrollment.objects.create(student=self.other_student, classroom=self.other_classroom, created_by=self.coordinator)
+
+    def test_feedback_is_private_and_both_participants_can_reply(self):
+        from .models import EmailDelivery, FeedbackMessage, FeedbackThread
+
+        self.client.force_login(self.coordinator)
+        response = self.client.post(reverse("accounts:feedback_start"), {
+            "teacher": self.teacher.pk,
+            "title": "Devolutiva sintética",
+            "text": "Mensagem privada sintética para a conversa.",
+        })
+        thread = FeedbackThread.objects.get()
+        self.assertRedirects(response, reverse("accounts:feedback_detail", args=[thread.pk]))
+        self.assertEqual(FeedbackMessage.objects.filter(thread=thread).count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("Mensagem privada sintética", mail.outbox[0].body)
+        self.assertIn("https://trilha.example/conta/devolutivas/", mail.outbox[0].body)
+        self.assertEqual(EmailDelivery.objects.filter(sent_at__isnull=False).count(), 1)
+
+        teacher_client = self.client_class()
+        teacher_client.force_login(self.teacher)
+        self.assertEqual(teacher_client.get(reverse("accounts:feedback_detail", args=[thread.pk])).status_code, 200)
+        reply = teacher_client.post(reverse("accounts:feedback_detail", args=[thread.pk]), {
+            "text": "Resposta sintética do professor.",
+        })
+        self.assertRedirects(reply, reverse("accounts:feedback_detail", args=[thread.pk]))
+        self.assertEqual(FeedbackMessage.objects.filter(thread=thread).count(), 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+        outsider_client = self.client_class()
+        outsider_client.force_login(self.other_teacher)
+        self.assertEqual(outsider_client.get(reverse("accounts:feedback_detail", args=[thread.pk])).status_code, 404)
+        self.assertNotContains(outsider_client.get(reverse("accounts:feedback_list")), "Devolutiva sintética")
+
+        student_client = self.client_class()
+        student_client.force_login(self.student)
+        self.assertEqual(student_client.get(reverse("accounts:feedback_list")).status_code, 404)
+
+    def test_announcement_is_limited_to_selected_class_and_read_is_idempotent(self):
+        from .models import Announcement, AnnouncementRead, EmailDelivery
+
+        self.client.force_login(self.coordinator)
+        response = self.client.post(reverse("accounts:announcement_manage"), {
+            "title": "Aviso sintético de turma",
+            "body": "Conteúdo demonstrativo, sem dados pessoais.",
+            "scope": Announcement.Scope.CLASSROOMS,
+            "classrooms": [self.classroom.pk],
+        })
+        self.assertRedirects(response, reverse("accounts:announcement_manage"))
+        announcement = Announcement.objects.get()
+        self.assertEqual(list(announcement.classrooms.all()), [self.classroom])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("Conteúdo demonstrativo", mail.outbox[0].body)
+        self.assertEqual(EmailDelivery.objects.filter(target_type="announcement", sent_at__isnull=False).count(), 1)
+
+        student_client = self.client_class()
+        student_client.force_login(self.student)
+        page = student_client.get(reverse("accounts:announcement_list"))
+        self.assertContains(page, "Aviso sintético de turma")
+        mark_url = reverse("accounts:announcement_read", args=[announcement.pk])
+        self.assertEqual(student_client.post(mark_url).status_code, 302)
+        self.assertEqual(student_client.post(mark_url).status_code, 302)
+        self.assertEqual(AnnouncementRead.objects.filter(announcement=announcement, student=self.student).count(), 1)
+
+        other_client = self.client_class()
+        other_client.force_login(self.other_student)
+        self.assertNotContains(other_client.get(reverse("accounts:announcement_list")), "Aviso sintético de turma")
+        self.assertEqual(other_client.post(mark_url).status_code, 404)
+
+        management_page = self.client.get(reverse("accounts:announcement_manage"))
+        self.assertEqual(management_page.status_code, 200)
+        self.assertEqual(management_page.context["announcements"][0].read_count, 1)
+        teacher_client = self.client_class()
+        teacher_client.force_login(self.teacher)
+        self.assertEqual(teacher_client.get(reverse("accounts:announcement_manage")).status_code, 404)
+
+    def test_email_notification_is_idempotent_and_contains_no_private_content(self):
+        from .email_notifications import send_once
+        from .models import EmailDelivery
+
+        first = send_once(
+            user=self.teacher,
+            kind="test_notification",
+            target_type="synthetic_event",
+            target_id="event-1",
+            subject="Atualização sintética",
+            route_name="accounts:feedback_list",
+        )
+        second = send_once(
+            user=self.teacher,
+            kind="test_notification",
+            target_type="synthetic_event",
+            target_id="event-1",
+            subject="Atualização sintética",
+            route_name="accounts:feedback_list",
+        )
+        self.assertTrue(first)
+        self.assertFalse(second)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("event-1", mail.outbox[0].body)
+        self.assertEqual(EmailDelivery.objects.filter(user=self.teacher, sent_at__isnull=False).count(), 1)
+
+    def test_reminder_dry_run_does_not_send_or_create_deliveries(self):
+        from datetime import timedelta
+        from io import StringIO
+
+        from django.core.management import call_command
+        from .models import EmailDelivery, EvaluationPeriod, TeacherEvaluation
+
+        today = timezone.localdate()
+        period = EvaluationPeriod.objects.create(
+            school=self.school, name="Ciclo de lembrete sintético",
+            starts_on=today - timedelta(days=3), ends_on=today + timedelta(days=2), created_by=self.coordinator,
+        )
+        TeacherEvaluation.objects.create(
+            teaching_assignment=self.teacher.teaching_assignments.get(), period=period,
+        )
+        output = StringIO()
+        call_command("send_trilha_reminders", "--dry-run", stdout=output)
+        self.assertIn("evaluation_closing: 1 verificados, 0 emails enviados", output.getvalue())
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(EmailDelivery.objects.exists())

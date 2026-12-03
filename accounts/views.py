@@ -1,20 +1,23 @@
 import hashlib
 import logging
+import secrets
 import time
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 
-from .forms import ActivationForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm
-from .models import Invitation, School
+from .forms import ActivationForm, ClassroomForm, CoordinatorRatingForm, EvaluationPeriodForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
+from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
+from .evaluation_metrics import coordinator_metrics, ensure_default_questions, evaluation_metrics, school_general_metrics
 from .utils import create_invitation, log_event, send_invitation_email
 
 User = get_user_model()
@@ -54,7 +57,8 @@ def login_view(request):
                     audit_ms,
                     total_ms,
                 )
-                return redirect(request.GET.get("next") or "accounts:dashboard")
+                destination = "accounts:password_change" if user.must_change_password else request.GET.get("next") or "accounts:dashboard"
+                return redirect(destination)
         else:
             outcome = "invalid"
             audit_ms = 0.0
@@ -93,7 +97,39 @@ def register_view(request):
 
 @login_required
 def dashboard_view(request):
-    return render(request, "accounts/dashboard.html", {"profile": request.user})
+    context = {"profile": request.user}
+    if request.user.role in {User.Role.TEACHER, User.Role.STUDENT} and request.user.school_id:
+        context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
+    if request.user.role == User.Role.COORDINATOR and request.user.school_id:
+        context["classrooms"] = Classroom.objects.filter(school=request.user.school, is_active=True).prefetch_related("enrollments")
+        context["evaluation_periods"] = EvaluationPeriod.objects.filter(school=request.user.school).prefetch_related("teacher_evaluations__teaching_assignment__teacher", "teacher_evaluations__teaching_assignment__classroom", "teacher_evaluations__teaching_assignment__subject")[:8]
+        context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
+    elif request.user.role == User.Role.TEACHER:
+        context["teaching_assignments"] = TeachingAssignment.objects.filter(
+            teacher=request.user, classroom__is_active=True
+        ).select_related("classroom", "subject").prefetch_related("classroom__enrollments")
+        context["teacher_evaluations"] = TeacherEvaluation.objects.filter(
+            teaching_assignment__teacher=request.user
+        ).select_related("period", "teaching_assignment__classroom", "teaching_assignment__subject").order_by("-period__starts_on")[:12]
+    elif request.user.role == User.Role.STUDENT:
+        context["enrollments"] = Enrollment.objects.filter(student=request.user).select_related("classroom")
+        today = timezone.localdate()
+        classroom_ids = Enrollment.objects.filter(student=request.user).values_list("classroom_id", flat=True)
+        context["open_evaluations"] = TeacherEvaluation.objects.filter(
+            teaching_assignment__classroom_id__in=classroom_ids,
+            period__school=request.user.school,
+            period__starts_on__lte=today, period__ends_on__gte=today,
+        ).exclude(participations__student=request.user).select_related(
+            "period", "teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject"
+        ).distinct()
+        control = CoordinatorEvaluationControl.objects.filter(student=request.user, school=request.user.school).only("next_available_at").first()
+        context["coordinator_next_available"] = control.next_available_at if control else None
+        context["coordinator_rating_available"] = not control or control.next_available_at <= timezone.now()
+        context["school_general_metrics"] = school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=request.user.school).select_related("period")
+            , today
+        )
+    return render(request, "accounts/dashboard.html", context)
 
 
 @login_required
@@ -112,6 +148,9 @@ def password_change_view(request):
     form = PasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.save()
+        if request.user.must_change_password:
+            request.user.must_change_password = False
+            request.user.save(update_fields=["must_change_password"])
         update_session_auth_hash(request, request.user)
         log_event("password_changed", actor=request.user, object_type="user", object_id=request.user.pk)
         messages.success(request, "Sua senha foi alterada com segurança.")
@@ -157,11 +196,20 @@ def school_delete_view(request):
 
 @login_required
 def invite_view(request):
-    if request.user.role != User.Role.COORDINATOR or not request.user.school_id or not request.user.school.is_active:
+    if request.user.role not in {User.Role.COORDINATOR, User.Role.TEACHER} or not request.user.school_id or not request.user.school.is_active:
         raise Http404
-    form = InviteForm(request.POST or None)
+    form = InviteForm(request.POST or None, requesting_user=request.user)
     if request.method == "POST" and form.is_valid():
-        invitation, raw_token = create_invitation(email=form.cleaned_data["email"], school=request.user.school, role=form.cleaned_data["role"], invited_by=request.user)
+        if form.existing_student:
+            enrollment, created = Enrollment.objects.get_or_create(
+                student=form.existing_student,
+                classroom=form.cleaned_data["classroom"],
+                defaults={"created_by": request.user},
+            )
+            log_event("student_enrolled", actor=request.user, object_type="enrollment", object_id=enrollment.pk)
+            messages.success(request, "Aluno incluído na turma." if created else "Esse aluno já está vinculado à turma.")
+            return redirect("accounts:dashboard")
+        invitation, raw_token = create_invitation(email=form.cleaned_data["email"], school=request.user.school, role=form.cleaned_data["role"], invited_by=request.user, classroom=form.cleaned_data["classroom"])
         try:
             send_invitation_email(request, invitation, raw_token)
         except Exception:
@@ -171,13 +219,13 @@ def invite_view(request):
         else:
             log_event("invitation_sent", actor=request.user, object_type="invitation", object_id=invitation.pk)
             messages.success(request, "Convite enviado. O link expira em 3 dias.")
-            return redirect("accounts:invite")
-    return render(request, "accounts/invite.html", {"form": form})
+            return redirect("accounts:dashboard")
+    return render(request, "accounts/invite.html", {"form": form, "profile": request.user})
 
 
 def activate_view(request, token):
     token_hash = hashlib.sha256(token.encode()).hexdigest()
-    invitation = get_object_or_404(Invitation, token_hash=token_hash)
+    invitation = get_object_or_404(Invitation.objects.select_related("school", "classroom"), token_hash=token_hash)
     if not invitation.is_valid:
         return render(request, "accounts/activation_expired.html", status=410)
     user = User.objects.filter(email__iexact=invitation.email).first()
@@ -186,6 +234,15 @@ def activate_view(request, token):
     form = ActivationForm(user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
+            invitation = Invitation.objects.select_for_update(of=("self",)).select_related("school", "classroom", "invited_by").get(pk=invitation.pk)
+            if not invitation.is_valid:
+                return render(request, "accounts/activation_expired.html", status=410)
+            if invitation.classroom_id and (
+                invitation.role != User.Role.STUDENT
+                or invitation.classroom.school_id != invitation.school_id
+                or (invitation.invited_by_id and invitation.invited_by.role == User.Role.TEACHER and not TeachingAssignment.objects.filter(teacher=invitation.invited_by, classroom_id=invitation.classroom_id).exists())
+            ):
+                return render(request, "accounts/activation_expired.html", status=410)
             user.set_password(form.cleaned_data["new_password1"])
             user.status = User.Status.ACTIVE
             user.email_verified = True
@@ -193,12 +250,108 @@ def activate_view(request, token):
             user.school = invitation.school
             user.role = invitation.role
             user.save()
+            if invitation.role == User.Role.STUDENT and invitation.classroom_id:
+                Enrollment.objects.get_or_create(
+                    student=user,
+                    classroom=invitation.classroom,
+                    defaults={"created_by": invitation.invited_by},
+                )
             invitation.accepted_at = timezone.now()
             invitation.save(update_fields=["accepted_at"])
             log_event("invitation_accepted", actor=user, object_type="invitation", object_id=invitation.pk)
         login(request, user)
         return redirect("accounts:dashboard")
     return render(request, "accounts/activate.html", {"form": form, "email": invitation.email})
+
+
+def _coordinator_school(request):
+    if request.user.role != User.Role.COORDINATOR or not request.user.school_id or not request.user.school.is_active:
+        raise Http404
+    return request.user.school
+
+
+@login_required
+def school_management_view(request):
+    school = _coordinator_school(request)
+    return render(request, "accounts/school_management.html", {
+        "school": school,
+        "classrooms": Classroom.objects.filter(school=school, is_active=True).prefetch_related("enrollments"),
+        "subjects": Subject.objects.filter(school=school, is_active=True),
+        "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"),
+        "teachers": User.objects.filter(school=school, role=User.Role.TEACHER).order_by("last_name", "first_name"),
+        "students": User.objects.filter(school=school, role=User.Role.STUDENT).order_by("last_name", "first_name"),
+        "classroom_form": ClassroomForm(),
+        "subject_form": SubjectForm(),
+        "assignment_form": TeachingAssignmentForm(school=school),
+    })
+
+
+@login_required
+def create_classroom_view(request):
+    school = _coordinator_school(request)
+    form = ClassroomForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            Classroom.objects.create(school=school, **form.cleaned_data)
+        except IntegrityError:
+            form.add_error(None, "Já existe uma turma com esse nome nesse ano letivo.")
+        else:
+            log_event("classroom_created", actor=request.user, object_type="classroom")
+            messages.success(request, "Turma criada.")
+            return redirect("accounts:school_management")
+    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": form, "subject_form": SubjectForm(), "assignment_form": TeachingAssignmentForm(school=school), "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+
+
+@login_required
+def create_subject_view(request):
+    school = _coordinator_school(request)
+    form = SubjectForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            Subject.objects.create(school=school, **form.cleaned_data)
+        except IntegrityError:
+            form.add_error(None, "Essa disciplina já está cadastrada.")
+        else:
+            log_event("subject_created", actor=request.user, object_type="subject")
+            messages.success(request, "Disciplina criada.")
+            return redirect("accounts:school_management")
+    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": ClassroomForm(), "subject_form": form, "assignment_form": TeachingAssignmentForm(school=school), "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+
+
+@login_required
+def create_teaching_assignment_view(request):
+    school = _coordinator_school(request)
+    form = TeachingAssignmentForm(request.POST or None, school=school)
+    if request.method == "POST" and form.is_valid():
+        assignment = form.save(commit=False)
+        assignment.created_by = request.user
+        try:
+            assignment.save()
+        except IntegrityError:
+            form.add_error(None, "Esse professor já está vinculado a essa disciplina e turma.")
+        else:
+            log_event("teaching_assignment_created", actor=request.user, object_type="teaching_assignment")
+            messages.success(request, "Vínculo de ensino criado.")
+            return redirect("accounts:school_management")
+    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": ClassroomForm(), "subject_form": SubjectForm(), "assignment_form": form, "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+
+
+@login_required
+def temporary_credential_view(request, user_id):
+    school = _coordinator_school(request)
+    target = get_object_or_404(User, pk=user_id, school=school, role__in=[User.Role.TEACHER, User.Role.STUDENT], status=User.Status.ACTIVE, email_verified=True, is_active=True)
+    if target.pk == request.user.pk:
+        raise Http404
+    temporary_password = None
+    if request.method == "POST":
+        temporary_password = secrets.token_urlsafe(18)
+        with transaction.atomic():
+            target = User.objects.select_for_update().get(pk=target.pk)
+            target.set_password(temporary_password)
+            target.must_change_password = True
+            target.save(update_fields=["password", "must_change_password"])
+            log_event("temporary_credential_issued", actor=request.user, object_type="user", object_id=target.pk)
+    return render(request, "accounts/temporary_credential.html", {"target": target, "temporary_password": temporary_password})
 
 
 class SafePasswordResetView(PasswordResetView):

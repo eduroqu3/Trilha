@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
-from .models import School
+from .models import Announcement, Classroom, EvaluationQuestion, School, Subject, TeachingAssignment
 
 User = get_user_model()
 
@@ -66,12 +66,178 @@ class RegistrationForm(forms.Form):
 class InviteForm(forms.Form):
     email = forms.EmailField(label="Email da pessoa", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     role = forms.ChoiceField(label="Tipo de acesso", choices=[(User.Role.TEACHER, "Professor"), (User.Role.STUDENT, "Aluno")])
+    classroom = forms.ModelChoiceField(label="Turma", queryset=Classroom.objects.none(), required=False)
+
+    def __init__(self, *args, requesting_user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.requesting_user = requesting_user
+        if requesting_user and requesting_user.school_id:
+            if requesting_user.role == User.Role.TEACHER:
+                self.fields["role"].choices = [(User.Role.STUDENT, "Aluno")]
+                classroom_ids = TeachingAssignment.objects.filter(
+                    teacher=requesting_user, classroom__is_active=True
+                ).values_list("classroom_id", flat=True)
+                self.fields["classroom"].queryset = Classroom.objects.filter(
+                    pk__in=classroom_ids, school_id=requesting_user.school_id, is_active=True
+                )
+                self.fields["classroom"].required = True
+            elif requesting_user.role == User.Role.COORDINATOR:
+                self.fields["classroom"].queryset = Classroom.objects.filter(
+                    school_id=requesting_user.school_id, is_active=True
+                )
+                self.fields["classroom"].required = False
 
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise ValidationError("Este email já possui uma conta.")
-        return email
+        return self.cleaned_data["email"].lower()
+
+    def clean(self):
+        cleaned = super().clean()
+        user = self.requesting_user
+        classroom = cleaned.get("classroom")
+        self.existing_student = None
+        if not user:
+            return cleaned
+        existing = User.objects.filter(email__iexact=cleaned.get("email", "")).first()
+        if existing:
+            if (
+                cleaned.get("role") == User.Role.STUDENT
+                and existing.school_id == user.school_id
+                and existing.role == User.Role.STUDENT
+                and existing.status == User.Status.ACTIVE
+                and classroom
+            ):
+                self.existing_student = existing
+            else:
+                self.add_error("email", "Este email já possui uma conta que não pode ser vinculada por este fluxo.")
+        if user.role == User.Role.TEACHER:
+            if cleaned.get("role") != User.Role.STUDENT:
+                self.add_error("role", "Professores podem convidar apenas alunos.")
+            if not classroom or not TeachingAssignment.objects.filter(
+                teacher=user, classroom=classroom
+            ).exists():
+                self.add_error("classroom", "Escolha uma turma sob sua responsabilidade.")
+        elif user.role == User.Role.COORDINATOR and classroom and classroom.school_id != user.school_id:
+            self.add_error("classroom", "Escolha uma turma da sua escola.")
+        return cleaned
+
+
+class ClassroomForm(forms.ModelForm):
+    class Meta:
+        model = Classroom
+        fields = ["name", "academic_year"]
+        labels = {"name": "Nome da turma", "academic_year": "Ano letivo"}
+
+
+class SubjectForm(forms.ModelForm):
+    class Meta:
+        model = Subject
+        fields = ["name"]
+        labels = {"name": "Nome da disciplina"}
+
+
+class TeachingAssignmentForm(forms.ModelForm):
+    class Meta:
+        model = TeachingAssignment
+        fields = ["teacher", "classroom", "subject"]
+        labels = {"teacher": "Professor", "classroom": "Turma", "subject": "Disciplina"}
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teacher"].queryset = User.objects.filter(
+            school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE
+        )
+        self.fields["classroom"].queryset = Classroom.objects.filter(school=school, is_active=True)
+        self.fields["subject"].queryset = Subject.objects.filter(school=school, is_active=True)
+
+
+class EvaluationPeriodForm(forms.Form):
+    name = forms.CharField(label="Nome do período", max_length=120)
+    starts_on = forms.DateField(label="Início", widget=forms.DateInput(attrs={"type": "date"}))
+    ends_on = forms.DateField(label="Encerramento", widget=forms.DateInput(attrs={"type": "date"}))
+    teaching_assignments = forms.ModelMultipleChoiceField(
+        label="Turmas, disciplinas e professores",
+        queryset=TeachingAssignment.objects.none(),
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teaching_assignments"].queryset = TeachingAssignment.objects.filter(
+            classroom__school=school, classroom__is_active=True,
+            subject__school=school, subject__is_active=True,
+            teacher__school=school, teacher__status=User.Status.ACTIVE, teacher__is_active=True,
+        ).select_related("teacher", "classroom", "subject")
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("starts_on") and cleaned.get("ends_on") and cleaned["ends_on"] < cleaned["starts_on"]:
+            self.add_error("ends_on", "A data final deve ser igual ou posterior à inicial.")
+        return cleaned
+
+
+class TeacherEvaluationForm(forms.Form):
+    def __init__(self, *args, questions=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for question in questions or EvaluationQuestion.objects.filter(is_active=True):
+            self.fields[question.key] = forms.ChoiceField(
+                label=question.text,
+                choices=[("1", "1 — Discordo"), ("2", "2"), ("3", "3"), ("4", "4"), ("5", "5 — Concordo"), ("na", "Não se aplica")],
+                widget=forms.RadioSelect,
+            )
+        self.fields["comment"] = forms.CharField(
+            label="Comentário opcional",
+            required=False,
+            max_length=1200,
+            widget=forms.Textarea(attrs={"rows": 4, "autocomplete": "off"}),
+        )
+
+
+class CoordinatorRatingForm(forms.Form):
+    score = forms.TypedChoiceField(
+        label="Como você avalia a experiência com a coordenação?",
+        choices=[(value, str(value)) for value in range(1, 6)],
+        coerce=int,
+        widget=forms.RadioSelect,
+    )
+
+
+class FeedbackStartForm(forms.Form):
+    teacher = forms.ModelChoiceField(label="Professor destinatário", queryset=User.objects.none())
+    title = forms.CharField(label="Assunto da devolutiva", max_length=160)
+    text = forms.CharField(label="Mensagem", max_length=3000, widget=forms.Textarea(attrs={"rows": 5}))
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["teacher"].queryset = User.objects.filter(
+            school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE, is_active=True
+        ).order_by("last_name", "first_name")
+
+
+class FeedbackMessageForm(forms.Form):
+    text = forms.CharField(label="Sua resposta", max_length=3000, widget=forms.Textarea(attrs={"rows": 4}))
+
+
+class AnnouncementForm(forms.Form):
+    title = forms.CharField(label="Título", max_length=160)
+    body = forms.CharField(label="Aviso", max_length=4000, widget=forms.Textarea(attrs={"rows": 5}))
+    scope = forms.ChoiceField(label="Destinatários", choices=[(value, label) for value, label in Announcement.Scope.choices])
+    classrooms = forms.ModelMultipleChoiceField(label="Turmas", queryset=Classroom.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
+    students = forms.ModelMultipleChoiceField(label="Alunos", queryset=User.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["classrooms"].queryset = Classroom.objects.filter(school=school, is_active=True)
+        self.fields["students"].queryset = User.objects.filter(
+            school=school, role=User.Role.STUDENT, status=User.Status.ACTIVE, is_active=True
+        ).order_by("last_name", "first_name")
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("scope") == Announcement.Scope.CLASSROOMS and not cleaned.get("classrooms"):
+            self.add_error("classrooms", "Selecione ao menos uma turma.")
+        if cleaned.get("scope") == Announcement.Scope.STUDENTS and not cleaned.get("students"):
+            self.add_error("students", "Selecione ao menos um aluno.")
+        return cleaned
 
 
 class ActivationForm(SetPasswordForm):

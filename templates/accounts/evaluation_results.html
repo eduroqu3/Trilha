@@ -1,0 +1,22 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Resultados agregados — TRILHA{% endblock %}
+{% block heading %}Escuta com contexto, sem ranking.{% endblock %}
+{% block intro %}Cada combinação de professor, disciplina, turma e período é analisada separadamente. Recortes com menos de cinco respostas não são divulgados.{% endblock %}
+{% block card %}
+<h2>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</h2>
+<p class="form-lede">{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</p>
+{% if metrics.released %}
+  <p class="aggregate-score">{{ metrics.response_count }} <span>respostas consideradas neste recorte</span></p>
+  <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a></div>
+  <section class="workspace-section"><h3>Resultados por pergunta</h3>
+  {% for question in metrics.questions %}
+    <article class="metric-question"><h4>{{ question.text }}</h4>{% if question.released %}<p class="metric-average">{{ question.average }} <span>média · {{ question.count }} respostas válidas</span></p><div class="score-distribution" aria-label="Distribuição das notas de 1 a 5">{% for item in question.distribution %}<span>{{ item.score }}: {{ item.count }}</span>{% endfor %}</div>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esta pergunta.</p>{% endif %}</article>
+  {% empty %}<p class="management-empty">Nenhuma resposta válida foi registrada neste recorte.</p>{% endfor %}
+  </section>
+  <section class="workspace-section"><h3>Comentários moderados</h3>{% for comment in comments %}<article class="anonymous-comment"><p>{{ comment.text }}</p>{% if is_coordinator and comment.status == 'pending' %}<div class="comment-actions"><form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="approved"><button class="button button-primary" type="submit">Aprovar</button></form><form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="hidden"><button class="button button-secondary" type="submit">Ocultar</button></form></div>{% endif %}</article>{% empty %}<p class="management-empty">Nenhum comentário aprovado disponível.</p>{% endfor %}</section>
+{% else %}
+  <p class="threshold-note">Este recorte ainda não atingiu o mínimo de cinco respostas. Médias, distribuições e comentários permanecem ocultos.</p>
+{% endif %}
+{% if coordinator_metrics %}<section class="workspace-section"><h3>Coordenação · últimos 12 meses</h3>{% if coordinator_metrics.released %}<p class="metric-average">{{ coordinator_metrics.average }} <span>em {{ coordinator_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esse indicador.</p>{% endif %}</section>{% endif %}
+<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
+{% endblock %}
