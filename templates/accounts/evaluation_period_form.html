@@ -1,11 +1,11 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Novo período — TRILHA{% endblock %}
-{% block heading %}Uma pergunta comum, muitos contextos.{% endblock %}
+{% block heading %}Novo período de avaliação{% endblock %}
 {% block intro %}Defina o período e selecione os vínculos de ensino participantes. Cada combinação recebe resultados próprios.{% endblock %}
 {% block card %}
 <h2>Abrir período</h2>
 <p class="form-lede">A coordenação poderá consultar resultados agregados apenas quando cada recorte alcançar cinco respostas.</p>
-<form method="post" novalidate>{% csrf_token %}
+<form method="post" class="workspace-form-wide" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   {% for field in form %}
     <fieldset class="evaluation-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.name == "teaching_assignments" %}<p class="management-empty">Marque cada professor, disciplina e turma que fará parte deste ciclo.</p>{% endif %}</fieldset>

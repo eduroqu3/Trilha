@@ -43,7 +43,7 @@ O projeto está em desenvolvimento. A primeira versão da área interna reúne g
 - Ciclos de avaliação de professores e avaliação contínua da coordenação, com separação entre participação e respostas anônimas.
 - Resultados e relatórios agregados em PDF e CSV, com limiar de cinco respostas; comentários passam por moderação.
 - Devolutivas em conversas privadas entre coordenação e professor, avisos direcionados a estudantes e registro agregado de leitura.
-- Painéis por perfil, dados da própria conta, convites e credenciais provisórias de uso único com troca obrigatória de senha.
+- Área interna com navegação persistente e painéis orientados às tarefas de cada perfil, além de dados da própria conta, convites e credenciais provisórias de uso único com troca obrigatória de senha.
 - Notificações por email complementares à área interna; mensagens não incluem respostas individuais nem conteúdo privado.
 
 ## Acesso ao projeto

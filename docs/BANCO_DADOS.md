@@ -159,7 +159,7 @@ erDiagram
 
 ## Operações e dados de teste
 
-Não execute `migrate`, DDL, DML ou alteração de produção sem autorização explícita e revisão de impacto, backup e reversão. Testes devem usar banco PostgreSQL derivado da configuração e dados sintéticos; nunca copie dados reais.
+Não execute `migrate`, DDL, DML ou alteração de produção sem autorização explícita e revisão de impacto. Testes autorizados em banco real devem usar apenas o Supabase Trilha e dados sintéticos; backup e plano de reversão não são requisitos para esses testes. Nunca copie dados reais.
 
 A suíte Django pode criar um banco/schema de teste. Antes de executá-la, confirme que `DATABASE_URL` aponta para o alvo autorizado e seguro; não rode testes que possam escrever em produção sem autorização explícita.
 

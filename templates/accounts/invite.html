@@ -1,5 +1,5 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Convidar acesso — TRILHA{% endblock %}
-{% block heading %}Abra espaço para a conversa.{% endblock %}
+{% block heading %}Convidar acesso{% endblock %}
 {% block intro %}Convide professores e alunos da sua escola. O link de ativação expira em três dias.{% endblock %}
 {% block card %}<h2>Enviar convite</h2><form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Enviar convite <span aria-hidden="true">↗</span></button></form><a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao acesso</a>{% endblock %}
