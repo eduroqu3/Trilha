@@ -31,7 +31,7 @@
 
 ## Sobre o TRILHA
 
-O TRILHA é uma plataforma em desenvolvimento, pensada para aproximar as experiências de estudantes das conversas pedagógicas nas escolas. Sua proposta é escutar com contexto e apoiar reflexões sobre a aprendizagem — sem reduzir uma aula ou uma pessoa a uma única avaliação.
+O TRILHA é uma plataforma em desenvolvimento, pensada para aproximar as experiências de estudantes das conversas pedagógicas nas escolas. Sua proposta é escutar com contexto e apoiar reflexões sobre a aprendizagem.
 
 ## Status do projeto
 

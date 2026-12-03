@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}">{% endblock %}
+{% block content %}
+<div class="internal-app">
+  <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
+
+  <header class="internal-mobile-header">
+    <a class="internal-brand" href="{% url 'accounts:dashboard' %}" aria-label="TRILHA — ir ao painel interno">
+      <img src="{% static 'img/logo-completo.png' %}" alt="TRILHA">
+    </a>
+    <details class="internal-mobile-menu">
+      <summary><span class="menu-lines" aria-hidden="true"><i></i><i></i><i></i></span><span>Menu</span></summary>
+      <div class="internal-mobile-panel">
+        <section class="internal-account" aria-label="Conta atual">
+          <span class="account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
+          <span class="account-copy"><strong>{{ request.user.get_full_name|default:request.user.email }}</strong><span>{{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</span></span>
+          <a class="account-edit" href="{% url 'accounts:profile' %}">Perfil</a>
+        </section>
+        {% include "accounts/_internal_nav.html" %}
+        <form class="internal-logout" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sair</button></form>
+      </div>
+    </details>
+  </header>
+
+  <aside class="internal-sidebar" aria-label="Navegação da TRILHA">
+    <a class="internal-brand" href="{% url 'accounts:dashboard' %}" aria-label="TRILHA — ir ao painel interno">
+      <img src="{% static 'img/logo-completo.png' %}" alt="TRILHA">
+    </a>
+    <section class="internal-account" aria-label="Conta atual">
+      <span class="account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
+      <span class="account-copy"><strong>{{ request.user.get_full_name|default:request.user.email }}</strong><span>{{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</span></span>
+      <a class="account-edit" href="{% url 'accounts:profile' %}">Perfil</a>
+    </section>
+    {% include "accounts/_internal_nav.html" %}
+    <form class="internal-logout" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sair da conta</button></form>
+  </aside>
+
+  <main class="internal-main" id="workspace-content">
+      <header class="internal-page-header">
+        <p class="internal-context">{{ request.user.get_role_display }}{% if request.user.school %} <span aria-hidden="true">·</span> {{ request.user.school.name }}{% endif %}</p>
+        <h1>{% block heading %}Painel{% endblock %}</h1>
+        <p class="internal-page-intro">{% block intro %}{% endblock %}</p>
+      </header>
+      {% if messages %}
+        <div class="internal-messages" role="status" aria-live="polite">
+        {% for message in messages %}<p class="internal-message internal-message-{{ message.tags }}">{{ message }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <div class="internal-content">
+      {% block card %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

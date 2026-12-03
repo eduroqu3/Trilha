@@ -1,10 +1,10 @@
-{% extends "accounts/auth_base.html" %}
+{% extends "accounts/internal_base.html" %}
 {% block title %}Avisos — TRILHA{% endblock %}
-{% block heading %}Informação para acompanhar seu percurso.{% endblock %}
+{% block heading %}Avisos da escola{% endblock %}
 {% block intro %}Os avisos destinados a você ficam reunidos aqui; marque quando terminar de ler.{% endblock %}
 {% block card %}
-<p class="eyebrow"><span></span>AVISOS DA ESCOLA</p>
-<h2>Meus avisos</h2>
+
+
 {% if announcements %}
   <div class="announcement-list">
     {% for announcement in announcements %}

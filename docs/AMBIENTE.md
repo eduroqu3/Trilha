@@ -36,7 +36,7 @@ python manage.py test accounts --noinput --settings=config.settings.local
 python manage.py runserver
 ```
 
-`DATABASE_URL` deve apontar para PostgreSQL autorizado; a suíte pode criar banco/schema de teste, portanto consulte `BANCO_DADOS.md` antes de executá-la. O ambiente local usa o mesmo backend Brevo da produção e pode enviar emails reais. Para testes que não devem enviar email, configure explicitamente `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`; não use essa substituição em produção.
+`DATABASE_URL` deve apontar para o Supabase Trilha autorizado; a conexão da aplicação é com o banco de produção. Testes e migrations seguem a autorização e os procedimentos de `BANCO_DADOS.md`. Use o servidor e os checks locais como validação padrão. O ambiente local usa o mesmo backend Brevo da produção e pode enviar emails reais. Para testes que não devem enviar email, configure explicitamente `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`; não use essa substituição em produção.
 
 ## Render e produção
 
@@ -45,6 +45,8 @@ O Render executa `bash build.sh` e inicia:
 ```bash
 gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload
 ```
+
+Durante o desenvolvimento, valide primeiro no servidor local e não dependa de commit ou auto-deploy no Render. Após subir alterações autorizadas ao repositório, faça uma verificação rápida da aplicação hospedada e confirme os fluxos afetados.
 
 São obrigatórios: `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `PUBLIC_BASE_URL` HTTPS, `BREVO_API_KEY` e `DEFAULT_FROM_EMAIL`. `EMAIL_BACKEND` deve ser `accounts.email_backend.BrevoEmailBackend`; `DATABASE_CONN_MAX_AGE` é 300 s no Render. Valores reais ficam nas variáveis secretas do serviço, nunca neste repositório.
 
@@ -56,7 +58,7 @@ Se a URL de produção usar o host direto `db.<ref>.supabase.co`, `config/settin
 |---|---|
 | GitHub | Confirme autenticação e escopo antes de ler/operar; use somente `eduroqu3/TrilhaAtual`. Escritas seguem `AGENTE.md`. |
 | Render | Use o conector autenticado e um `workspaceId` confirmado. Leituras de serviço, logs e métricas podem ser feitas dentro do escopo; alterações/deploy seguem `AGENTE.md`. |
-| Supabase | Use somente Trilha (`jgslsdtuzocjldwxnztw`). Diagnósticos somente leitura; SQL de escrita e operações de schema seguem `BANCO_DADOS.md` e `AGENTE.md`. |
+| Supabase | Use somente Trilha (`jgslsdtuzocjldwxnztw`); a aplicação conecta ao banco de produção por PostgreSQL e `DATABASE_URL`. Testes, migrations e alterações seguem `BANCO_DADOS.md`; a estrutura da aplicação é gerida por migrations Django. |
 | Brevo | A aplicação envia por `https://api.brevo.com/v3/smtp/email`; `BREVO_API_KEY` vem apenas do segredo do ambiente. O remetente `DEFAULT_FROM_EMAIL` deve estar verificado. Envio real exige autorização conforme `AGENTE.md`. |
 
 O `.env` local é ignorado pelo Git; em produção, segredos ficam no cofre de variáveis do Render. Nunca registre ou compartilhe `DATABASE_URL`, chaves, tokens, senhas, conteúdo de email ou dados pessoais. Se um conector/API estiver indisponível, informe a limitação e não afirme que a operação foi verificada.

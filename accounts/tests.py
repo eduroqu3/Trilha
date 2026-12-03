@@ -16,6 +16,45 @@ from .evaluation_metrics import ensure_default_questions
 from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, AuditLog, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment, User
 
 
+class InternalDashboardPresentationTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Escola sintética de interface", slug="escola-interface-sintetica")
+        self.coordinator = User.objects.create_user(
+            email="coord-ui@example.test", password="SenhaSintetica123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.school.created_by = self.coordinator
+        self.school.save(update_fields=["created_by"])
+        self.teacher = User.objects.create_user(
+            email="docente-ui@example.test", password="SenhaSintetica123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="aluno-ui@example.test", password="SenhaSintetica123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+
+    def test_dashboard_renders_profile_navigation_for_each_role(self):
+        dashboard_url = reverse("accounts:dashboard")
+        profiles = (
+            (self.coordinator, "Gestão escolar"),
+            (self.teacher, "Meus resultados"),
+            (self.student, "Avaliações"),
+        )
+        for user, navigation_label in profiles:
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                response = self.client.get(dashboard_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, '<h1>Painel</h1>')
+                self.assertContains(response, 'id="avaliacoes"')
+                self.assertContains(response, navigation_label)
+                self.assertContains(
+                    response,
+                    f'href="{dashboard_url}" aria-label="TRILHA — ir ao painel interno"',
+                )
+
+
 class AuthenticationFlowTests(TestCase):
     def setUp(self):
         self.school = School.objects.create(name="Escola Teste", slug="escola-teste")

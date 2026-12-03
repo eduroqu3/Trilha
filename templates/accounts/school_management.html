@@ -1,10 +1,10 @@
-{% extends "accounts/auth_base.html" %}
+{% extends "accounts/internal_base.html" %}
 {% block title %}Gestão escolar — TRILHA{% endblock %}
-{% block heading %}A escola se organiza em conjunto.{% endblock %}
+{% block heading %}Gestão escolar{% endblock %}
 {% block intro %}Turmas, disciplinas e vínculos de ensino ficam restritos à sua escola.{% endblock %}
 {% block card %}
-<h2>Gestão escolar</h2>
-<p class="form-lede">{{ school.name }} · mantenha os vínculos atualizados para apoiar os próximos ciclos de escuta.</p>
+
+<p class="form-lede">Escola: {{ school.name }}</p>
 <section class="management-section" aria-labelledby="classrooms-title">
   <h3 id="classrooms-title">Turmas</h3>
   {% if classrooms %}<ul class="management-list">{% for classroom in classrooms %}<li><strong>{{ classroom.name }}</strong><span>{{ classroom.academic_year }} · {{ classroom.enrollments.count }} matrículas</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Nenhuma turma cadastrada ainda.</p>{% endif %}

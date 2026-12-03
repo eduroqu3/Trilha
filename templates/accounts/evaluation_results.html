@@ -1,6 +1,6 @@
-{% extends "accounts/auth_base.html" %}
+{% extends "accounts/internal_base.html" %}
 {% block title %}Resultados agregados — TRILHA{% endblock %}
-{% block heading %}Escuta com contexto, sem ranking.{% endblock %}
+{% block heading %}Resultados da avaliação{% endblock %}
 {% block intro %}Cada combinação de professor, disciplina, turma e período é analisada separadamente. Recortes com menos de cinco respostas não são divulgados.{% endblock %}
 {% block card %}
 <h2>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</h2>

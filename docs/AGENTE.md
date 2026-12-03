@@ -13,23 +13,25 @@ Ponto de entrada para o trabalho neste repositório. Leia este arquivo e somente
 
 | Ação | Conduta |
 |---|---|
-| Ler documentos pertinentes, inspecionar código, editar arquivos no workspace e rodar checks/testes locais com dados sintéticos | Pode fazer dentro do escopo se não houver escrita em serviço externo; testes que criem banco/schema seguem `BANCO_DADOS.md`. |
-| Rodar servidor local | Pode fazer; o backend local de email usa a API real do Brevo, portanto não provoque envios reais sem autorização. |
-| Ler serviços externos | Só após confirmar que o conector/API está autenticado e autorizado; siga `AMBIENTE.md` e `BANCO_DADOS.md`. |
-| Commit, push, PR, deploy, migrations, DDL/DML, alteração de variáveis de ambiente, envio real de email ou escrita por conector | Exige autorização explícita na solicitação atual, com alvo e efeito compreendidos. |
+| Ler documentos pertinentes, inspecionar código, editar arquivos no workspace e rodar checks/testes locais | Pode fazer dentro do escopo; use dados sintéticos e consulte `BANCO_DADOS.md` para qualquer operação de banco. |
+| Rodar o servidor local e validar alterações | É o caminho padrão antes de publicar. O backend local de email usa a API real do Brevo; configure o backend de console para testes que não devam enviar mensagens reais. |
+| Operar o banco Supabase Trilha (`jgslsdtuzocjldwxnztw`) | A aplicação conecta-se ao banco de produção. Conforme autorização do usuário registrada em `BANCO_DADOS.md`, o agente pode executar testes, migrations, alterações de schema/dados e, se necessário, apagar e reconstruir o banco sem pedir autorização adicional. Use somente esse projeto e siga o fluxo Django/PostgreSQL documentado. |
+| Ler outros serviços externos | Só após confirmar que o conector/API está autenticado e autorizado; siga `AMBIENTE.md`. |
+| Commit, push, PR, deploy, alteração de variáveis de ambiente ou envio real de email | Exige autorização explícita na solicitação atual, com alvo e efeito compreendidos. Após subir alterações autorizadas ao repositório, faça uma verificação rápida da aplicação hospedada. |
 
-Decida sem perguntar quando a ação for local, reversível e de baixo risco. Pergunte antes de efeitos externos, difíceis de reverter, ou quando uma ambiguidade puder alterar dados, acesso, custo ou publicação. Use uma pergunta curta: **“Posso executar [ação] em [alvo]? Isso [efeito/risco].”**
+Decida sem perguntar dentro das autorizações acima. Para ações externas que não estejam cobertas por elas, ou quando houver ambiguidade sobre alvo, acesso, custo ou publicação, peça esclarecimento antes de agir.
 
 ## Fluxo e entrega
 
-1. Consulte somente o documento necessário antes de implementar.
+1. Consulte somente os documentos pertinentes antes de implementar.
 2. Faça a menor alteração que resolva o pedido e preserve mudanças preexistentes do usuário.
-3. Valide conforme o risco; não alegue verificações que não foram feitas.
-4. Informe, de forma concisa: **feito**, **verificado**, **não verificado** e **riscos/pendências**.
+3. Valide primeiro no ambiente local, com checks e testes rápidos apropriados; não dependa de commit ou auto-deploy para validar o trabalho durante o desenvolvimento.
+4. Depois de alterações autorizadas subirem ao repositório, faça uma verificação rápida na aplicação hospedada e compare o resultado com o ambiente local.
+5. Informe, de forma concisa: **feito**, **verificado**, **não verificado** e **riscos/pendências**.
 
 Use subagentes somente para partes independentes que tragam ganho concreto de tempo, cobertura ou revisão. O agente principal integra e valida o resultado.
 
-O `README.md` é a referência operacional viva e deve acompanhar mudanças de comportamento ou operação. `docs/` contém somente cinco referências; o índice abaixo lista as outras quatro. Mantenha-as focadas e altere-as apenas quando a regra correspondente mudar. Não crie documentos adicionais sem pedido explícito.
+O `README.md` é a referência de operação e uso voltada ao cliente e deve acompanhar mudanças de comportamento visíveis a ele. `docs/` contém somente cinco referências; o índice abaixo lista as outras quatro. Mantenha-as focadas e atualize cada referência interna quando a regra correspondente mudar. Não crie documentos adicionais sem pedido explícito.
 
 Nunca exponha segredos, `DATABASE_URL`, tokens, credenciais, dados pessoais ou respostas de estudantes em chat, logs, exemplos ou commits.
 

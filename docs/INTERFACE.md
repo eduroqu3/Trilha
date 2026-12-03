@@ -29,6 +29,24 @@ Eyebrow usa traço mostarda de 27 px e texto verde em maiúsculas. CTA primário
 
 Cumprir WCAG AA, foco visível (`outline: 3px solid var(--mustard); outline-offset: 4px`), skip link, navegação por teclado e `prefers-reduced-motion`. Ícones decorativos usam `aria-hidden="true"`; botões com ícone têm `aria-label`.
 
+## Estrutura da interface interna
+
+A área interna é uma ferramenta de trabalho, não uma extensão da landing page. Priorize produtividade, orientação clara, navegação previsível e localização rápida de páginas, ações e estados. Mostre somente controles e informações úteis à tarefa atual; não inclua textos de efeito, slogans, ilustrações ou outros elementos meramente decorativos.
+
+Em telas amplas, organize a aplicação em três áreas persistentes:
+
+1. **Área da conta — superior esquerda.** Um cartão compacto identifica a pessoa autenticada e, quando pertinente, seu perfil e contexto de escola. Reúna ali apenas ações úteis da conta, como abrir preferências ou encerrar sessão.
+2. **Menu de navegação — abaixo da conta, na coluna esquerda.** Apresente páginas e funcionalidades em uma lista vertical, com ícones consistentes, rótulos explícitos e estado atual claramente destacado. Agrupe itens por tarefa quando isso melhorar a localização; use badges somente para contagens ou alertas acionáveis.
+3. **Área produtiva — restante da tela, ocupando pouco mais de três quartos da largura útil.** É a área principal de trabalho. Inclua título da página, contexto ou breadcrumb quando necessário, ações principais e o conteúdo funcional em tabelas, formulários, listas, cartões ou painéis adequados à tarefa.
+
+Use menus suspensos, popovers, painéis laterais ou diálogos para ações rápidas e conteúdo contextual, permitindo concluir tarefas simples sem navegar para outra página e sem perder o contexto. Não esconda funções essenciais em controles ambíguos; ações complexas ou fluxos longos podem ter páginas próprias. Indique claramente como abrir e fechar cada conteúdo e preserve o foco e a navegação por teclado.
+
+Reutilize a tipografia, a paleta, os componentes e os padrões de interação da identidade TRILHA. Mantenha hierarquia visual consistente entre páginas e diferencie seleção, foco, estado, ação primária e ação secundária por padrões compartilhados, não por decoração específica de cada tela.
+
+A interface deve funcionar em todas as larguras. Em telas menores, reduza a coluna de navegação a um menu recolhível acessível ou a uma navegação compacta; mantenha a conta acessível em cabeçalho ou painel compacto e dê à área produtiva toda a largura disponível. Reorganize grades em uma coluna, adapte tabelas e formulários sem perda de informação e evite rolagem horizontal da página. Garanta alvos de toque, textos legíveis e ações principais visíveis, sem sacrificar a navegação por teclado nem o foco acessível.
+
+As telas de autenticação, cadastro e redefinição de senhas ja estão em perfeito estado, são referências para o resto da aplicação. Reutilize seus elementos quando pertinente em todo o sistema interno e não as altere.
+
 ## Tom
 
-Acolhedor, reflexivo e respeitoso; frases curtas e sem publicidade agressiva. Priorize “escutar”, “contexto”, “caminho”, “conversa” e “experiência”. Não prometa funções inexistentes, invente dados, classifique pessoas ou use linguagem de ranking/veredito.
+Acolhedor, reflexivo e respeitoso; frases curtas e sem publicidade agressiva. Priorize “escutar”, “contexto”, “caminho”, “conversa” e “experiência”.

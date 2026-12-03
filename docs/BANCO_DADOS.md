@@ -2,13 +2,15 @@
 
 ## Tecnologia e escopo autorizado
 
-Todos os ambientes, checks e testes usam PostgreSQL por `DATABASE_URL`; SQLite é proibido. A configuração base falha se a variável estiver ausente. O único projeto autorizado é o Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`; não use outros projetos nem PostgreSQL do Render.
+Todos os ambientes, checks e testes usam PostgreSQL por `DATABASE_URL`; SQLite é proibido. A configuração base falha se a variável estiver ausente. O único projeto autorizado é o Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`; não use outros projetos nem PostgreSQL do Render. A conexão da aplicação aponta para esse banco de produção.
 
-Models e migrations Django versionadas são a fonte de verdade do schema. DDL feita externamente precisa ser refletida em migration.
+O usuário autoriza o agente a executar nesse projeto, sem solicitar autorização adicional, testes, migrations e alterações de schema ou dados, inclusive operações destrutivas e a exclusão/recriação completa do banco quando necessária. Restrinja toda operação ao projeto autorizado e use o fluxo PostgreSQL/Django descrito aqui.
+
+Models e migrations Django versionadas são a fonte exclusiva da estrutura do banco da aplicação. Toda criação ou mudança de tabelas, colunas, índices, constraints e políticas deve ser representada em migrations Django; não mantenha alterações de schema manuais fora delas. Aplicar a cadeia de migrations deve permitir criar ou reconstruir a estrutura da aplicação. Uma exclusão integral do banco pode ser seguida pela reaplicação das migrations para recriá-la.
 
 ## MER inicial do sistema de avaliação
 
-Este MER é um **norte conceitual inicial**, não uma especificação final nem um schema já criado. Ele resume as entidades necessárias ao planejamento em [`PRODUTO.md`](PRODUTO.md). A implementação deverá adaptar os nomes e detalhes aos models Django existentes, preservar as regras de autorização e privacidade e criar o schema somente por migrations revisadas.
+Este MER é um **norte conceitual inicial**, não uma especificação final nem um schema já criado. Ele resume as entidades necessárias ao planejamento em [`PRODUTO.md`](PRODUTO.md). A implementação deverá preservar as regras de autorização e privacidade e criar o schema somente por migrations Django. Dê às tabelas de domínio nomes em português, intuitivos e descritivos de sua função; mantenha um padrão consistente e registre nomes físicos específicos por meio dos models e migrations Django.
 
 ```mermaid
 erDiagram
@@ -159,17 +161,27 @@ erDiagram
 
 ## Operações e dados de teste
 
-Não execute `migrate`, DDL, DML ou alteração de produção sem autorização explícita e revisão de impacto, backup e reversão. Testes devem usar banco PostgreSQL derivado da configuração e dados sintéticos; nunca copie dados reais.
+Todos os dados existentes no banco são destinados a teste e podem ser descartados. Crie dados de teste sintéticos; nunca copie dados pessoais ou respostas reais de estudantes para exemplos, logs ou documentação.
 
-A suíte Django pode criar um banco/schema de teste. Antes de executá-la, confirme que `DATABASE_URL` aponta para o alvo autorizado e seguro; não rode testes que possam escrever em produção sem autorização explícita.
+O alvo da aplicação e dos testes é o Supabase Trilha de produção indicado acima. O agente pode executar a suíte Django, checks, migrations e operações de banco sem autorização adicional, inclusive excluir e recriar o banco. Antes da execução, confira que `DATABASE_URL` resolve para o projeto autorizado; não use outro banco/projeto para contornar o fluxo definido. Se o banco for apagado, aplique as migrations Django para reconstruir a estrutura e use somente dados sintéticos para repopulá-la.
+
+Exemplos de validação local:
+
+```powershell
+python manage.py check --settings=config.settings.local
+python manage.py test accounts --noinput --settings=config.settings.local
+python manage.py migrate --noinput --settings=config.settings.local
+```
+
+As tabelas de domínio do TRILHA devem usar nomes em português, claros e alinhados à responsabilidade de cada entidade. Faça qualquer ajuste de nome em model/migration; não renomeie tabelas manualmente no banco.
 
 ## RLS
 
-A última situação documentada para as tabelas públicas Django é RLS desabilitado. Isso é um risco se uma chave pública do Supabase for exposta; a aplicação atual acessa o PostgreSQL pelo backend Django e não expõe uma chave Supabase no frontend. Não habilite RLS sem políticas compatíveis com o acesso Django e autorização explícita: habilitar sem políticas pode bloquear a aplicação. Confirme o estado atual por leitura autorizada antes de qualquer ação.
+A última situação documentada para as tabelas públicas Django é RLS desabilitado. Isso é um risco se uma chave pública do Supabase for exposta; a aplicação atual acessa o PostgreSQL pelo backend Django e não expõe uma chave Supabase no frontend. O agente está autorizado a alterar RLS e políticas sem autorização adicional; represente essas mudanças em migrations Django e valide a compatibilidade com o acesso da aplicação, pois habilitar RLS sem políticas adequadas pode bloquear operações legítimas.
 
 ## Diagnóstico e comandos
 
-Consultas diagnósticas devem ser somente leitura, selecionar apenas as colunas necessárias, incluir `LIMIT` explícito e paginar leituras extensas.
+Consultas exclusivamente diagnósticas devem ser somente leitura, selecionar apenas as colunas necessárias, incluir `LIMIT` explícito e paginar leituras extensas. Operações de escrita autorizadas seguem as regras acima.
 
 Checks de configuração e conexão:
 
@@ -178,10 +190,10 @@ python manage.py check --settings=config.settings.local
 python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print(connection.vendor)"
 ```
 
-A conexão é confirmada por `ensure_connection()`. A suíte usa apenas dados sintéticos e pode criar banco/schema de teste, conforme a seção anterior:
+A conexão é confirmada por `ensure_connection()`. A suíte usa dados sintéticos e pode criar banco/schema de teste; o agente está autorizado a executá-la no alvo documentado:
 
 ```powershell
 python manage.py test accounts --noinput --settings=config.settings.local
 ```
 
-O build executa `python manage.py check --deploy`; migrations permanecem fora do build.
+O build executa `python manage.py check --deploy`; migrations permanecem fora do build e são aplicadas pelo fluxo Django quando necessárias.
