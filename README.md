@@ -1,96 +1,77 @@
-# TRILHA — sistema de escuta pedagógica
+# TRILHA — escuta que vira caminho
 
-Aplicação Django em português brasileiro para apoiar ciclos de escuta pedagógica. O estado atual inclui landing page, autenticação, cadastro inicial de escola, convites, ativação, redefinição de senha e gestão básica da escola. Questionários, ciclos, respostas agregadas e devolutivas ainda estão em implementação.
+<p align="center">
+  <img src="static/img/logo-completo.png" alt="Marca TRILHA" width="320">
+</p>
 
-## Prioridades do projeto
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-E6A447?style=flat-square" alt="Status: em desenvolvimento">
+  <img src="https://img.shields.io/badge/Idioma-Portugu%C3%AAs%20(Brasil)-216B58?style=flat-square" alt="Idioma: Português do Brasil">
+  <img src="https://img.shields.io/badge/Proposta-Escuta%20pedag%C3%B3gica-243A31?style=flat-square" alt="Proposta: escuta pedagógica">
+</p>
 
-Prioridade: manter respostas rápidas e estabilidade na aplicação hospedada, preservando privacidade, anonimato, acessibilidade e proteção de dados.
+<p align="center">
+  <img src="static/img/escuta-coletiva.jpg" alt="Professor e estudantes em uma sala de aula" width="900">
+</p>
 
-## Stack e arquitetura
+<p align="center"><sub>Imagem ilustrativa — foto de <a href="https://unsplash.com/@heyquilia">Quilia</a>, via <a href="https://unsplash.com/photos/zFSo6bnZJTw">Unsplash</a>. Não é uma captura da plataforma.</sub></p>
 
-- Python 3.12.11 (`.python-version`), Django 5.2.19 e templates Django.
-- HTML, CSS/JavaScript e Tailwind CSS 4.3.5; o CSS distribuível já está compilado em `static/css/`.
-- PostgreSQL do projeto Supabase **Trilha**, ref `jgslsdtuzocjldwxnztw`, sempre por `DATABASE_URL`.
-- Gunicorn + WhiteNoise no Render Web Service; `runserver` apenas local.
-- Email local e produção usam a API HTTPS do Brevo com templates texto/HTML e links derivados de `PUBLIC_BASE_URL`; o remetente configurado está verificado no Brevo.
-- Monólito Django modular. Não introduzir API REST, Celery, Redis, Channels ou microsserviços sem necessidade comprovada.
+> Sua experiência pode melhorar a próxima aula.
 
-O servidor valida sessão, permissões, escopo escolar, dados e CSRF. Models e migrations Django versionadas são a fonte de verdade do schema. O frontend não acessa o banco nem usa chave Supabase.
+## Índice
 
-Cadastro, ativação, redefinição e troca de senha usam a mesma política forte: mínimo de oito caracteres, bloqueio de senhas comuns, somente numéricas e muito semelhantes aos dados da conta.
+- [Sobre o TRILHA](#sobre-o-trilha)
+- [Status do projeto](#status-do-projeto)
+- [O que já está disponível](#o-que-já-está-disponível)
+- [Acesso ao projeto](#acesso-ao-projeto)
+- [Demonstração](#demonstração)
+- [Tecnologias utilizadas](#tecnologias-utilizadas)
+- [Pessoas desenvolvedoras](#pessoas-desenvolvedoras)
+- [Licença](#licença)
 
-## Ambiente local
+## Sobre o TRILHA
 
-O ambiente local usa `config.settings.local`, carrega `.env` e exige a URL PostgreSQL do Supabase Trilha. **Não usar SQLite**, inclusive para checks e testes.
+O TRILHA é uma plataforma em desenvolvimento, pensada para aproximar as experiências de estudantes das conversas pedagógicas nas escolas. Sua proposta é escutar com contexto e apoiar reflexões sobre a aprendizagem — sem reduzir uma aula ou uma pessoa a uma única avaliação.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-# copie .env.local.example para .env e preencha DATABASE_URL e BREVO_API_KEY sem expor os valores
-python manage.py check --settings=config.settings.local
-python manage.py test accounts --noinput --settings=config.settings.local
-python manage.py runserver
-```
+## Status do projeto
 
-Abra `http://127.0.0.1:8000/`. O ambiente local usa o mesmo backend Brevo API da produção e envia emails reais. Configure `BREVO_API_KEY` com a chave da API e `DEFAULT_FROM_EMAIL` com o remetente verificado antes de iniciar o servidor. Para testar a aplicação sem envio real, use explicitamente `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` no `.env`. Para testar a conexão do banco sem escrita:
+O projeto está em desenvolvimento. A criação de escolas e contas, os convites e os recursos básicos de acesso já estão disponíveis. As ferramentas de escuta pedagógica ainda estão sendo construídas.
 
-```powershell
-python manage.py shell --settings=config.settings.local -c "from django.db import connection; connection.ensure_connection(); print(connection.vendor)"
-```
+## O que já está disponível
 
-O banco de testes do Django deve ser derivado da conexão PostgreSQL configurada e conter somente dados sintéticos. Não executar migrations ou alterar dados de produção sem autorização explícita.
+- Cadastro inicial de uma escola e de sua coordenação.
+- Convite de professores e estudantes por email e ativação de conta.
+- Entrada na plataforma, edição de informações básicas do perfil e troca ou recuperação de senha.
+- Gestão básica das informações da escola pela coordenação.
 
-## Render e produção
+Questionários, ciclos de escuta, respostas e devolutivas ainda não estão disponíveis.
 
-Fluxo hospedado: navegador HTTPS → Render/Gunicorn → Django → PostgreSQL Supabase. WhiteNoise serve os estáticos coletados; o filesystem do Render é efêmero e não deve receber uploads persistentes.
+## Acesso ao projeto
 
-O Render usa `config.settings.production`, exige `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`, ativa HTTPS e cookies seguros e transforma a conexão direta `db.<ref>.supabase.co` no Session Pooler IPv4 oficial em produção quando necessário. A variável efetiva `DATABASE_CONN_MAX_AGE` é 300 s.
+A coordenação inicia o cadastro da escola e pode convidar professores e estudantes por email. Quem recebe um convite ativa a conta e cria uma senha para entrar. Se você já tem uma conta, use seu email e senha; caso precise, solicite a recuperação de senha na tela de entrada.
 
-**Build:**
+A disponibilidade de um ambiente público ou de demonstração não está informada neste README. Consulte a equipe responsável pelo projeto para saber sobre o acesso.
 
-```bash
-bash build.sh
-```
+## Demonstração
 
-O build instala dependências, executa `check --deploy` e `collectstatic --no-input`. Ele não executa migrations.
+A imagem de capa é apenas ilustrativa. Este README ainda não inclui capturas de tela nem um link para uma demonstração navegável.
 
-**Start:**
+## Tecnologias utilizadas
 
-```bash
-gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload
-```
+O TRILHA é uma aplicação web construída com Python e Django, com dados armazenados em PostgreSQL.
 
-A operação prioriza velocidade e estabilidade hospedadas: consultas sem redundância, conexões reutilizadas, estáticos comprimidos/versionados, logs sem dados sensíveis e medição das rotas críticas. O plano gratuito do Render pode suspender o serviço após inatividade e acrescentar cold start; isso deve ser considerado nas medições.
+## Pessoas desenvolvedoras
 
-Variáveis reais ficam no cofre do Render, e as locais ficam somente no `.env` ignorado pelo Git. Nunca versione ou compartilhe `.env` preenchido, `DATABASE_URL`, chave, token ou resposta de usuário. Local e produção usam `EMAIL_BACKEND=accounts.email_backend.BrevoEmailBackend`, `BREVO_API_URL=https://api.brevo.com/v3/smtp/email`, `BREVO_API_KEY` como segredo e `DEFAULT_FROM_EMAIL` com um remetente verificado. `PUBLIC_BASE_URL` deve apontar para `http://127.0.0.1:8000` localmente e para o domínio Render ou próprio em HTTPS na produção. A troca futura da conta remetente não exige alteração de código: basta verificar o novo endereço no Brevo e substituir `DEFAULT_FROM_EMAIL`. O backend registra apenas tipo, resultado e quantidade técnica; não registra destinatários, conteúdo, senhas, tokens ou credenciais. Em produção, a inicialização recusa qualquer backend diferente do Brevo e exige chave e remetente configurados.
+- Eduardo Vieira Roque
+- Gustavo Costa Trindade
+- Guilherme Vilares
+- Diogo Ferrata
+- Aron Maesta
 
-## Organização do repositório
+## Atualização das informações
 
-```text
-accounts/              usuários, escola, convites, autenticação e migrations
-config/                settings base/local/production, URLs e WSGI
-templates/             templates Django
-static/                fontes e artefatos estáticos versionados
-build.sh               build do Render
-render.yaml            configuração declarativa do Web Service
-requirements.txt       dependências fixadas
-docs/                  quatro referências fixas, por assunto
-```
+Este README é voltado ao cliente final: deve apresentar apenas informações pertinentes ao usuário, sem detalhes técnicos desnecessários, e acompanhar a versão atual do TRILHA. Revise-o quando funcionalidades, disponibilidade ou formas de acesso mudarem.
 
-`staticfiles/`, `.venv/`, `__pycache__/`, `.env` e bancos SQLite locais são ignorados pelo Git. O CSS fonte fica em `static/src/input.css`; somente CSS, imagens e JavaScript distribuíveis entram na coleta.
+## Licença
 
-## Validação
-
-Toda alteração deve receber as verificações adequadas ao risco: testes focados para código, validação de configuração para deploy, revisão visual para interface e simulação manual do fluxo real quando houver impacto na experiência do usuário. A entrega deve informar claramente o que foi e não foi verificado.
-
-## Documentação fixa
-
-Leia apenas o documento pertinente à tarefa:
-
-- [`docs/GUIA_CONFIGURACAO_AMBIENTE.md`](docs/GUIA_CONFIGURACAO_AMBIENTE.md): workspace, fontes, permissões, conectores e operação do agente.
-- [`docs/SISTEMA_INTERNO.md`](docs/SISTEMA_INTERNO.md): objetivo, papéis, fluxos, privacidade e estado do produto.
-- [`docs/CONEXAO_SUPABASE.md`](docs/CONEXAO_SUPABASE.md): PostgreSQL, Supabase, migrations e verificações de conexão.
-- [`docs/IDENTIDADE_VISUAL.md`](docs/IDENTIDADE_VISUAL.md): marca, interface, acessibilidade e tom de voz.
-
-O README é a documentação operacional viva e deve ser atualizado quando o código, o ambiente ou o comportamento de deploy mudar. Os documentos em `docs/` são referências estáveis e só mudam quando uma regra ou decisão correspondente mudar.
+Ainda não há uma licença publicada neste repositório.
