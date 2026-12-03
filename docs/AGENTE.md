@@ -14,9 +14,9 @@ Ponto de entrada por tarefa. Leia este arquivo primeiro; em seguida, o guia pert
 
 ## Situação funcional
 
-O código implementa autenticação e perfis, gestão escolar, avaliações anônimas de professores e da coordenação, limiar de divulgação, moderação, relatórios por avaliação, devolutivas, avisos, notificações e credenciais provisórias. 
+O código implementa autenticação e perfis, gestão escolar, avaliações anônimas de professores e da coordenação, limiar de divulgação, moderação, relatórios por avaliação, devolutivas, avisos, notificações e credenciais provisórias.
 
-Pendentes ou a validar: visão institucional da coordenação, gestão administrativa completa de contas e validação dos fluxos no Render.
+Em 03/12/2026, o Render confirmou deploy `live` em `master` e a área interna foi revalidada nos três perfis com dados sintéticos. Permanecem a validar a visão institucional da coordenação, a gestão administrativa completa de contas, o agendamento dos lembretes, a acessibilidade formal e a experiência mobile. RLS está desabilitado nas tabelas públicas: não habilitar acesso direto do navegador sem políticas definidas e testadas.
 Não confundir requisito planejado com funcionalidade pronta.
 
 ## Autonomia

@@ -41,10 +41,10 @@ from accounts.models import (
 
 PASSWORD = "Trilha"
 SCHOOL_SLUG = "seed-trilha-sintetica"
-STUDENT_EMAILS = [f"seed-aluno-{index}@example.test" for index in range(1, 7)]
+STUDENT_EMAILS = [f"seed-aluno-{index}@example.test" for index in range(1, 8)]
 TEACHER_EMAILS = [f"seed-docente-{index}@example.test" for index in range(1, 7)]
 COORDINATOR_EMAIL = "seed-coordenacao@example.test"
-GROUP_NAMES = [f"seed-grupo-{index}" for index in range(1, 7)]
+GROUP_NAMES = [f"seed-grupo-{index}" for index in range(1, 8)]
 ADMIN_LOG_MARKER = "Registro sintético de demonstração."
 SUPABASE_PROJECT_REF = "jgslsdtuzocjldwxnztw"
 SUPABASE_DIRECT_HOST = f"db.{SUPABASE_PROJECT_REF}.supabase.co"
@@ -285,7 +285,7 @@ class Command(BaseCommand):
                 teaching_assignment=assignment, period=period
             )
             evaluations.append(evaluation)
-            for student_index, student in enumerate(students):
+            for student_index, student in enumerate(students[:6]):
                 EvaluationParticipation.objects.create(
                     student=student, evaluation=evaluation
                 )
@@ -308,7 +308,7 @@ class Command(BaseCommand):
                     moderated_at=now,
                 )
 
-        for student in students:
+        for student in students[:6]:
             CoordinatorEvaluationControl.objects.create(
                 student=student,
                 school=school,
@@ -406,7 +406,7 @@ class Command(BaseCommand):
             evaluation.answer_sheets.count() >= 6 for evaluation in evaluations
         )
         self.stdout.write(
-            f"Escola: 1; usuários: 13; turmas/matrículas: 6/36; "
+            f"Escola: 1; usuários: 14; turmas/matrículas: 6/42; "
             f"avaliações liberáveis: {released_evaluations}; "
             f"respostas anônimas: {AnonymousAnswer.objects.count()}; "
             f"avisos/leitura: {Announcement.objects.count()}/"
@@ -416,9 +416,9 @@ class Command(BaseCommand):
     def _populate_django_support(self, coordinator, students, school, now):
         permissions = list(
             Permission.objects.filter(content_type__app_label="accounts")
-            .order_by("id")[:6]
+            .order_by("id")[:7]
         )
-        if len(permissions) < 6:
+        if len(permissions) < 7:
             raise CommandError("As permissões padrão do Django ainda não foram criadas.")
 
         content_type = ContentType.objects.get_for_model(School)

@@ -56,15 +56,14 @@ inclui os principais fluxos de gestão escolar, avaliação anônima, comunicaç
 relatórios. Isso não significa que todos estejam validados em produção nem que o
 produto esteja pronto para adoção ampla.
 
-A identidade visual atualizada foi aplicada às telas internas no workspace, mantendo
-rotas, permissões e menu lateral. O `check` e a suíte completa passaram (47 testes).
-Em 03/12/2026, a navegação hospedada anterior cobriu telas dos três perfis, mas o Render
-ainda servia o commit `9fadfce`, portanto não validava esta interface. Naquela visita, a
-base estava quase vazia e nenhum formulário foi enviado. Depois, com autorização, o
-Supabase Trilha de testes foi repopulado: as 33 tabelas públicas têm registros
-sintéticos, seis respostas por avaliação docente e seis notas de coordenação; schema e
-histórico de migrations foram preservados. A nova versão hospedada ainda aguarda
-publicação e revalidação visual.
+A identidade visual atualizada está publicada na área interna, mantendo rotas,
+permissões e menu lateral. Em 03/12/2026, o Render confirmou o deploy como `live`; a
+auditoria navegou as telas dos três perfis sem enviar formulários ou alterar registros.
+O `check` e a suíte completa passaram (47 testes). Com autorização, o Supabase Trilha de
+testes foi repopulado: 33 tabelas públicas com dados sintéticos; 14 usuários; seis
+respostas por cada avaliação docente e seis notas da coordenação. Um aluno sintético
+adicional está elegível para inspecionar os formulários. Schema e histórico de migrations
+foram preservados, nenhuma migration está pendente e nenhum email foi enviado.
 
 ## O que já existe no código
 
@@ -83,13 +82,15 @@ publicação e revalidação visual.
 
 ## Próximos passos
 
-Antes de considerar a primeira versão concluída, publicar a interface somente após
-autorização e confirmar no Render o commit efetivamente ativo; então repetir a inspeção
-visual hospedada. Também é necessário agendar e testar os lembretes, completar a visão
-institucional da coordenação (participação, filtros e comparação entre períodos) e
-fechar a gestão administrativa de contas conforme as permissões planejadas. A decisão
-sobre RLS no Supabase deve ser revisada antes de qualquer acesso direto ao banco pelo
-navegador. O Supabase Trilha configurado é exclusivo para testes e dados sintéticos.
+Antes de considerar a primeira versão concluída, ainda é necessário completar a visão
+institucional da coordenação (participação, filtros e comparação entre períodos), a
+gestão administrativa completa de contas, o agendamento e teste dos lembretes e a
+validação formal de acessibilidade e mobile em 360 px. Investigar também por que o
+indicador geral da escola aparece indisponível enquanto o período de avaliação está
+aberto, embora cada resultado docente individual tenha seis respostas. O alerta crítico
+de RLS no Supabase precisa de políticas definidas e testadas antes de qualquer acesso
+direto pelo navegador. O Supabase Trilha configurado é exclusivo para testes e dados
+sintéticos.
 `seed_synthetic_data` pode repor esse banco com `--reset-all` e a confirmação explícita
 da referência do projeto; apaga linhas das tabelas geridas pelo Django, mas preserva o
 schema e o histórico de migrations. Não use esse modo em outra base. `seed_auth` não

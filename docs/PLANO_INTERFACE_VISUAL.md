@@ -8,7 +8,7 @@
 | Referência visual | https://trilha-fh17.onrender.com/ (sistema legado) + capturas em `docs/img_ref` |
 | Referência de código | https://github.com/eduroqu3/Trilha (branch `ProjetoFinal`) + `static/css/app.css` publicado |
 | Data | 03/12/2026 |
-| Status | Interface implementada no workspace; `check` e suíte completa aprovados (44 testes). Auditoria hospedada navegou nos três perfis, mas o Render ainda serve o commit anterior `9fadfce`; publicação e validação da nova versão pendentes. |
+| Status | Interface interna publicada; Render confirmou deploy `live` em 03/12/2026. `check` e suíte aprovados (47 testes); auditoria hospedada cobriu os fluxos principais dos três perfis com dados sintéticos. Permanecem a validação formal de acessibilidade e a comparação sistemática em mobile/larguras previstas. |
 | Resultado esperado | Área interna com a identidade editorial do TRILHA legado, mantendo o menu lateral atual e todo o comportamento existente |
 
 ---
@@ -815,24 +815,27 @@ de auditoria formal de acessibilidade; esses itens permanecem pendentes.
 - Leitor de tela: menu com `aria-current`, histogramas com rótulo, tabela com cabeçalhos.
 - `prefers-reduced-motion` ativo sem deslocamentos.
 
-Resultado da auditoria hospedada em 03/12/2026: foram acessados o painel e a gestão
-escolar da coordenação, formulário de período, dados e exclusão da escola (GET, sem
-confirmar), devolutivas, avisos, convite, perfil e troca de senha; para professor,
-painel, convite de aluno, devolutivas e perfil; para aluno, painel, avaliação da
-coordenação, avisos, perfil e troca de senha. O site servia o commit `9fadfce`, anterior
-às mudanças locais. Os dados hospedados estavam quase vazios: sem matrículas ou vínculos
-de ensino, avaliação docente aberta ou avisos destinados ao aluno. Por isso, avaliação
-docente, resultados e fluxos que dependem desses dados não puderam ser exercitados no
-Render. Nenhum formulário foi enviado nem dado hospedado alterado.
+Auditoria hospedada em 03/12/2026: Render confirmou o serviço em estado `live` e a
+interface interna foi inspecionada nos três perfis. Na coordenação foram verificados
+painel, gestão escolar, formulário de período (GET), resultados, dados e tela de exclusão
+da escola (sem confirmar), devolutivas, gestão de avisos, convite, perfil e troca de
+senha. No professor: painel, resultados próprios, devolutivas, inclusão de aluno e
+perfil. No aluno: painel, questionário docente, avaliação da coordenação, lista de seis
+avisos e perfil. O aluno sintético reservado abriu os dois formulários; nenhum foi
+submetido. Nenhum convite, aviso ou perfil foi alterado, aviso individual foi aberto ou
+exclusão confirmada. Os resultados agregados exibiram seis respostas/notas.
 
 Resultado automático deste ciclo: `python manage.py check --settings=config.settings.local`
-aprovado; suíte completa `python manage.py test --noinput --settings=config.settings.local`
-aprovada, **47 testes**. O teste do modo padrão do seed foi executado em banco `test_`
-temporário e esse banco foi removido. Depois, com autorização explícita, foi executado
-o modo de reset total no Supabase Trilha exclusivo para testes: as 33 tabelas públicas
-foram repovoadas com dados sintéticos, seis respostas por avaliação docente e seis notas
-de coordenação. A estrutura e o histórico de migrations foram preservados; nenhum email
-foi enviado. A inspeção da nova versão hospedada ainda depende do deploy autorizado.
+aprovado; os cinco testes focais do seed e a suíte completa
+`python manage.py test --noinput --settings=config.settings.local` aprovados, **47
+testes**. O reset autorizado no Supabase Trilha exclusivo para testes confirmou 33
+tabelas públicas com dados e nenhuma vazia; 14 usuários sintéticos, seis avaliações
+docentes com seis respostas cada e seis notas agregadas. Um sétimo aluno permanece sem
+participação e sem controle de 90 dias, permitindo demonstrar os formulários sem reduzir
+o limiar. Schema e histórico de migrations foram preservados, nenhuma migration está
+pendente e nenhum email foi enviado. O indicador geral da escola apareceu como insuficiente
+durante o período aberto, apesar dos resultados docentes liberados; validar se a regra
+pretendida é aguardar o encerramento do período.
 
 ---
 

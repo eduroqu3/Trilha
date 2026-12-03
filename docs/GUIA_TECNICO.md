@@ -102,9 +102,12 @@ tabelas antes de agir. O `flush` limpa as 32 tabelas públicas geridas pelo Djan
 repopula em uma transação; preserva a estrutura e `django_migrations`, e os sinais
 `post_migrate` recriam os catálogos derivados de tipos de conteúdo e permissões. As 24
 tabelas de negócio e as tabelas auxiliares operacionais recebem registros sintéticos;
-os catálogos Django são reconstruídos pelo framework. Cada avaliação docente tem seis
-respostas (acima do limiar de cinco) e há seis notas de coordenação. Se a conexão ou o
-inventário não corresponder ao esperado, o reset aborta.
+os catálogos Django são reconstruídos pelo framework. O cenário contém 14 usuários
+(coordenação, seis docentes e sete alunos), 42 matrículas, seis avaliações docentes
+com seis participantes/respostas cada e seis notas agregadas da coordenação. Um sétimo
+aluno permanece elegível para abrir um questionário e registrar uma nota, sem reduzir
+nenhum agregado abaixo do limiar. Os avisos são endereçados aos sete alunos.
+Se a conexão ou o inventário não corresponder ao esperado, o reset aborta.
 O comando não envia emails nem altera schemas geridos pelo Supabase. `seed_auth` cria ou
 atualiza contas de desenvolvimento, não faz reset completo e não substitui esse fluxo.
 A suíte cria e remove banco temporário `test_` no servidor indicado por `DATABASE_URL`.

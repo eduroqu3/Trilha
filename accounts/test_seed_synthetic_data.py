@@ -10,6 +10,7 @@ from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
 from django.contrib.sessions.models import Session
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 
 from accounts.evaluation_metrics import coordinator_metrics, evaluation_metrics
 from accounts.management.commands.seed_synthetic_data import (
@@ -45,10 +46,10 @@ class SyntheticSeedCommandTests(TestCase):
         call_command("seed_synthetic_data", stdout=StringIO())
 
         self.assertEqual(School.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 13)
+        self.assertEqual(User.objects.count(), 14)
         self.assertEqual(Classroom.objects.count(), 6)
         self.assertEqual(Subject.objects.count(), 6)
-        self.assertEqual(Enrollment.objects.count(), 36)
+        self.assertEqual(Enrollment.objects.count(), 42)
         self.assertEqual(TeachingAssignment.objects.count(), 6)
         self.assertEqual(EvaluationPeriod.objects.count(), 1)
         self.assertEqual(EvaluationQuestion.objects.count(), 5)
@@ -66,20 +67,20 @@ class SyntheticSeedCommandTests(TestCase):
         self.assertEqual(FeedbackMessage.objects.count(), 12)
         self.assertEqual(Announcement.objects.count(), 6)
         self.assertEqual(Announcement.objects.first().classrooms.count(), 6)
-        self.assertEqual(Announcement.objects.first().students.count(), 6)
-        self.assertEqual(Announcement.objects.first().reads.count(), 6)
-        self.assertEqual(EmailDelivery.objects.count(), 6)
+        self.assertEqual(Announcement.objects.first().students.count(), 7)
+        self.assertEqual(Announcement.objects.first().reads.count(), 7)
+        self.assertEqual(EmailDelivery.objects.count(), 7)
         self.assertEqual(Invitation.objects.count(), 6)
         self.assertEqual(AuditLog.objects.count(), 6)
-        self.assertEqual(Group.objects.count(), 6)
+        self.assertEqual(Group.objects.count(), 7)
         self.assertGreater(Permission.objects.count(), 5)
-        self.assertEqual(Group.permissions.through.objects.count(), 6)
-        self.assertEqual(User.groups.through.objects.count(), 6)
-        self.assertEqual(User.user_permissions.through.objects.count(), 6)
+        self.assertEqual(Group.permissions.through.objects.count(), 7)
+        self.assertEqual(User.groups.through.objects.count(), 7)
+        self.assertEqual(User.user_permissions.through.objects.count(), 7)
         self.assertGreater(ContentType.objects.count(), 5)
         self.assertGreater(MigrationRecorder.Migration.objects.count(), 5)
-        self.assertEqual(Session.objects.count(), 6)
-        self.assertEqual(LogEntry.objects.count(), 6)
+        self.assertEqual(Session.objects.count(), 7)
+        self.assertEqual(LogEntry.objects.count(), 7)
 
         for evaluation in TeacherEvaluation.objects.all():
             with self.subTest(evaluation=evaluation.pk):
@@ -92,6 +93,24 @@ class SyntheticSeedCommandTests(TestCase):
         demo_user = User.objects.get(email="seed-aluno-1@example.test")
         self.assertTrue(demo_user.check_password("Trilha"))
         self.assertTrue(demo_user.can_authenticate())
+
+        eligible_student = User.objects.get(email="seed-aluno-7@example.test")
+        self.assertFalse(
+            EvaluationParticipation.objects.filter(student=eligible_student).exists()
+        )
+        self.assertFalse(
+            CoordinatorEvaluationControl.objects.filter(student=eligible_student).exists()
+        )
+        self.client.force_login(eligible_student)
+        evaluation = TeacherEvaluation.objects.first()
+        self.assertEqual(
+            self.client.get(
+                reverse("accounts:student_evaluation", args=[evaluation.pk])
+            ).status_code,
+            200,
+        )
+        rating_response = self.client.get(reverse("accounts:coordinator_rating"))
+        self.assertTrue(rating_response.context["can_rate"])
 
         self.assertNotIn("student", {field.name for field in AnonymousAnswerSheet._meta.fields})
         self.assertNotIn("student", {field.name for field in AnonymousAnswer._meta.fields})
@@ -138,15 +157,15 @@ class SyntheticSeedCommandTests(TestCase):
     def test_seed_can_be_repeated_without_duplicate_demo_data(self):
         call_command("seed_synthetic_data", stdout=StringIO())
         call_command("seed_synthetic_data", stdout=StringIO())
-        self.assertEqual(User.objects.count(), 13)
+        self.assertEqual(User.objects.count(), 14)
         self.assertEqual(TeacherEvaluation.objects.count(), 6)
         self.assertEqual(AnonymousAnswerSheet.objects.count(), 36)
-        self.assertEqual(Group.objects.count(), 6)
-        self.assertEqual(Group.permissions.through.objects.count(), 6)
-        self.assertEqual(User.groups.through.objects.count(), 6)
-        self.assertEqual(User.user_permissions.through.objects.count(), 6)
-        self.assertEqual(Session.objects.count(), 6)
-        self.assertEqual(LogEntry.objects.count(), 6)
+        self.assertEqual(Group.objects.count(), 7)
+        self.assertEqual(Group.permissions.through.objects.count(), 7)
+        self.assertEqual(User.groups.through.objects.count(), 7)
+        self.assertEqual(User.user_permissions.through.objects.count(), 7)
+        self.assertEqual(Session.objects.count(), 7)
+        self.assertEqual(LogEntry.objects.count(), 7)
 
     def test_reset_all_requires_exact_confirmation_and_authorized_database(self):
         with self.assertRaises(CommandError):
@@ -190,7 +209,7 @@ class SyntheticSeedFullResetTests(TransactionTestCase):
 
         self.assertFalse(School.objects.filter(slug="registro-anterior").exists())
         self.assertEqual(School.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 13)
+        self.assertEqual(User.objects.count(), 14)
         self.assertEqual(TeacherEvaluation.objects.count(), 6)
         self.assertGreater(MigrationRecorder.Migration.objects.count(), 5)
         self.assertGreater(ContentType.objects.count(), 5)

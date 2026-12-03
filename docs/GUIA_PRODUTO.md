@@ -9,16 +9,24 @@ mas nem todos estão validados em produção nem prontos para adoção ampla.
 
 A área interna recebeu uma camada visual inspirada no sistema legado, preservando a
 navegação lateral, as rotas e os textos funcionais atuais; landing e telas de
-autenticação ficam fora desse escopo. No workspace, `check` e a suíte completa passaram
-(47 testes). A inspeção hospedada anterior, em 03/12/2026, navegou em telas dos três
-perfis, mas o Render ainda servia o commit `9fadfce`; ela não validava a interface local.
-Na ocasião, a base estava quase vazia e a navegação não enviou formulários nem alterou
-registros. Depois, com autorização explícita, o Supabase Trilha de testes foi limpo e
-repopulado pelo seed sintético protegido: as 33 tabelas públicas têm linhas, cada uma
-das seis avaliações docentes tem seis respostas, e a avaliação agregada da coordenação
-tem seis notas liberadas. Schema e histórico de migrations foram preservados; nenhum
-email foi enviado. A validação visual hospedada dessa nova combinação ainda deve ser
-feita após publicar o commit atual.
+autenticação ficam fora desse escopo. `python manage.py check` e a suíte completa passaram
+(47 testes). Em 03/12/2026, o Render confirmou o deploy automático como `live`; a auditoria
+hospedada revisitou fluxos de coordenação, professor e aluno. Coordenação e professor
+carregaram painéis, gestão/resultados, comunicação, perfil e telas de criação/edição em
+GET; o aluno carregou painel, questionário docente, avaliação da coordenação, avisos e
+perfil. Nenhum formulário foi enviado, nenhum perfil alterado e nenhuma exclusão foi
+confirmada.
+
+Com autorização, o Supabase Trilha exclusivo para testes foi reposto pelo seed protegido:
+33 tabelas públicas com registros sintéticos; 14 usuários de demonstração; seis
+avaliações docentes com seis respostas cada (acima do limiar de cinco); e seis notas
+agregadas da coordenação. O sétimo aluno fica sem participação e sem controle de espera,
+para permitir a inspeção dos dois formulários sem reduzir os agregados. Verificações
+confirmaram todos os questionários docentes liberados, os dois formulários acessíveis
+por GET, nenhuma tabela vazia e nenhuma migration pendente. Schema e histórico de
+migrations foram preservados; nenhum email foi enviado. A página do aluno exibe o estado
+“sem respostas suficientes” para o indicador geral da escola durante o período ainda
+aberto; confirmar se esse bloqueio de ciclo é intencional antes de alterar a regra.
 
 ## Perfis
 
