@@ -1,5 +1,20 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Convidar acesso — TRILHA{% endblock %}
+{% block eyebrow %}PESSOAS{% endblock %}
 {% block heading %}Convidar pessoas{% endblock %}
 {% block intro %}Convide professores e alunos da sua escola. O link de ativação expira em três dias.{% endblock %}
-{% block card %}<form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Enviar convite <span aria-hidden="true">↗</span></button></form><a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao acesso</a>{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="invite-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">NOVO ACESSO</p>
+    <h2 id="invite-title">Quem vai entrar na escola?</h2>
+  </div>
+  <p class="safe-message">O convite é enviado por email e não expõe senhas. A pessoa define a própria senha ao ativar o acesso.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+    <button class="button button-primary" type="submit">Enviar convite <span aria-hidden="true">↗</span></button>
+  </form>
+</section>
+<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
+{% endblock %}

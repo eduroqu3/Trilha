@@ -49,10 +49,15 @@ def evaluation_metrics(evaluation):
         if question["count"] < MINIMUM_DISCLOSURE_COUNT:
             questions.append({"text": question["text"], "is_general": question["is_general"], "released": False})
         else:
+            counts = {score: 0 for score in range(1, 6)}
+            for item in question["distribution"]:
+                if item["score"] in counts:
+                    counts[item["score"]] = item["count"]
             questions.append({
                 "text": question["text"], "is_general": question["is_general"], "released": True,
                 "count": question["count"], "average": round(question["total"] / question["count"], 2),
-                "distribution": question["distribution"],
+                "distribution": [{"score": score, "count": counts[score]} for score in range(1, 6)],
+                "max": max(counts.values()),
             })
     return {"released": True, "response_count": response_count, "questions": questions}
 

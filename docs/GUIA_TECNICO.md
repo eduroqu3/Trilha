@@ -7,11 +7,62 @@ Hospedagem Render com Gunicorn e WhiteNoise; emails transacionais via API do Bre
 CSS usa Tailwind 4, com fonte em `static/src/input.css` e arquivo distribuível em
 `static/css/app.css`.
 
+## Estrutura do projeto
+
+Árvore funcional dos diretórios e arquivos versionados (o inventário abaixo resume
+as classes de templates e imagens, sem listar arquivos gerados):
+
+```text
+.
+├── accounts/                         # Aplicação Django e regras de negócio
+│   ├── admin.py, apps.py, models.py   # Administração, configuração e modelos
+│   ├── views.py, evaluation_views.py, communication_views.py
+│   ├── forms.py, urls.py, middleware.py, utils.py
+│   ├── evaluation_metrics.py, report_exports.py
+│   ├── email_backend.py, email_notifications.py
+│   ├── tests.py, test_seed_synthetic_data.py
+│   ├── management/commands/           # seed_auth, seed_synthetic_data, send_trilha_reminders
+│   └── migrations/                    # histórico do schema Django (0001–0006)
+├── config/                            # Projeto Django e configuração de execução
+│   ├── settings/                      # base, local e production
+│   ├── urls.py, views.py, wsgi.py
+├── docs/                              # Orientações, guias e plano já existente
+│   ├── AGENTE.md, GUIA_PRODUTO.md, GUIA_TECNICO.md, PLANO_INTERFACE_VISUAL.md
+│   └── img_ref/                       # 14 capturas de referência do sistema legado
+├── static/                            # Arquivos estáticos de autoria
+│   ├── css/                           # app.css, auth.css, workspace.css
+│   ├── img/                           # marca, ilustrações e favicon
+│   ├── js/                            # password-toggle.js e user-filter.js
+│   └── src/input.css                  # fonte Tailwind de app.css
+├── templates/                         # Templates HTML Django
+│   ├── accounts/                      # telas internas, autenticação e emails
+│   ├── registration/                  # fluxos de redefinição/troca de senha
+│   ├── base.html, landing.html
+├── .env.local.example, .env.render.example
+├── .gitignore, .python-version, requirements.txt
+├── manage.py, build.sh, render.yaml, README.md
+```
+
+`accounts` concentra domínio, persistência, autorização, formulários, views e comandos;
+`config` compõe settings, URLs raiz e entrada WSGI. `templates` contém a apresentação
+server-rendered, enquanto `static` mantém fontes, estilos, scripts e imagens. `docs`
+guarda a documentação do projeto e as referências visuais já existentes. `manage.py`,
+`requirements.txt`, `build.sh` e `render.yaml` apoiam execução, dependências, build e
+hospedagem. Os arquivos `.env.*.example` são modelos sem segredos; o `.env` real é
+local e ignorado pelo Git.
+
+`.venv/`, `.manus/`, `__pycache__/` e `staticfiles/` são diretórios locais/gerados,
+ignorados ou não versionados; não fazem parte da árvore-fonte. `staticfiles/` é o
+destino coletado em build, não a fonte de edição. O projeto não mantém subárvore de
+templates dentro de `accounts`; os templates usados estão em `templates/`.
+
 ## Banco
 
 Acesso ao PostgreSQL apenas pelo backend Django via `DATABASE_URL` (Supabase Trilha,
-ref `jgslsdtuzocjldwxnztw`); a aplicação não expõe chave Supabase no frontend.
-SQLite, outro projeto Supabase e PostgreSQL do Render não são alternativas.
+ref `jgslsdtuzocjldwxnztw`); a aplicação não expõe chave Supabase no frontend. Esse
+projeto é dedicado exclusivamente a testes e dados sintéticos/temporários; não é banco
+de produção nem deve receber dados pessoais reais. SQLite, outro projeto Supabase e
+PostgreSQL do Render não são alternativas para a aplicação local.
 
 Models e migrations Django são a fonte exclusiva do schema. Tabelas de negócio têm
 nomes físicos em português, agrupados por prefixos; as auxiliares do Django preservam
@@ -31,23 +82,43 @@ Tabelas de negócio:
   `comunicacao_avisos`, `comunicacao_avisos_turmas`, `comunicacao_avisos_alunos`,
   `comunicacao_leituras_avisos`, `comunicacao_entregas_email`.
 
-Última verificação documentada (03/12/2026): RLS desabilitado nas tabelas públicas.
-Antes de qualquer acesso direto do navegador ao Supabase, revisar RLS e políticas;
-mudanças de schema ou políticas devem ser versionadas em migrations Django.
+Verificação de 03/12/2026: RLS desabilitado nas 33 tabelas públicas; o Supabase marca
+isso como alerta crítico porque clientes `anon`/`authenticated` podem ler ou alterar
+linhas se usarem uma chave cliente. O TRILHA usa o banco pelo backend Django e não expõe
+chave Supabase no frontend; ainda assim, não habilitar acesso direto do navegador antes
+de desenhar e testar políticas. Ativar RLS sem políticas pode bloquear esse acesso.
+Mudanças de schema ou políticas devem ser versionadas em migrations Django.
 
-Seed `accounts/management/commands/seed_synthetic_data.py` usa apenas dados sintéticos
-e recusa execução fora de banco cujo nome começa com `test_` e de transação de teste.
-Nunca executar seed ou testes com dados reais; a suíte cria e remove um banco
-temporário no servidor configurado.
+Por padrão, `seed_synthetic_data` só roda em banco de teste `test_`, dentro de transação,
+e remove apenas os registros sintéticos reservados pelo próprio seed. Para repor o
+Supabase Trilha autorizado, o modo explícito é:
+
+```powershell
+python manage.py seed_synthetic_data --reset-all --confirm-project-ref jgslsdtuzocjldwxnztw --settings=config.settings.local
+```
+
+O modo valida a referência confirmada, o host/usuário/nome do banco e o inventário de
+tabelas antes de agir. O `flush` limpa as 32 tabelas públicas geridas pelo Django e as
+repopula em uma transação; preserva a estrutura e `django_migrations`, e os sinais
+`post_migrate` recriam os catálogos derivados de tipos de conteúdo e permissões. As 24
+tabelas de negócio e as tabelas auxiliares operacionais recebem registros sintéticos;
+os catálogos Django são reconstruídos pelo framework. Cada avaliação docente tem seis
+respostas (acima do limiar de cinco) e há seis notas de coordenação. Se a conexão ou o
+inventário não corresponder ao esperado, o reset aborta.
+O comando não envia emails nem altera schemas geridos pelo Supabase. `seed_auth` cria ou
+atualiza contas de desenvolvimento, não faz reset completo e não substitui esse fluxo.
+A suíte cria e remove banco temporário `test_` no servidor indicado por `DATABASE_URL`.
 
 ## Ambientes
 
-- A conexão local aponta para o banco de produção. `migrate` altera o schema desse
-  alvo; confirme `DATABASE_URL` e revise a migration antes de executar.
-- Checks e testes locais:
+- A conexão local aponta para o banco Supabase de testes sintéticos, não para produção.
+  `migrate` pode alterar o schema: confirme `DATABASE_URL` e revise cada migration antes
+  de executar; o seed não aplica migrations.
+- Checks e suíte completa:
   `python manage.py check --settings=config.settings.local` e
-  `python manage.py test accounts --noinput --settings=config.settings.local`.
-  Use `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` para evitar envio real.
+  `python manage.py test --noinput --settings=config.settings.local`.
+  Defina `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` para impedir
+  envio real de email durante os testes.
 - O `build.sh` do Render executa checks e `collectstatic`, mas não aplica migrations.
 - Startup no Render:
   `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload`.

@@ -56,6 +56,16 @@ inclui os principais fluxos de gestão escolar, avaliação anônima, comunicaç
 relatórios. Isso não significa que todos estejam validados em produção nem que o
 produto esteja pronto para adoção ampla.
 
+A identidade visual atualizada foi aplicada às telas internas no workspace, mantendo
+rotas, permissões e menu lateral. O `check` e a suíte completa passaram (47 testes).
+Em 03/12/2026, a navegação hospedada anterior cobriu telas dos três perfis, mas o Render
+ainda servia o commit `9fadfce`, portanto não validava esta interface. Naquela visita, a
+base estava quase vazia e nenhum formulário foi enviado. Depois, com autorização, o
+Supabase Trilha de testes foi repopulado: as 33 tabelas públicas têm registros
+sintéticos, seis respostas por avaliação docente e seis notas de coordenação; schema e
+histórico de migrations foram preservados. A nova versão hospedada ainda aguarda
+publicação e revalidação visual.
+
 ## O que já existe no código
 
 - Cadastro e autenticação por perfil, convites, ativação de conta, redefinição de
@@ -73,12 +83,17 @@ produto esteja pronto para adoção ampla.
 
 ## Próximos passos
 
-Antes de considerar a primeira versão concluída, priorizar: validar os fluxos no
-ambiente hospedado; agendar e testar os lembretes; completar a visão institucional da
-coordenação (participação, filtros e comparação entre períodos); e fechar a gestão
-administrativa de contas conforme as permissões planejadas. A decisão sobre RLS no
-Supabase também deve ser revisada antes de qualquer acesso direto ao banco pelo
-navegador.
+Antes de considerar a primeira versão concluída, publicar a interface somente após
+autorização e confirmar no Render o commit efetivamente ativo; então repetir a inspeção
+visual hospedada. Também é necessário agendar e testar os lembretes, completar a visão
+institucional da coordenação (participação, filtros e comparação entre períodos) e
+fechar a gestão administrativa de contas conforme as permissões planejadas. A decisão
+sobre RLS no Supabase deve ser revisada antes de qualquer acesso direto ao banco pelo
+navegador. O Supabase Trilha configurado é exclusivo para testes e dados sintéticos.
+`seed_synthetic_data` pode repor esse banco com `--reset-all` e a confirmação explícita
+da referência do projeto; apaga linhas das tabelas geridas pelo Django, mas preserva o
+schema e o histórico de migrations. Não use esse modo em outra base. `seed_auth` não
+faz reset completo e não substitui o seed sintético.
 
 Gráficos e análises avançadas podem evoluir depois. Rankings automáticos e previsões
 não são prioridade para o escopo inicial.
@@ -87,9 +102,9 @@ não são prioridade para o escopo inicial.
 
 Instruções para Windows PowerShell; a versão esperada do Python é 3.12.
 **A aplicação local usa PostgreSQL no Supabase Trilha configurado em `DATABASE_URL`,
-que é o banco de produção — não é um banco local descartável.** Use apenas dados
-sintéticos e consulte o [guia técnico](docs/GUIA_TECNICO.md) antes de rodar testes ou
-migrations.
+dedicado a testes e dados sintéticos/temporários — não é produção.** Consulte o
+[guia técnico](docs/GUIA_TECNICO.md) antes de rodar testes, seeds ou migrations; o seed
+de reset total apaga os registros existentes das tabelas Django antes de repopular.
 
 ```powershell
 py -3.12 -m venv .venv

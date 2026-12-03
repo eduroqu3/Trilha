@@ -5,6 +5,7 @@ from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.contrib.sessions.backends.db import SessionStore
@@ -45,12 +46,42 @@ TEACHER_EMAILS = [f"seed-docente-{index}@example.test" for index in range(1, 7)]
 COORDINATOR_EMAIL = "seed-coordenacao@example.test"
 GROUP_NAMES = [f"seed-grupo-{index}" for index in range(1, 7)]
 ADMIN_LOG_MARKER = "Registro sintético de demonstração."
+SUPABASE_PROJECT_REF = "jgslsdtuzocjldwxnztw"
+SUPABASE_DIRECT_HOST = f"db.{SUPABASE_PROJECT_REF}.supabase.co"
+SUPABASE_POOLER_HOST = "aws-1-sa-east-1.pooler.supabase.com"
 
 
 class Command(BaseCommand):
-    help = "Popula o banco temporário de testes com dados sintéticos completos."
+    help = "Popula dados sintéticos; permite reset total apenas no Supabase Trilha autorizado."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset-all",
+            action="store_true",
+            help="Apaga os dados das tabelas geridas pelo Django e repovoa o cenário sintético.",
+        )
+        parser.add_argument(
+            "--confirm-project-ref",
+            default="",
+            help="Confirma o projeto Supabase exato exigido por --reset-all.",
+        )
 
     def handle(self, *args, **options):
+        if options["reset_all"]:
+            self._assert_authorized_supabase_target(options["confirm_project_ref"])
+            self._assert_flush_covers_application_tables()
+            self._reset_all_and_populate()
+            self.stdout.write(
+                self.style.SUCCESS(
+                    "Reset sintético concluído no Supabase Trilha. "
+                    "Schema e histórico de migrations preservados; nenhum email enviado."
+                )
+            )
+            return
+
+        if options["confirm_project_ref"]:
+            raise CommandError("--confirm-project-ref só pode ser usado com --reset-all.")
+
         database_name = str(connection.settings_dict.get("NAME", ""))
         if not database_name.lower().startswith("test_") or not connection.in_atomic_block:
             raise CommandError(
@@ -61,7 +92,7 @@ class Command(BaseCommand):
                 f"{connection.in_atomic_block})"
             )
 
-        with transaction.atomic():
+        with transaction.atomic(using=connection.alias):
             self._remove_previous_seed()
             self._populate()
 
@@ -70,6 +101,70 @@ class Command(BaseCommand):
                 "Seed sintético concluído no banco temporário; nenhuma mensagem foi enviada."
             )
         )
+
+    def _assert_authorized_supabase_target(self, confirmed_project_ref):
+        if confirmed_project_ref != SUPABASE_PROJECT_REF:
+            raise CommandError(
+                "Reset total exige --confirm-project-ref com a referência exata "
+                "do projeto Supabase Trilha autorizado."
+            )
+
+        settings = connection.settings_dict
+        host = (settings.get("HOST") or "").lower()
+        user = (settings.get("USER") or "").lower()
+        port = str(settings.get("PORT") or "")
+        direct_target = host == SUPABASE_DIRECT_HOST and user == "postgres"
+        pooler_target = (
+            host == SUPABASE_POOLER_HOST
+            and user == f"postgres.{SUPABASE_PROJECT_REF}"
+            and port == "5432"
+        )
+        if (
+            connection.vendor != "postgresql"
+            or settings.get("NAME") != "postgres"
+            or not (direct_target or pooler_target)
+        ):
+            raise CommandError(
+                "Reset total recusado: DATABASE_URL não corresponde ao banco "
+                "postgres do projeto Supabase Trilha autorizado."
+            )
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_database(), current_user")
+            database_name, database_user = cursor.fetchone()
+        if database_name != "postgres" or database_user not in {
+            "postgres",
+            f"postgres.{SUPABASE_PROJECT_REF}",
+        }:
+            raise CommandError(
+                "Reset total recusado: a conexão ativa não corresponde ao alvo autorizado."
+            )
+
+    def _assert_flush_covers_application_tables(self):
+        existing_tables = set(connection.introspection.table_names())
+        expected_tables = set(connection.introspection.django_table_names())
+        existing_managed_tables = set(
+            connection.introspection.django_table_names(only_existing=True)
+        )
+        unmanaged_tables = existing_tables - existing_managed_tables
+        if (
+            expected_tables != existing_managed_tables
+            or unmanaged_tables != {"django_migrations"}
+        ):
+            raise CommandError(
+                "Reset total recusado: o inventário de tabelas não corresponde "
+                "ao conjunto gerido pelo Django; nenhuma linha foi removida."
+            )
+
+    def _reset_all_and_populate(self):
+        with transaction.atomic(using=connection.alias):
+            call_command(
+                "flush",
+                database=connection.alias,
+                interactive=False,
+                verbosity=0,
+            )
+            self._populate()
 
     def _remove_previous_seed(self):
         # Remove somente as contas sintéticas reservadas por este comando.

@@ -1,25 +1,30 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}{{ thread.title }} — TRILHA{% endblock %}
+{% block eyebrow %}DEVOLUTIVA PEDAGÓGICA{% endblock %}
 {% block heading %}Conversa de devolutiva{% endblock %}
 {% block intro %}Este espaço é visível somente para a coordenação responsável e o professor destinatário.{% endblock %}
 {% block card %}
-<p class="eyebrow"><span></span>DEVOLUTIVA PEDAGÓGICA</p>
-<h2>{{ thread.title }}</h2>
-<p class="role-label">{{ status_label }} · iniciada em {{ thread.created_at|date:"d/m/Y" }}</p>
-<section class="message-thread" aria-label="Mensagens da conversa">
-  {% for message in thread.messages.all %}
-    <article class="thread-message{% if message.author_id == request.user.pk %} thread-message-own{% endif %}">
-      <p class="thread-message-meta"><strong>{{ message.author.get_full_name|default:message.author.get_role_display }}</strong><time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"d/m/Y H:i" }}</time></p>
-      <p class="thread-message-text">{{ message.text|linebreaksbr }}</p>
-    </article>
-  {% empty %}
-    <p class="threshold-note">Esta conversa ainda não tem mensagens.</p>
-  {% endfor %}
+<section class="panel-card" aria-labelledby="feedback-thread-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">{{ status_label|upper }}</p>
+    <h2 id="feedback-thread-title">{{ thread.title }}</h2>
+  </div>
+  <p class="chart-caption">{{ status_label }} · iniciada em {{ thread.created_at|date:"d/m/Y" }}</p>
+  <div class="message-thread" aria-label="Mensagens da conversa">
+    {% for message in thread.messages.all %}
+      <article class="thread-message{% if message.author_id == request.user.pk %} thread-message-own{% endif %}">
+        <p class="thread-message-meta"><strong>{{ message.author.get_full_name|default:message.author.get_role_display }}</strong><time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"d/m/Y H:i" }}</time></p>
+        <p class="thread-message-text">{{ message.text|linebreaksbr }}</p>
+      </article>
+    {% empty %}
+      <p class="threshold-note">Esta conversa ainda não tem mensagens.</p>
+    {% endfor %}
+  </div>
+  <form method="post" class="feedback-form">{% csrf_token %}
+    {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <button class="button button-primary" type="submit">Enviar mensagem <span aria-hidden="true">↗</span></button>
+  </form>
 </section>
-<form method="post" class="communication-form">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button class="button button-primary" type="submit">Enviar mensagem <span aria-hidden="true">↗</span></button>
-</form>
-<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:feedback_list' %}">Voltar às devolutivas →</a></div>
+<a class="auth-link" href="{% url 'accounts:feedback_list' %}">← Voltar às devolutivas</a>
 {% endblock %}

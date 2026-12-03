@@ -1,31 +1,155 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
 {% block title %}Gestão escolar — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/user-filter.js' %}" defer></script>{% endblock %}
+{% block eyebrow %}PESSOAS E ACESSOS{% endblock %}
 {% block heading %}Gestão escolar{% endblock %}
-{% block intro %}Turmas, disciplinas e vínculos de ensino ficam restritos à sua escola.{% endblock %}
+{% block intro %}Cadastre professores, alunos e equipe de coordenação sem reconstruir a tela. Turmas, disciplinas e vínculos de ensino ficam restritos à sua escola.{% endblock %}
+{% block page_context %}<p class="page-context">Escola: <strong>{{ school.name }}</strong></p>{% endblock %}
 {% block card %}
 
-<p class="form-lede">Escola: {{ school.name }}</p>
-<section class="management-section" aria-labelledby="classrooms-title">
-  <h3 id="classrooms-title">Turmas</h3>
-  {% if classrooms %}<ul class="management-list">{% for classroom in classrooms %}<li><strong>{{ classroom.name }}</strong><span>{{ classroom.academic_year }} · {{ classroom.enrollments.count }} matrículas</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Nenhuma turma cadastrada ainda.</p>{% endif %}
-  <form method="post" action="{% url 'accounts:classroom_create' %}">{% csrf_token %}{% for field in classroom_form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}{% if classroom_form.non_field_errors %}<div class="form-errors">{{ classroom_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Criar turma</button></form>
+<div class="structure-card-stack">
+  <section class="panel-card structure-card" aria-labelledby="classrooms-title">
+    <div class="structure-card-heading">
+      <div>
+        <h2 id="classrooms-title">Turmas</h2>
+        <p class="form-help">Organize as turmas e seus anos letivos.</p>
+      </div>
+      <div class="structure-card-actions">
+        <label class="structure-search">
+          <span>Pesquisar turma</span>
+          <input class="filter-input" type="search" placeholder="Nome ou ano letivo" aria-label="Pesquisar turmas" data-filter-input data-filter-target="[data-classroom-list] [data-filter-value]">
+        </label>
+        <details class="structure-create">
+          <summary class="button button-secondary structure-add-button">Adicionar turma</summary>
+          <form method="post" action="{% url 'accounts:classroom_create' %}" class="structure-create-form">{% csrf_token %}{% for field in classroom_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}{% if classroom_form.non_field_errors %}<div class="form-errors">{{ classroom_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Cadastrar turma <span aria-hidden="true">↗</span></button></form>
+        </details>
+      </div>
+    </div>
+    {% if classrooms %}
+      <ul class="structure-list" data-classroom-list data-empty-text="Ainda não há turmas cadastradas.">
+        {% for classroom in classrooms %}<li data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}"><span>{{ classroom.name }} <small>{{ classroom.academic_year }} · {{ classroom.enrollments.count }} matrículas</small></span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhuma turma cadastrada ainda.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card structure-card" aria-labelledby="subjects-title">
+    <div class="structure-card-heading">
+      <div>
+        <h2 id="subjects-title">Disciplinas</h2>
+        <p class="form-help">Mantenha as disciplinas disponíveis para a escola.</p>
+      </div>
+      <div class="structure-card-actions">
+        <label class="structure-search">
+          <span>Pesquisar disciplina</span>
+          <input class="filter-input" type="search" placeholder="Nome da disciplina" aria-label="Pesquisar disciplinas" data-filter-input data-filter-target="[data-subject-list] [data-filter-value]">
+        </label>
+        <details class="structure-create">
+          <summary class="button button-secondary structure-add-button">Adicionar disciplina</summary>
+          <form method="post" action="{% url 'accounts:subject_create' %}" class="structure-create-form">{% csrf_token %}{% for field in subject_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}{% if subject_form.non_field_errors %}<div class="form-errors">{{ subject_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Cadastrar disciplina <span aria-hidden="true">↗</span></button></form>
+        </details>
+      </div>
+    </div>
+    {% if subjects %}
+      <ul class="structure-list" data-subject-list data-empty-text="Ainda não há disciplinas cadastradas.">
+        {% for subject in subjects %}<li data-filter-value="{{ subject.name|lower }}"><span>{{ subject.name }}</span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhuma disciplina cadastrada ainda.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card structure-card" aria-labelledby="assignments-title">
+    <div class="structure-card-heading">
+      <div>
+        <h2 id="assignments-title">Vínculos</h2>
+        <p class="form-help">Associe professores às turmas e disciplinas.</p>
+      </div>
+      <div class="structure-card-actions">
+        <label class="structure-search">
+          <span>Pesquisar vínculo</span>
+          <input class="filter-input" type="search" placeholder="Professor, turma ou disciplina" aria-label="Pesquisar vínculos" data-filter-input data-filter-target="[data-assignment-list] [data-filter-value]">
+        </label>
+        <details class="structure-create">
+          <summary class="button button-secondary structure-add-button">Adicionar vínculo</summary>
+          <form method="post" action="{% url 'accounts:teaching_assignment_create' %}" class="structure-create-form">{% csrf_token %}{% for field in assignment_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}{% if assignment_form.non_field_errors %}<div class="form-errors">{{ assignment_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Vincular ensino <span aria-hidden="true">↗</span></button></form>
+        </details>
+      </div>
+    </div>
+    {% if assignments %}
+      <ul class="structure-list" data-assignment-list data-empty-text="Ainda não há vínculos cadastrados.">
+        {% for assignment in assignments %}<li data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}"><span>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }} <small>{{ assignment.classroom.name }} · {{ assignment.subject.name }}</small></span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhum vínculo cadastrado ainda.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel-card user-list-card" aria-labelledby="users-title" data-user-list>
+  <div class="user-list-heading">
+    <div>
+      <h2 id="users-title">Contas da escola</h2>
+      <p class="form-help">Credenciais provisórias aparecem uma única vez. Compartilhe-as por um canal seguro.</p>
+    </div>
+    <div class="user-list-heading-actions">
+      <a class="button button-secondary user-export-button" href="{% url 'accounts:invite' %}">Convidar professor ou aluno</a>
+    </div>
+  </div>
+
+  <div class="user-password-warning" role="note">
+    <strong>Atenção às senhas provisórias.</strong>
+    Gere a credencial somente quando a pessoa estiver presente e oriente a troca no primeiro acesso. Não inclua credenciais em mensagens coletivas.
+  </div>
+
+  <div class="user-filter-panel" aria-label="Pesquisa da lista de contas">
+    <label class="user-search-field">
+      <span>Pesquisar pessoa</span>
+      <input class="filter-input" type="search" maxlength="150" placeholder="Nome, e-mail ou papel" aria-label="Pesquisar por nome, e-mail ou papel" data-user-search>
+    </label>
+  </div>
+
+  <p class="user-list-count" data-user-count aria-live="polite"></p>
+
+  <div class="user-table-wrap">
+    <table class="user-table">
+      <colgroup>
+        <col class="user-column-name">
+        <col class="user-column-email">
+        <col class="user-column-role">
+        <col class="user-column-status">
+        <col class="user-column-actions">
+      </colgroup>
+      <caption class="sr-only">Pessoas vinculadas à escola {{ school.name }}</caption>
+      <thead>
+        <tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Papel</th><th scope="col">Status</th><th scope="col">Ações</th></tr>
+      </thead>
+      <tbody data-user-rows>
+        {% for person in teachers %}
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} professor">
+            <td><span class="user-role-label">{{ person.get_full_name|default:person.email }}</span></td>
+            <td><span class="user-email">{{ person.email }}</span></td>
+            <td>Professor</td>
+            <td><span class="user-status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
+            <td><div class="user-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="user-secondary-detail">Acesso encerrado</span>{% endif %}</div></td>
+          </tr>
+        {% endfor %}
+        {% for person in students %}
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} aluno">
+            <td><span class="user-role-label">{{ person.get_full_name|default:person.email }}</span></td>
+            <td><span class="user-email">{{ person.email }}</span></td>
+            <td>Aluno</td>
+            <td><span class="user-status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
+            <td><div class="user-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="user-secondary-detail">Acesso encerrado</span>{% endif %}</div></td>
+          </tr>
+        {% endfor %}
+        {% if not teachers and not students %}
+          <tr><td colspan="5" class="empty-state">Nenhuma pessoa cadastrada nesta escola.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
 </section>
-<section class="management-section" aria-labelledby="subjects-title">
-  <h3 id="subjects-title">Disciplinas</h3>
-  {% if subjects %}<ul class="management-list">{% for subject in subjects %}<li><strong>{{ subject.name }}</strong></li>{% endfor %}</ul>{% else %}<p class="management-empty">Nenhuma disciplina cadastrada ainda.</p>{% endif %}
-  <form method="post" action="{% url 'accounts:subject_create' %}">{% csrf_token %}{% for field in subject_form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}{% if subject_form.non_field_errors %}<div class="form-errors">{{ subject_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Criar disciplina</button></form>
-</section>
-<section class="management-section" aria-labelledby="assignments-title">
-  <h3 id="assignments-title">Vínculos de ensino</h3>
-  {% if assignments %}<ul class="management-list">{% for assignment in assignments %}<li><strong>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }}</strong><span>{{ assignment.subject.name }} · {{ assignment.classroom.name }}</span></li>{% endfor %}</ul>{% else %}<p class="management-empty">Nenhum vínculo cadastrado ainda.</p>{% endif %}
-  <form method="post" action="{% url 'accounts:teaching_assignment_create' %}">{% csrf_token %}{% for field in assignment_form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}{% if assignment_form.non_field_errors %}<div class="form-errors">{{ assignment_form.non_field_errors }}</div>{% endif %}<button class="button button-primary" type="submit">Vincular ensino</button></form>
-</section>
-<section class="management-section" aria-labelledby="users-title">
-  <h3 id="users-title">Contas da escola</h3>
-  <p class="management-empty">Credenciais provisórias aparecem uma única vez. Compartilhe-as por um canal seguro, sem incluí-las em mensagens coletivas.</p>
-  {% for person in teachers %}<div class="management-person"><span><strong>{{ person.get_full_name|default:person.email }}</strong><small>Professor · {{ person.get_status_display }}</small></span>{% if person.status == 'active' %}<a class="auth-link" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial provisória</a>{% endif %}</div>{% endfor %}
-  {% for person in students %}<div class="management-person"><span><strong>{{ person.get_full_name|default:person.email }}</strong><small>Aluno · {{ person.get_status_display }}</small></span>{% if person.status == 'active' %}<a class="auth-link" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial provisória</a>{% endif %}</div>{% endfor %}
-  <a class="auth-link" href="{% url 'accounts:invite' %}">Convidar professor ou aluno →</a>
-</section>
-<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

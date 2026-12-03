@@ -1,23 +1,55 @@
 <nav class="internal-navigation" aria-label="Menu principal">
-  <p class="navigation-label">Navegação</p>
-  <ul>
-    <li><a href="{% url 'accounts:dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} class="is-current" aria-current="page"{% endif %}>Painel</a></li>
-    {% if request.user.role == 'coordinator' %}
-      <li><a href="{% url 'accounts:school_management' %}"{% if request.resolver_match.url_name == 'school_management' or request.resolver_match.url_name == 'classroom_create' or request.resolver_match.url_name == 'subject_create' or request.resolver_match.url_name == 'teaching_assignment_create' or request.resolver_match.url_name == 'temporary_credential' %} class="is-current" aria-current="page"{% endif %}>Gestão escolar</a></li>
-      <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>Avaliações</a></li>
-      <li><a href="{% url 'accounts:evaluation_period_create' %}"{% if request.resolver_match.url_name == 'evaluation_period_create' %} class="is-current" aria-current="page"{% endif %}>Abrir período</a></li>
-      <li><a href="{% url 'accounts:feedback_list' %}"{% if request.resolver_match.url_name == 'feedback_list' or request.resolver_match.url_name == 'feedback_start' or request.resolver_match.url_name == 'feedback_detail' %} class="is-current" aria-current="page"{% endif %}>Devolutivas</a></li>
-      <li><a href="{% url 'accounts:announcement_manage' %}"{% if request.resolver_match.url_name == 'announcement_manage' %} class="is-current" aria-current="page"{% endif %}>Avisos</a></li>
-      {% if request.user.school and request.user.school.created_by_id == request.user.pk and request.user.school.is_active %}<li><a href="{% url 'accounts:school' %}"{% if request.resolver_match.url_name == 'school' or request.resolver_match.url_name == 'school_delete' %} class="is-current" aria-current="page"{% endif %}>Dados da escola</a></li>{% endif %}
-    {% elif request.user.role == 'teacher' %}
-      <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>Meus resultados</a></li>
-      <li><a href="{% url 'accounts:invite' %}"{% if request.resolver_match.url_name == 'invite' %} class="is-current" aria-current="page"{% endif %}>Incluir aluno</a></li>
-      <li><a href="{% url 'accounts:feedback_list' %}"{% if request.resolver_match.url_name == 'feedback_list' or request.resolver_match.url_name == 'feedback_detail' %} class="is-current" aria-current="page"{% endif %}>Devolutivas</a></li>
-    {% elif request.user.role == 'student' %}
-      <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'student_evaluation' %} class="is-current" aria-current="page"{% endif %}>Avaliações</a></li>
-      <li><a href="{% url 'accounts:coordinator_rating' %}"{% if request.resolver_match.url_name == 'coordinator_rating' %} class="is-current" aria-current="page"{% endif %}>Avaliar coordenação</a></li>
-      <li><a href="{% url 'accounts:announcement_list' %}"{% if request.resolver_match.url_name == 'announcement_list' %} class="is-current" aria-current="page"{% endif %}>Avisos</a></li>
-    {% endif %}
-    <li><a href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' %} class="is-current" aria-current="page"{% endif %}>Meu perfil</a></li>
-  </ul>
+  <div class="nav-group">
+    <p class="nav-group-label" id="nav-painel">Navegação</p>
+    <ul aria-labelledby="nav-painel">
+      <li><a href="{% url 'accounts:dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} class="is-current" aria-current="page"{% endif %}>Painel</a></li>
+    </ul>
+  </div>
+  {% if request.user.role == 'coordinator' %}
+    <div class="nav-group">
+      <p class="nav-group-label" id="nav-escola">Escola</p>
+      <ul aria-labelledby="nav-escola">
+        <li><a href="{% url 'accounts:school_management' %}"{% if request.resolver_match.url_name == 'school_management' or request.resolver_match.url_name == 'classroom_create' or request.resolver_match.url_name == 'subject_create' or request.resolver_match.url_name == 'teaching_assignment_create' or request.resolver_match.url_name == 'temporary_credential' %} class="is-current" aria-current="page"{% endif %}>Gestão escolar</a></li>
+        <li><a href="{% url 'accounts:evaluation_period_create' %}"{% if request.resolver_match.url_name == 'evaluation_period_create' %} class="is-current" aria-current="page"{% endif %}>Abrir período</a></li>
+        {% if request.user.school and request.user.school.created_by_id == request.user.pk and request.user.school.is_active %}<li><a href="{% url 'accounts:school' %}"{% if request.resolver_match.url_name == 'school' or request.resolver_match.url_name == 'school_delete' %} class="is-current" aria-current="page"{% endif %}>Dados da escola</a></li>{% endif %}
+      </ul>
+    </div>
+    <div class="nav-group">
+      <p class="nav-group-label" id="nav-escuta">Escuta</p>
+      <ul aria-labelledby="nav-escuta">
+        <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>Avaliações</a></li>
+        <li><a href="{% url 'accounts:feedback_list' %}"{% if request.resolver_match.url_name == 'feedback_list' or request.resolver_match.url_name == 'feedback_start' or request.resolver_match.url_name == 'feedback_detail' %} class="is-current" aria-current="page"{% endif %}>Devolutivas</a></li>
+        <li><a href="{% url 'accounts:announcement_manage' %}"{% if request.resolver_match.url_name == 'announcement_manage' %} class="is-current" aria-current="page"{% endif %}>Avisos</a></li>
+      </ul>
+    </div>
+  {% elif request.user.role == 'teacher' %}
+    <div class="nav-group">
+      <p class="nav-group-label" id="nav-escuta">Escuta</p>
+      <ul aria-labelledby="nav-escuta">
+        <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>Meus resultados</a></li>
+        <li><a href="{% url 'accounts:feedback_list' %}"{% if request.resolver_match.url_name == 'feedback_list' or request.resolver_match.url_name == 'feedback_detail' %} class="is-current" aria-current="page"{% endif %}>Devolutivas</a></li>
+      </ul>
+    </div>
+    <div class="nav-group">
+      <p class="nav-group-label" id="nav-escola">Escola</p>
+      <ul aria-labelledby="nav-escola">
+        <li><a href="{% url 'accounts:invite' %}"{% if request.resolver_match.url_name == 'invite' %} class="is-current" aria-current="page"{% endif %}>Incluir aluno</a></li>
+      </ul>
+    </div>
+  {% elif request.user.role == 'student' %}
+    <div class="nav-group">
+      <p class="nav-group-label" id="nav-escuta">Escuta</p>
+      <ul aria-labelledby="nav-escuta">
+        <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if request.resolver_match.url_name == 'student_evaluation' %} class="is-current" aria-current="page"{% endif %}>Avaliações</a></li>
+        <li><a href="{% url 'accounts:coordinator_rating' %}"{% if request.resolver_match.url_name == 'coordinator_rating' %} class="is-current" aria-current="page"{% endif %}>Avaliar coordenação</a></li>
+        <li><a href="{% url 'accounts:announcement_list' %}"{% if request.resolver_match.url_name == 'announcement_list' %} class="is-current" aria-current="page"{% endif %}>Avisos</a></li>
+      </ul>
+    </div>
+  {% endif %}
+  <div class="nav-group">
+    <p class="nav-group-label" id="nav-conta">Conta</p>
+    <ul aria-labelledby="nav-conta">
+      <li><a href="{% url 'accounts:profile' %}"{% if request.resolver_match.url_name == 'profile' %} class="is-current" aria-current="page"{% endif %}>Meu perfil</a></li>
+    </ul>
+  </div>
 </nav>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=4">{% endblock %}
 {% block content %}
 <div class="internal-app">
   <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
@@ -38,13 +38,14 @@
   </aside>
 
   <main class="internal-main" id="workspace-content">
-      <header class="internal-page-header">
-        <p class="internal-context">{{ request.user.get_role_display }}{% if request.user.school %} <span aria-hidden="true">·</span> {{ request.user.school.name }}{% endif %}</p>
-        <h1>{% block heading %}Painel{% endblock %}</h1>
-        <p class="internal-page-intro">{% block intro %}{% endblock %}</p>
-      </header>
-      {% if messages %}
-        <div class="internal-messages" role="status" aria-live="polite">
+    <header class="internal-page-header">
+      <p class="eyebrow"><span aria-hidden="true"></span>{% block eyebrow %}ÁREA INTERNA{% endblock %}</p>
+      <h1>{% block heading %}Painel{% endblock %}</h1>
+      <p class="page-lede">{% block intro %}{% endblock %}</p>
+      {% block page_context %}{% endblock %}
+    </header>
+    {% if messages %}
+      <div class="internal-messages" role="status" aria-live="polite">
         {% for message in messages %}<p class="internal-message internal-message-{{ message.tags }}">{{ message }}</p>{% endfor %}
       </div>
     {% endif %}

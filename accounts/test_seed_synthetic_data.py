@@ -1,15 +1,20 @@
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
 from django.contrib.sessions.models import Session
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from accounts.evaluation_metrics import coordinator_metrics, evaluation_metrics
+from accounts.management.commands.seed_synthetic_data import (
+    Command as SyntheticSeedCommand,
+)
 from accounts.models import (
     Announcement,
     AnonymousAnswer,
@@ -142,3 +147,51 @@ class SyntheticSeedCommandTests(TestCase):
         self.assertEqual(User.user_permissions.through.objects.count(), 6)
         self.assertEqual(Session.objects.count(), 6)
         self.assertEqual(LogEntry.objects.count(), 6)
+
+    def test_reset_all_requires_exact_confirmation_and_authorized_database(self):
+        with self.assertRaises(CommandError):
+            call_command(
+                "seed_synthetic_data",
+                reset_all=True,
+                confirm_project_ref="outro-projeto",
+                stdout=StringIO(),
+            )
+
+        with self.assertRaisesMessage(CommandError, "não corresponde ao banco"):
+            call_command(
+                "seed_synthetic_data",
+                reset_all=True,
+                confirm_project_ref="jgslsdtuzocjldwxnztw",
+                stdout=StringIO(),
+            )
+
+    def test_reset_all_refuses_tables_outside_the_django_inventory(self):
+        command = SyntheticSeedCommand()
+        current_tables = connection.introspection.table_names()
+        with patch.object(
+            connection.introspection,
+            "table_names",
+            return_value=[*current_tables, "unmanaged_public_table"],
+        ):
+            with self.assertRaisesMessage(CommandError, "inventário de tabelas"):
+                command._assert_flush_covers_application_tables()
+
+class SyntheticSeedFullResetTests(TransactionTestCase):
+    def test_full_reset_replaces_existing_rows_and_preserves_schema_metadata(self):
+        School.objects.create(name="Registro anterior", slug="registro-anterior")
+
+        with patch.object(SyntheticSeedCommand, "_assert_authorized_supabase_target"):
+            call_command(
+                "seed_synthetic_data",
+                reset_all=True,
+                confirm_project_ref="jgslsdtuzocjldwxnztw",
+                stdout=StringIO(),
+            )
+
+        self.assertFalse(School.objects.filter(slug="registro-anterior").exists())
+        self.assertEqual(School.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 13)
+        self.assertEqual(TeacherEvaluation.objects.count(), 6)
+        self.assertGreater(MigrationRecorder.Migration.objects.count(), 5)
+        self.assertGreater(ContentType.objects.count(), 5)
+        self.assertGreater(Permission.objects.count(), 5)

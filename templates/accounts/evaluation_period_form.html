@@ -1,16 +1,22 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Novo período — TRILHA{% endblock %}
+{% block eyebrow %}CICLO DE ESCUTA{% endblock %}
 {% block heading %}Abrir período de avaliação{% endblock %}
 {% block intro %}Defina o período e selecione os vínculos de ensino participantes. Cada combinação recebe resultados próprios.{% endblock %}
 {% block card %}
-
-<p class="form-lede">A coordenação poderá consultar resultados agregados apenas quando cada recorte alcançar cinco respostas.</p>
-<form method="post" novalidate>{% csrf_token %}
-  {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-  {% for field in form %}
-    <fieldset class="evaluation-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.name == "teaching_assignments" %}<p class="management-empty">Marque cada professor, disciplina e turma que fará parte deste ciclo.</p>{% endif %}</fieldset>
-  {% endfor %}
-  <button class="button button-primary" type="submit">Criar período <span aria-hidden="true">↗</span></button>
-</form>
+<section class="panel-card" aria-labelledby="period-form-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">NOVO CICLO</p>
+    <h2 id="period-form-title">Datas e vínculos</h2>
+  </div>
+  <p class="panel-context">A coordenação poderá consultar resultados agregados apenas quando cada recorte alcançar cinco respostas.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <fieldset class="evaluation-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.name == "teaching_assignments" %}<p class="form-help">Marque cada professor, disciplina e turma que fará parte deste ciclo.</p>{% endif %}</fieldset>
+    {% endfor %}
+    <button class="button button-primary" type="submit">Criar período <span aria-hidden="true">↗</span></button>
+  </form>
+</section>
 <a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

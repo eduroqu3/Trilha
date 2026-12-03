@@ -5,6 +5,21 @@ Estudantes avaliam professores e a coordenação; professores e coordenação co
 informações agregadas adequadas a seus perfis. O código cobre os principais fluxos,
 mas nem todos estão validados em produção nem prontos para adoção ampla.
 
+## Estado da interface interna
+
+A área interna recebeu uma camada visual inspirada no sistema legado, preservando a
+navegação lateral, as rotas e os textos funcionais atuais; landing e telas de
+autenticação ficam fora desse escopo. No workspace, `check` e a suíte completa passaram
+(47 testes). A inspeção hospedada anterior, em 03/12/2026, navegou em telas dos três
+perfis, mas o Render ainda servia o commit `9fadfce`; ela não validava a interface local.
+Na ocasião, a base estava quase vazia e a navegação não enviou formulários nem alterou
+registros. Depois, com autorização explícita, o Supabase Trilha de testes foi limpo e
+repopulado pelo seed sintético protegido: as 33 tabelas públicas têm linhas, cada uma
+das seis avaliações docentes tem seis respostas, e a avaliação agregada da coordenação
+tem seis notas liberadas. Schema e histórico de migrations foram preservados; nenhum
+email foi enviado. A validação visual hospedada dessa nova combinação ainda deve ser
+feita após publicar o commit atual.
+
 ## Perfis
 
 - **Aluno:** responde às avaliações vinculadas às próprias matrículas, consulta

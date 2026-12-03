@@ -1,5 +1,28 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Meu perfil — TRILHA{% endblock %}
+{% block eyebrow %}CONTA{% endblock %}
 {% block heading %}Meu perfil{% endblock %}
 {% block intro %}Mantenha seus dados principais atualizados. Vínculos e permissões são protegidos pela escola.{% endblock %}
-{% block card %}<dl class="profile-meta"><div><dt>Email</dt><dd>{{ request.user.email }}</dd></div><div><dt>Tipo de acesso</dt><dd>{{ request.user.get_role_display }}</dd></div></dl><form method="post">{% csrf_token %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Salvar alterações</button></form><div class="profile-links"><a class="auth-link" href="{% url 'accounts:password_change' %}">Trocar minha senha →</a>{% if request.user.school and request.user.school.created_by_id == request.user.pk and request.user.role == 'coordinator' and request.user.school.is_active %}<a class="auth-link" href="{% url 'accounts:school' %}">Gerenciar escola →</a>{% endif %}</div><a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao acesso</a>{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="profile-data-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">DADOS DE ACESSO</p>
+    <h2 id="profile-data-title">Seus dados</h2>
+  </div>
+  <dl class="temporary-credential"><div><dt>Email</dt><dd>{{ request.user.email }}</dd></div><div><dt>Tipo de acesso</dt><dd>{{ request.user.get_role_display }}</dd></div>{% if request.user.school %}<div><dt>Escola</dt><dd>{{ request.user.school.name }}</dd></div>{% endif %}</dl>
+  <form method="post">{% csrf_token %}
+    {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+    <button class="button button-primary" type="submit">Salvar alterações</button>
+  </form>
+</section>
+
+<section class="panel-card" aria-labelledby="profile-security-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">SEGURANÇA</p>
+    <h2 id="profile-security-title">Senha e escola</h2>
+  </div>
+  <p class="panel-context">A troca de senha fica reunida aqui, junto dos dados da conta.</p>
+  <div class="profile-links"><a class="auth-link" href="{% url 'accounts:password_change' %}">Trocar minha senha <span aria-hidden="true">→</span></a>{% if request.user.school and request.user.school.created_by_id == request.user.pk and request.user.role == 'coordinator' and request.user.school.is_active %}<a class="auth-link" href="{% url 'accounts:school' %}">Dados da escola <span aria-hidden="true">→</span></a>{% endif %}</div>
+</section>
+<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
+{% endblock %}

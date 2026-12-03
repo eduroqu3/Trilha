@@ -1,15 +1,54 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Avaliar a coordenação — TRILHA{% endblock %}
+{% block eyebrow %}AVALIAÇÃO CONTÍNUA{% endblock %}
 {% block heading %}Avaliar a coordenação{% endblock %}
 {% block intro %}A avaliação contínua da coordenação aceita uma resposta a cada 90 dias. Não há campo de texto e a nota não fica vinculada ao seu nome nos resultados.{% endblock %}
 {% block card %}
 
 {% if can_rate %}
-  <p class="form-lede">Escolha uma nota de 1 a 5, considerando sua experiência geral com a coordenação.</p>
-  <form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}<fieldset class="evaluation-field"><legend>{{ form.score.label }}</legend>{{ form.score }}{% for error in form.score.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</fieldset><button class="button button-primary" type="submit">Enviar nota <span aria-hidden="true">↗</span></button></form>
+  <section class="panel-card questionnaire-card" aria-labelledby="coordinator-form-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">UMA NOTA POR VEZ</p>
+      <h2 id="coordinator-form-title">Como está a coordenação?</h2>
+    </div>
+    <p class="panel-context">Escolha uma nota de 1 a 5, considerando sua experiência geral com a coordenação.</p>
+    <form method="post" class="questionnaire-form" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <fieldset class="evaluation-field">
+        <legend>{{ form.score.label }}</legend>
+        <div class="scale-options">{% for radio in form.score %}<label class="scale-option">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+        <p class="scale-hint"><span>1 · Discordo</span><span>5 · Concordo</span></p>
+        {% for error in form.score.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </fieldset>
+      <button class="button button-primary" type="submit">Enviar nota <span aria-hidden="true">↗</span></button>
+    </form>
+  </section>
 {% else %}
-  <p class="form-lede">Sua próxima resposta ficará disponível em {{ next_available_at|date:"d/m/Y" }}. A opção permanece visível no seu painel.</p>
+  <section class="panel-card" aria-labelledby="coordinator-wait-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">INTERVALO ATIVO</p>
+      <h2 id="coordinator-wait-title">Próxima resposta em {{ next_available_at|date:"d/m/Y" }}</h2>
+    </div>
+    <p class="panel-context">Sua próxima resposta ficará disponível em {{ next_available_at|date:"d/m/Y" }}. A opção permanece visível no seu painel.</p>
+  </section>
 {% endif %}
-<section class="workspace-section"><h3>Resultado agregado</h3><p class="management-empty">Janela: {{ metrics.start_month|date:"m/Y" }} a {{ metrics.end_month|date:"m/Y" }}.</p>{% if metrics.released %}<p class="aggregate-score">{{ metrics.average }} <span>em {{ metrics.count }} respostas</span></p>{% if metrics.months %}<ul class="workspace-list">{% for month in metrics.months %}<li><strong>{{ month.month|date:"m/Y" }}</strong><span>{{ month.average }} · {{ month.count }} respostas</span></li>{% endfor %}</ul>{% endif %}{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar um resultado agregado.</p>{% endif %}</section>
+
+<section class="panel-card" aria-labelledby="coordinator-result-title">
+  <div class="panel-card-heading">
+    <p class="result-kicker">INDICADOR AGREGADO</p>
+    <h2 id="coordinator-result-title">Resultado agregado</h2>
+  </div>
+  <p class="chart-caption">Janela: {{ metrics.start_month|date:"m/Y" }} a {{ metrics.end_month|date:"m/Y" }}.</p>
+  {% if metrics.released %}
+    <p class="aggregate-score">{{ metrics.average }} <span>em {{ metrics.count }} respostas</span></p>
+    {% if metrics.months %}
+      <div class="bar-chart" aria-label="Médias mensais da coordenação">
+        {% for month in metrics.months %}<div class="bar-row"><div class="bar-label"><span>{{ month.month|date:"m/Y" }}</span><span>{{ month.average }} · {{ month.count }} respostas</span></div><div class="bar-track"><span style="width:{% widthratio month.average 5 100 %}%"></span></div></div>{% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="threshold-note">Ainda não há respostas suficientes para divulgar um resultado agregado.</p>
+  {% endif %}
+</section>
 <a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

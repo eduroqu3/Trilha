@@ -1,22 +1,92 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Resultados agregados — TRILHA{% endblock %}
+{% block eyebrow %}RESULTADOS AGREGADOS{% endblock %}
 {% block heading %}Resultados da avaliação{% endblock %}
 {% block intro %}Cada combinação de professor, disciplina, turma e período é analisada separadamente. Recortes com menos de cinco respostas não são divulgados.{% endblock %}
+{% block page_context %}<p class="page-context"><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><br>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</p>{% endblock %}
 {% block card %}
-<h2>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</h2>
-<p class="form-lede">{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</p>
 {% if metrics.released %}
-  <p class="aggregate-score">{{ metrics.response_count }} <span>respostas consideradas neste recorte</span></p>
-  <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a></div>
-  <section class="workspace-section"><h3>Resultados por pergunta</h3>
-  {% for question in metrics.questions %}
-    <article class="metric-question"><h4>{{ question.text }}</h4>{% if question.released %}<p class="metric-average">{{ question.average }} <span>média · {{ question.count }} respostas válidas</span></p><div class="score-distribution" aria-label="Distribuição das notas de 1 a 5">{% for item in question.distribution %}<span>{{ item.score }}: {{ item.count }}</span>{% endfor %}</div>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esta pergunta.</p>{% endif %}</article>
-  {% empty %}<p class="management-empty">Nenhuma resposta válida foi registrada neste recorte.</p>{% endfor %}
+  <section class="panel-card" aria-labelledby="results-summary-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">AMOSTRA LIBERADA</p>
+      <h2 id="results-summary-title">Leitura do recorte</h2>
+    </div>
+    <div class="metric-grid">
+      <article class="metric-card"><span>Respostas consideradas</span><strong>{{ metrics.response_count }}</strong><small>respostas neste recorte</small></article>
+      <article class="metric-card"><span>Perguntas liberadas</span><strong>{{ metrics.questions|length }}</strong><small>mínimo de cinco respostas cada</small></article>
+      <article class="metric-card"><span>Comentários</span><strong>{{ comments|length }}</strong><small>aprovados pela moderação</small></article>
+    </div>
+    <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a></div>
   </section>
-  <section class="workspace-section"><h3>Comentários moderados</h3>{% for comment in comments %}<article class="anonymous-comment"><p>{{ comment.text }}</p>{% if is_coordinator and comment.status == 'pending' %}<div class="comment-actions"><form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="approved"><button class="button button-primary" type="submit">Aprovar</button></form><form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="hidden"><button class="button button-secondary" type="submit">Ocultar</button></form></div>{% endif %}</article>{% empty %}<p class="management-empty">Nenhum comentário aprovado disponível.</p>{% endfor %}</section>
+
+  <section class="panel-card" aria-labelledby="results-questions-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">UMA DIMENSÃO POR VEZ</p>
+      <h2 id="results-questions-title">Resultados por pergunta</h2>
+    </div>
+    <p class="chart-caption">Média de 1 a 5. As barras mostram quantas respostas escolheram cada nota.</p>
+    <div class="dimension-grid">
+      {% for question in metrics.questions %}
+        {% if question.released %}
+          <article class="dimension-card">
+            <div class="dimension-head"><h3>{{ question.text }}</h3><strong>{{ question.average }}</strong></div>
+            <div class="dimension-track"><span style="width:{% widthratio question.average 5 100 %}%"></span></div>
+            <p class="chart-caption">{{ question.count }} respostas válidas</p>
+            <div class="histogram" role="img" aria-label="Distribuição das notas de 1 a 5: {% for item in question.distribution %}{{ item.score }} — {{ item.count }} resposta{{ item.count|pluralize }}; {% endfor %}">
+              {% for item in question.distribution %}<span class="histogram-column"><span class="histogram-bar" style="height:{% widthratio item.count question.max 100 %}%"></span><small>{{ item.score }}</small></span>{% endfor %}
+            </div>
+            <p class="dimension-footnote">{% for item in question.distribution %}{{ item.score }}: {{ item.count }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+          </article>
+        {% else %}
+          <article class="dimension-card">
+            <div class="dimension-head"><h3>{{ question.text }}</h3><strong>—</strong></div>
+            <p class="threshold-note">Ainda não há respostas suficientes para divulgar esta pergunta.</p>
+          </article>
+        {% endif %}
+      {% empty %}
+        <p class="empty-state">Nenhuma resposta válida foi registrada neste recorte.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel-card" aria-labelledby="results-comments-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">COMENTÁRIOS</p>
+      <h2 id="results-comments-title">Comentários moderados</h2>
+    </div>
+    <ul class="comment-list">
+      {% for comment in comments %}
+        <li>
+          <p>{{ comment.text }}</p>
+          {% if is_coordinator and comment.status == 'pending' %}
+            <div class="comment-actions">
+              <form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="approved"><button class="button button-primary button-compact" type="submit">Aprovar</button></form>
+              <form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}">{% csrf_token %}<input type="hidden" name="status" value="hidden"><button class="button button-secondary button-compact" type="submit">Ocultar</button></form>
+            </div>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li class="management-empty">Nenhum comentário aprovado disponível.</li>
+      {% endfor %}
+    </ul>
+  </section>
 {% else %}
-  <p class="threshold-note">Este recorte ainda não atingiu o mínimo de cinco respostas. Médias, distribuições e comentários permanecem ocultos.</p>
+  <section class="panel-card" aria-labelledby="results-hidden-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">RECORTE PROTEGIDO</p>
+      <h2 id="results-hidden-title">Amostra ainda pequena</h2>
+    </div>
+    <p class="threshold-note">Este recorte ainda não atingiu o mínimo de cinco respostas. Médias, distribuições e comentários permanecem ocultos.</p>
+  </section>
 {% endif %}
-{% if coordinator_metrics %}<section class="workspace-section"><h3>Coordenação · últimos 12 meses</h3>{% if coordinator_metrics.released %}<p class="metric-average">{{ coordinator_metrics.average }} <span>em {{ coordinator_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esse indicador.</p>{% endif %}</section>{% endif %}
+{% if coordinator_metrics %}
+  <section class="panel-card" aria-labelledby="results-coordinator-title">
+    <div class="panel-card-heading">
+      <p class="result-kicker">INDICADOR AGREGADO</p>
+      <h2 id="results-coordinator-title">Coordenação · últimos 12 meses</h2>
+    </div>
+    {% if coordinator_metrics.released %}<p class="aggregate-score">{{ coordinator_metrics.average }} <span>em {{ coordinator_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esse indicador.</p>{% endif %}
+  </section>
+{% endif %}
 <a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

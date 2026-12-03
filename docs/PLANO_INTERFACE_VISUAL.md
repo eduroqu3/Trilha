@@ -8,7 +8,7 @@
 | Referência visual | https://trilha-fh17.onrender.com/ (sistema legado) + capturas em `docs/img_ref` |
 | Referência de código | https://github.com/eduroqu3/Trilha (branch `ProjetoFinal`) + `static/css/app.css` publicado |
 | Data | 03/12/2026 |
-| Status | Planejamento. Nenhuma alteração de código foi feita. |
+| Status | Interface implementada no workspace; `check` e suíte completa aprovados (44 testes). Auditoria hospedada navegou nos três perfis, mas o Render ainda serve o commit anterior `9fadfce`; publicação e validação da nova versão pendentes. |
 | Resultado esperado | Área interna com a identidade editorial do TRILHA legado, mantendo o menu lateral atual e todo o comportamento existente |
 
 ---
@@ -790,7 +790,7 @@ Cada fase é independente e pode ser publicada sozinha (sem deploy — publicaç
 ```powershell
 python manage.py check --settings=config.settings.local
 $env:EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
-python manage.py test accounts --noinput --settings=config.settings.local
+python manage.py test --noinput --settings=config.settings.local
 ```
 
 Testes sensíveis a markup que precisam continuar verdes:
@@ -804,6 +804,10 @@ Testes sensíveis a markup que precisam continuar verdes:
 
 Comparação em três larguras (1440, 1024, 390) para cada página das fases F2–F4, usando os pares de captura como referência. Pontos de checagem: posição do traço mostarda, tamanho do H1, sombra dos cartões, altura das barras, cor do histograma, alinhamento do cabeçalho da tabela.
 
+Verificação manual em servidor local cobriu telas representativas de coordenação e
+estudante. Não há registro de comparação sistemática em todas as larguras previstas nem
+de auditoria formal de acessibilidade; esses itens permanecem pendentes.
+
 ### 13.3 Manual
 
 - Navegação só com teclado em todas as páginas.
@@ -811,27 +815,46 @@ Comparação em três larguras (1440, 1024, 390) para cada página das fases F2�
 - Leitor de tela: menu com `aria-current`, histogramas com rótulo, tabela com cabeçalhos.
 - `prefers-reduced-motion` ativo sem deslocamentos.
 
+Resultado da auditoria hospedada em 03/12/2026: foram acessados o painel e a gestão
+escolar da coordenação, formulário de período, dados e exclusão da escola (GET, sem
+confirmar), devolutivas, avisos, convite, perfil e troca de senha; para professor,
+painel, convite de aluno, devolutivas e perfil; para aluno, painel, avaliação da
+coordenação, avisos, perfil e troca de senha. O site servia o commit `9fadfce`, anterior
+às mudanças locais. Os dados hospedados estavam quase vazios: sem matrículas ou vínculos
+de ensino, avaliação docente aberta ou avisos destinados ao aluno. Por isso, avaliação
+docente, resultados e fluxos que dependem desses dados não puderam ser exercitados no
+Render. Nenhum formulário foi enviado nem dado hospedado alterado.
+
+Resultado automático deste ciclo: `python manage.py check --settings=config.settings.local`
+aprovado; suíte completa `python manage.py test --noinput --settings=config.settings.local`
+aprovada, **47 testes**. O teste do modo padrão do seed foi executado em banco `test_`
+temporário e esse banco foi removido. Depois, com autorização explícita, foi executado
+o modo de reset total no Supabase Trilha exclusivo para testes: as 33 tabelas públicas
+foram repovoadas com dados sintéticos, seis respostas por avaliação docente e seis notas
+de coordenação. A estrutura e o histórico de migrations foram preservados; nenhum email
+foi enviado. A inspeção da nova versão hospedada ainda depende do deploy autorizado.
+
 ---
 
 ## 14. Checklist de aceite
 
-- [ ] Paleta restrita aos dez tokens + funcionais listados
-- [ ] Fraunces só em títulos e números de destaque; Manrope no resto
-- [ ] H1 entre 48 e 72 px em desktop, com `-.047em`
-- [ ] Eyebrow com traço mostarda de 27 px em todas as páginas
-- [ ] Cartões com canto vivo e sombra plana deslocada
-- [ ] Nenhuma sombra com desfoque; nenhum raio acima de 4 px em blocos
-- [ ] Menu lateral com 4 blocos e item ativo em `--pale` + traço mostarda
-- [ ] Menu horizontal do legado **não** implementado
-- [ ] Barra "Trocar senha / Sair" do conteúdo **não** implementada
-- [ ] Tabela de usuários com cabeçalho `--pale` e pílulas de status
-- [ ] Resultados com grade de dimensões e histograma mostarda de 5 colunas
-- [ ] Escala 1–5 com botões de 54 px e estado selecionado
-- [ ] Nenhum dado inventado; todo indicador com período, contexto e quantidade
-- [ ] Mobile 360 px sem rolagem horizontal
-- [ ] Foco, contraste AA e `aria` preservados
-- [ ] Landing, autenticação e cadastro intactos
-- [ ] `check` e testes passando
+- [x] Paleta restrita aos tokens definidos e às cores funcionais documentadas
+- [x] Fraunces em títulos e números de destaque; Manrope na interface
+- [x] H1 entre 48 e 72 px em desktop, com `-.047em`
+- [x] Eyebrow com traço mostarda nos templates internos
+- [x] Cartões com canto vivo e sombra plana deslocada
+- [x] Sombras sem desfoque; raios maiores limitados a elementos arredondados específicos (avatar e pílulas)
+- [x] Menu lateral com 4 blocos e item ativo em `--pale` + traço mostarda
+- [x] Menu horizontal do legado **não** implementado
+- [x] Barra "Trocar senha / Sair" do conteúdo **não** implementada
+- [x] Tabela de usuários com cabeçalho `--pale` e pílulas de status
+- [x] Resultados com grade de dimensões e histograma mostarda de 5 colunas
+- [x] Escala 1–5 com botões de 54 px e estado selecionado
+- [x] Telas sem mocks de produção; seed sintético separado, com limiar de divulgação preservado
+- [ ] Mobile 360 px sem rolagem horizontal — falta medição final sistemática
+- [ ] Foco, contraste AA e `aria` — falta validação formal com teclado e leitor de tela
+- [x] Landing, autenticação e cadastro fora do diff desta interface
+- [x] `check` e suíte completa passando (47 testes)
 
 ---
 
@@ -841,7 +864,7 @@ Comparação em três larguras (1440, 1024, 390) para cada página das fases F2�
 |---|---|---|
 | Testes verificam markup | Falha falsa | Preservar `<h1>Painel</h1>`, `id="avaliacoes"` e rótulos; ajustar teste só com justificativa |
 | Sombras em excesso deixam a tela pesada | Perda de legibilidade | Cartões aninhados sem sombra; no máximo 3 sombras visíveis por tela |
-| Histograma sem zero-fill desenha 2–3 colunas | Visual inconsistente | Ajuste de `evaluation_metrics()` na fase F2 |
+| Histograma sem zero-fill desenha 2–3 colunas | Visual inconsistente | `evaluation_metrics()` agora entrega a distribuição completa de 1 a 5; validar a leitura visual quando houver resultados publicados |
 | Menu com 8 itens e grupos fica alto | Rolagem no menu | Rolagem interna + altura mínima 40 px + grupos recolhíveis se necessário |
 | Reescrita do CSS remover estilo usado por template esquecido | Página "quebrada" | Varredura de classes: cruzar classes do CSS com classes nos templates antes de remover |
 | Escopo escorregar para a landing/autenticação | Risco desnecessário | Congelamento explícito em §2.2 |
@@ -851,13 +874,10 @@ Comparação em três larguras (1440, 1024, 390) para cada página das fases F2�
 
 ## 16. Próximos passos
 
-1. Aprovar as decisões D1–D5 (§2.4).
-2. Executar F0 e F1 em `workspace.css` + `internal_base.html`, validando com `check` e testes.
-3. Executar F2 página a página, comparando com `docs/img_ref`.
-4. Seguir F3 e F4.
-5. Fechar com F5, checklist §14 e relatório feito / verificado / não verificado.
-
-Nenhuma publicação, commit ou push será feita sem autorização explícita na mensagem correspondente.
+1. Concluir a medição responsiva em 360 px e a validação formal de acessibilidade listadas no checklist.
+2. Solicitar autorização operacional antes de publicar: um push para `master` aciona o deploy automático do Render neste projeto.
+3. Após publicação autorizada, confirmar o commit ativo e repetir a verificação visual hospedada nos três perfis.
+4. Para fluxos dependentes de registros, usar o Supabase Trilha dedicado a dados sintéticos; o reset deve ser feito apenas com `seed_synthetic_data --reset-all --confirm-project-ref jgslsdtuzocjldwxnztw`, que preserva schema e `django_migrations`.
 
 ---
 

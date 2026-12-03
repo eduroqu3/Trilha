@@ -1,10 +1,9 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Avisos — TRILHA{% endblock %}
+{% block eyebrow %}COMUNICAÇÃO{% endblock %}
 {% block heading %}Avisos da escola{% endblock %}
 {% block intro %}Os avisos destinados a você ficam reunidos aqui; marque quando terminar de ler.{% endblock %}
 {% block card %}
-
-
 {% if announcements %}
   <div class="announcement-list">
     {% for announcement in announcements %}
@@ -15,14 +14,14 @@
         {% if not announcement.viewer_reads %}
           <form method="post" action="{% url 'accounts:announcement_read' announcement.pk %}">
             {% csrf_token %}
-            <button class="button button-secondary" type="submit">Marcar como lido</button>
+            <button class="button button-secondary button-compact" type="submit">Marcar como lido</button>
           </form>
         {% endif %}
       </article>
     {% endfor %}
   </div>
 {% else %}
-  <p class="threshold-note">Não há avisos publicados para você neste momento.</p>
+  <p class="empty-state">Não há avisos publicados para você neste momento.</p>
 {% endif %}
-<div class="dashboard-actions"><a class="auth-link" href="{% url 'accounts:dashboard' %}">Voltar ao painel →</a></div>
+<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}
