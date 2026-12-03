@@ -1,5 +1,4 @@
 # TRILHA — escuta que vira caminho
-<!-- Este README é voltado ao cliente final: deve apresentar apenas informações pertinentes ao usuário, sem detalhes técnicos desnecessários, e acompanhar a versão atual do RILHA. Revise-o quando funcionalidades, disponibilidade ou formas de acesso mudarem. -->
 
 <p align="center">
   <img src="static/img/logo-completo.png" alt="Marca TRILHA" width="320">
@@ -22,43 +21,84 @@
 ## Índice
 
 - [Sobre o TRILHA](#sobre-o-trilha)
-- [Status do projeto](#status-do-projeto)
-- [O que já está disponível](#o-que-já-está-disponível)
-- [Acesso ao projeto](#acesso-ao-projeto)
-- [Demonstração](#demonstração)
-- [Tecnologias utilizadas](#tecnologias-utilizadas)
+- [Acesso online](#acesso-online)
+- [Estado atual do projeto](#estado-atual-do-projeto)
+- [O que já existe no código](#o-que-já-existe-no-código)
+- [Próximos passos](#próximos-passos)
+- [Instalação e execução local](#instalação-e-execução-local)
+- [Tecnologias](#tecnologias)
+- [Documentação](#documentação)
 - [Pessoas desenvolvedoras](#pessoas-desenvolvedoras)
 
 ## Sobre o TRILHA
 
-O TRILHA é uma plataforma em desenvolvimento, pensada para aproximar as experiências de estudantes das conversas pedagógicas nas escolas. Sua proposta é escutar com contexto e apoiar reflexões sobre a aprendizagem.
+O TRILHA é uma plataforma web em desenvolvimento para apoiar a escuta pedagógica. Alunos avaliam professores e a coordenação; professores e coordenação consultam informações agregadas adequadas às suas funções.
 
-## Status do projeto
+## Acesso online
 
-O projeto está em desenvolvimento. A primeira versão da área interna reúne gestão escolar, avaliações anônimas com resultados agregados, relatórios e comunicação entre os perfis. A disponibilidade no ambiente publicado depende da validação e atualização dessa versão.
+**Hospedagem Render:** [abrir a área interna do TRILHA](https://trilhaatual.onrender.com/conta/painel/).
 
-## O que já está disponível
+A área interna requer uma conta ativa. Se ainda não estiver autenticado, o sistema direciona para a tela de entrada. A coordenação inicia o cadastro da escola e convida professores e alunos; quem recebe convite ativa a conta pelo link enviado por email. A recuperação de senha está disponível na tela de entrada.
 
-- Gestão de contas, turmas, disciplinas e vínculos de ensino pela coordenação; professores incluem estudantes somente em turmas sob sua responsabilidade.
-- Ciclos de avaliação de professores e avaliação contínua da coordenação, com separação entre participação e respostas anônimas.
-- Resultados e relatórios agregados em PDF e CSV, com limiar de cinco respostas; comentários passam por moderação.
-- Devolutivas em conversas privadas entre coordenação e professor, avisos direcionados a estudantes e registro agregado de leitura.
-- Painéis por perfil, dados da própria conta, convites e credenciais provisórias de uso único com troca obrigatória de senha.
-- Notificações por email complementares à área interna; mensagens não incluem respostas individuais nem conteúdo privado.
+O endereço acima foi informado pela equipe do projeto. A disponibilidade e a versão atualmente publicada devem ser confirmadas no próprio ambiente; a publicação pode não refletir as alterações mais recentes do código.
 
-## Acesso ao projeto
+## Estado atual do projeto
 
-A coordenação inicia o cadastro da escola e pode convidar professores e estudantes por email. Quem recebe um convite ativa a conta e cria uma senha para entrar. Se você já tem uma conta, use seu email e senha; caso precise, solicite a recuperação de senha na tela de entrada.
+O repositório contém uma aplicação Django funcional em desenvolvimento. O código inclui os principais fluxos de gestão escolar, avaliação anônima, comunicação e relatórios. Isso não significa que todos estejam validados em produção nem que o produto esteja pronto para adoção ampla.
 
-A disponibilidade de um ambiente público ou de demonstração não está informada neste README. Consulte a equipe responsável pelo projeto para saber sobre o acesso.
+## O que já existe no código
 
-## Demonstração
+- Cadastro e autenticação por perfil, convites, ativação de conta, redefinição de senha e credencial provisória com troca obrigatória.
+- Gestão de turmas, disciplinas e vínculos de ensino pela coordenação; professores incluem alunos somente em turmas sob sua responsabilidade.
+- Ciclos de avaliação de professores e avaliação da coordenação. Participação e conteúdo das respostas são armazenados separadamente.
+- Resultados agregados a partir de cinco respostas, comentários sujeitos à moderação e exportações por avaliação em PDF e CSV.
+- Painéis para os três perfis, devolutivas privadas entre coordenação e professor e avisos direcionados a alunos, com registro de leitura.
+- Email de convite e notificações de comunicação. Existe também um comando para lembretes, mas ele ainda não está configurado como tarefa agendada no Render.
 
-A imagem de capa é apenas ilustrativa. Este README ainda não inclui capturas de tela nem um link para uma demonstração navegável.
+## Próximos passos
 
-## Tecnologias utilizadas
+Antes de considerar a primeira versão concluída, priorizar: validar os fluxos no ambiente hospedado; agendar e testar os lembretes; completar a visão institucional da coordenação (participação, filtros e comparação entre períodos); e fechar a gestão administrativa de contas conforme as permissões planejadas. A decisão sobre RLS no Supabase também deve ser revisada antes de qualquer acesso direto ao banco pelo navegador.
 
-O TRILHA é uma aplicação web construída com Python e Django, com dados armazenados em PostgreSQL.
+Gráficos e análises avançadas podem evoluir depois. Rankings automáticos e previsões não são prioridade para o escopo inicial. O escopo, as regras e as pendências estão consolidados no [guia geral](docs/GUIA_GERAL.md).
+
+## Instalação e execução local
+
+Instruções para Windows PowerShell; a versão esperada do Python é 3.12. **A aplicação local usa PostgreSQL no Supabase Trilha configurado em `DATABASE_URL`, que é o banco de produção — não é um banco local descartável.** Use apenas dados sintéticos e consulte o [guia geral](docs/GUIA_GERAL.md) antes de rodar testes ou migrations.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.local.example .env }
+```
+
+Edite `.env` localmente: preencha `DJANGO_SECRET_KEY` e `DATABASE_URL` do projeto Supabase Trilha autorizado. Não copie valores secretos para o Git, documentação, chat ou logs. Para evitar envio real de email no ambiente local, defina em `.env`:
+
+```dotenv
+EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+```
+
+Sem essa substituição, o ambiente local pode usar a API real do Brevo quando as credenciais estiverem configuradas.
+
+Depois, execute:
+
+```powershell
+python manage.py check --settings=config.settings.local
+python manage.py runserver
+```
+
+Acesse `http://127.0.0.1:8000/`. O servidor de desenvolvimento não publica alterações na hospedagem. Os procedimentos de testes, migrations e operação do Render estão no [guia geral](docs/GUIA_GERAL.md).
+
+As tabelas de negócio são agrupadas por nomes físicos em português via migrations Django. O seed sintético é restrito ao banco temporário de testes e não deve ser executado em produção; veja o [guia geral](docs/GUIA_GERAL.md).
+
+## Tecnologias
+
+Python 3.12, Django 5.2, PostgreSQL, templates Django, HTML, CSS e JavaScript. A aplicação hospedada usa Gunicorn e WhiteNoise no Render; o envio transacional é integrado à API do Brevo.
+
+## Documentação
+
+- [`docs/GUIA_GERAL.md`](docs/GUIA_GERAL.md): referência central de produto, regras, banco, operação, segurança e interface.
+- [`docs/AGENTE.md`](docs/AGENTE.md): fluxo de trabalho e limites do repositório.
 
 ## Pessoas desenvolvedoras
 
