@@ -1,0 +1,98 @@
+{% extends "accounts/internal_base.html" %}
+{% load static %}
+{% block title %}Estrutura — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/user-filter.js' %}" defer></script>{% endblock %}
+{% block eyebrow %}ORGANIZAÇÃO DA ESCOLA{% endblock %}
+{% block heading %}Estrutura{% endblock %}
+{% block intro %}Turmas, disciplinas e vínculos de ensino que sustentam os ciclos de escuta.{% endblock %}
+{% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong></p>{% endblock %}
+{% block card %}
+<div class="structure-stack">
+  <section class="panel-card structure-card" aria-labelledby="classrooms-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <h2 id="classrooms-title">Turmas <span class="count-badge">{{ classrooms|length }}</span></h2>
+      </div>
+      <details class="card-create">
+        <summary class="button button-primary button-compact">Adicionar turma <span aria-hidden="true">+</span></summary>
+        <form method="post" action="{% url 'accounts:classroom_create' %}" class="create-form">{% csrf_token %}
+          {% for field in classroom_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+          {% if classroom_form.non_field_errors %}<div class="form-errors">{{ classroom_form.non_field_errors }}</div>{% endif %}
+          <button class="button button-primary" type="submit">Cadastrar turma</button>
+        </form>
+      </details>
+    </div>
+    <div class="list-toolbar">
+      <label class="search-field">
+        <span class="sr-only">Pesquisar turma</span>
+        <input class="filter-input" type="search" placeholder="Pesquisar por nome ou ano letivo" aria-label="Pesquisar turmas" data-filter-input data-filter-target="[data-classroom-list] [data-filter-value]">
+      </label>
+    </div>
+    {% if classrooms %}
+      <ul class="data-list" data-classroom-list data-empty-text="Nenhuma turma corresponde à pesquisa.">
+        {% for classroom in classrooms %}<li data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}"><span class="data-main"><strong>{{ classroom.name }}</strong><small>Ano letivo {{ classroom.academic_year }}</small></span><span class="data-meta"><span class="response-count">{{ classroom.enrollments.count }} {% if classroom.enrollments.count == 1 %}matrícula{% else %}matrículas{% endif %}</span></span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhuma turma cadastrada. Comece pela primeira turma da escola.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card structure-card" aria-labelledby="subjects-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <h2 id="subjects-title">Disciplinas <span class="count-badge">{{ subjects|length }}</span></h2>
+      </div>
+      <details class="card-create">
+        <summary class="button button-primary button-compact">Adicionar disciplina <span aria-hidden="true">+</span></summary>
+        <form method="post" action="{% url 'accounts:subject_create' %}" class="create-form">{% csrf_token %}
+          {% for field in subject_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+          {% if subject_form.non_field_errors %}<div class="form-errors">{{ subject_form.non_field_errors }}</div>{% endif %}
+          <button class="button button-primary" type="submit">Cadastrar disciplina</button>
+        </form>
+      </details>
+    </div>
+    <div class="list-toolbar">
+      <label class="search-field">
+        <span class="sr-only">Pesquisar disciplina</span>
+        <input class="filter-input" type="search" placeholder="Pesquisar pelo nome da disciplina" aria-label="Pesquisar disciplinas" data-filter-input data-filter-target="[data-subject-list] [data-filter-value]">
+      </label>
+    </div>
+    {% if subjects %}
+      <ul class="data-list" data-subject-list data-empty-text="Nenhuma disciplina corresponde à pesquisa.">
+        {% for subject in subjects %}<li data-filter-value="{{ subject.name|lower }}"><span class="data-main"><strong>{{ subject.name }}</strong></span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhuma disciplina cadastrada.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card structure-card" aria-labelledby="assignments-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <h2 id="assignments-title">Vínculos de ensino <span class="count-badge">{{ assignments|length }}</span></h2>
+      </div>
+      <details class="card-create">
+        <summary class="button button-primary button-compact">Adicionar vínculo <span aria-hidden="true">+</span></summary>
+        <form method="post" action="{% url 'accounts:teaching_assignment_create' %}" class="create-form">{% csrf_token %}
+          {% for field in assignment_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+          {% if assignment_form.non_field_errors %}<div class="form-errors">{{ assignment_form.non_field_errors }}</div>{% endif %}
+          <button class="button button-primary" type="submit">Vincular ensino</button>
+        </form>
+      </details>
+    </div>
+    <div class="list-toolbar">
+      <label class="search-field">
+        <span class="sr-only">Pesquisar vínculo</span>
+        <input class="filter-input" type="search" placeholder="Pesquisar por professor, turma ou disciplina" aria-label="Pesquisar vínculos" data-filter-input data-filter-target="[data-assignment-list] [data-filter-value]">
+      </label>
+    </div>
+    {% if assignments %}
+      <ul class="data-list" data-assignment-list data-empty-text="Nenhum vínculo corresponde à pesquisa.">
+        {% for assignment in assignments %}<li data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}"><span class="data-main"><strong>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }}</strong><small>{{ assignment.classroom.name }} · {{ assignment.subject.name }}</small></span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhum vínculo cadastrado. Associe professores, turmas e disciplinas para abrir ciclos.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

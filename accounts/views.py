@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -57,6 +58,7 @@ def login_view(request):
                     audit_ms,
                     total_ms,
                 )
+                messages.success(request, f"Bem-vindo de volta, {user.first_name or user.email}.")
                 destination = "accounts:password_change" if user.must_change_password else request.GET.get("next") or "accounts:dashboard"
                 return redirect(destination)
         else:
@@ -78,7 +80,8 @@ def logout_view(request):
     if request.method == "POST":
         log_event("logout", actor=actor, object_type="session")
         logout(request)
-        return redirect("home")
+        messages.success(request, "Você saiu da sua conta com segurança.")
+        return redirect("accounts:login")
     return render(request, "accounts/logout.html")
 
 
@@ -91,6 +94,7 @@ def register_view(request):
             user = form.save()
             log_event("account_created", actor=user, object_type="user", object_id=user.pk)
         login(request, user)
+        messages.success(request, f"Sua escola foi criada. Bem-vindo à TRILHA, {user.first_name}.")
         return redirect("accounts:dashboard")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -101,8 +105,31 @@ def dashboard_view(request):
     if request.user.role in {User.Role.TEACHER, User.Role.STUDENT} and request.user.school_id:
         context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
     if request.user.role == User.Role.COORDINATOR and request.user.school_id:
-        context["classrooms"] = Classroom.objects.filter(school=request.user.school, is_active=True).prefetch_related("enrollments")
-        context["evaluation_periods"] = EvaluationPeriod.objects.filter(school=request.user.school).prefetch_related("teacher_evaluations__teaching_assignment__teacher", "teacher_evaluations__teaching_assignment__classroom", "teacher_evaluations__teaching_assignment__subject")[:8]
+        school = request.user.school
+        today = timezone.localdate()
+        context["classrooms"] = Classroom.objects.filter(school=school, is_active=True).prefetch_related("enrollments")
+        periods = list(
+            EvaluationPeriod.objects.filter(school=school)
+            .annotate(
+                evaluation_count=Count("teacher_evaluations", distinct=True),
+                response_count=Count("teacher_evaluations__answer_sheets", distinct=True),
+            )
+            .order_by("-starts_on", "-pk")[:4]
+        )
+        for period in periods:
+            if period.starts_on > today:
+                period.status_key, period.status_label = "scheduled", "Agendado"
+            elif period.ends_on < today:
+                period.status_key, period.status_label = "closed", "Encerrado"
+            else:
+                period.status_key, period.status_label = "open", "Em andamento"
+        context["evaluation_periods"] = periods
+        context["periods_count"] = EvaluationPeriod.objects.filter(school=school).count()
+        context["people_count"] = User.objects.filter(school=school).count()
+        context["pending_comments"] = AnonymousComment.objects.filter(
+            evaluation__period__school=school,
+            status=AnonymousComment.Status.PENDING,
+        ).count()
         context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
     elif request.user.role == User.Role.TEACHER:
         context["teaching_assignments"] = TeachingAssignment.objects.filter(
@@ -155,7 +182,7 @@ def password_change_view(request):
         log_event("password_changed", actor=request.user, object_type="user", object_id=request.user.pk)
         messages.success(request, "Sua senha foi alterada com segurança.")
         return redirect("accounts:profile")
-    return render(request, "registration/password_change_form.html", {"form": form})
+    return render(request, "accounts/password_change.html", {"form": form})
 
 
 @login_required
@@ -270,20 +297,30 @@ def _coordinator_school(request):
     return request.user.school
 
 
-@login_required
-def school_management_view(request):
-    school = _coordinator_school(request)
-    return render(request, "accounts/school_management.html", {
+def structure_context(school, classroom_form=None, subject_form=None, assignment_form=None):
+    return {
         "school": school,
         "classrooms": Classroom.objects.filter(school=school, is_active=True).prefetch_related("enrollments"),
         "subjects": Subject.objects.filter(school=school, is_active=True),
         "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"),
         "teachers": User.objects.filter(school=school, role=User.Role.TEACHER).order_by("last_name", "first_name"),
         "students": User.objects.filter(school=school, role=User.Role.STUDENT).order_by("last_name", "first_name"),
-        "classroom_form": ClassroomForm(),
-        "subject_form": SubjectForm(),
-        "assignment_form": TeachingAssignmentForm(school=school),
-    })
+        "classroom_form": classroom_form or ClassroomForm(),
+        "subject_form": subject_form or SubjectForm(),
+        "assignment_form": assignment_form or TeachingAssignmentForm(school=school),
+    }
+
+
+@login_required
+def school_management_view(request):
+    school = _coordinator_school(request)
+    return render(request, "accounts/structure.html", structure_context(school))
+
+
+@login_required
+def structure_view(request):
+    school = _coordinator_school(request)
+    return render(request, "accounts/structure.html", structure_context(school))
 
 
 @login_required
@@ -298,8 +335,8 @@ def create_classroom_view(request):
         else:
             log_event("classroom_created", actor=request.user, object_type="classroom")
             messages.success(request, "Turma criada.")
-            return redirect("accounts:school_management")
-    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": form, "subject_form": SubjectForm(), "assignment_form": TeachingAssignmentForm(school=school), "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+            return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(school, classroom_form=form))
 
 
 @login_required
@@ -314,8 +351,8 @@ def create_subject_view(request):
         else:
             log_event("subject_created", actor=request.user, object_type="subject")
             messages.success(request, "Disciplina criada.")
-            return redirect("accounts:school_management")
-    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": ClassroomForm(), "subject_form": form, "assignment_form": TeachingAssignmentForm(school=school), "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+            return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(school, subject_form=form))
 
 
 @login_required
@@ -332,8 +369,8 @@ def create_teaching_assignment_view(request):
         else:
             log_event("teaching_assignment_created", actor=request.user, object_type="teaching_assignment")
             messages.success(request, "Vínculo de ensino criado.")
-            return redirect("accounts:school_management")
-    return render(request, "accounts/school_management.html", {"school": school, "classroom_form": ClassroomForm(), "subject_form": SubjectForm(), "assignment_form": form, "classrooms": Classroom.objects.filter(school=school, is_active=True), "subjects": Subject.objects.filter(school=school, is_active=True), "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"), "teachers": User.objects.filter(school=school, role=User.Role.TEACHER), "students": User.objects.filter(school=school, role=User.Role.STUDENT)})
+            return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(school, assignment_form=form))
 
 
 @login_required
@@ -351,6 +388,7 @@ def temporary_credential_view(request, user_id):
             target.must_change_password = True
             target.save(update_fields=["password", "must_change_password"])
             log_event("temporary_credential_issued", actor=request.user, object_type="user", object_id=target.pk)
+        messages.success(request, "Credencial provisória gerada. Ela aparece uma única vez nesta tela.")
     return render(request, "accounts/temporary_credential.html", {"target": target, "temporary_password": temporary_password})
 
 

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/error.css' %}?v=1">{% endblock %}
+{% block content %}
+<main class="error-shell">
+  <a class="skip-link" href="#error-content">Ir para o conteúdo</a>
+  <a class="error-brand" href="{% url 'home' %}" aria-label="TRILHA — página inicial"><img src="{% static 'img/logo-completo.png' %}" alt="TRILHA"></a>
+  <section class="error-card" id="error-content">
+    <p class="error-code" aria-hidden="true">{% block code %}404{% endblock %}</p>
+    <p class="eyebrow"><span aria-hidden="true"></span>{% block eyebrow %}PÁGINA NÃO ENCONTRADA{% endblock %}</p>
+    <h1>{% block heading %}Esta trilha ainda não chega aqui.{% endblock %}</h1>
+    <p class="error-lede">{% block lede %}O endereço que você buscou não foi encontrado ou mudou de lugar.{% endblock %}</p>
+    <div class="error-actions">
+      {% if request.user.is_authenticated %}<a class="button button-primary" href="{% url 'accounts:dashboard' %}">Ir para o painel <span aria-hidden="true">↗</span></a>{% else %}<a class="button button-primary" href="{% url 'accounts:login' %}">Entrar <span aria-hidden="true">↗</span></a>{% endif %}
+      <a class="button button-secondary" href="{% url 'home' %}">Página inicial</a>
+    </div>
+    <div class="error-note">
+      <strong>{% block note_title %}O que fazer agora{% endblock %}</strong>
+      <p>{% block note_text %}Confira o endereço digitado ou volte pelo menu da sua área interna.{% endblock %}</p>
+    </div>
+  </section>
+  <p class="error-foot">TRILHA · escuta que vira caminho</p>
+</main>
+{% endblock %}

@@ -17,9 +17,7 @@
         if (matches) visible += 1;
       });
       if (counter) {
-        counter.textContent = query
-          ? `Exibindo ${visible} de ${total} contas`
-          : `${total} ${total === 1 ? "conta cadastrada" : "contas cadastradas"}`;
+        counter.textContent = query ? `Exibindo ${visible} de ${total} contas` : "";
       }
     };
 

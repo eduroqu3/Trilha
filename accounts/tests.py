@@ -36,8 +36,9 @@ class InternalDashboardPresentationTests(TestCase):
 
     def test_dashboard_renders_profile_navigation_for_each_role(self):
         dashboard_url = reverse("accounts:dashboard")
+        profile_url = reverse("accounts:profile")
         profiles = (
-            (self.coordinator, "Gestão escolar"),
+            (self.coordinator, "Usuários"),
             (self.teacher, "Meus resultados"),
             (self.student, "Avaliações"),
         )
@@ -51,8 +52,13 @@ class InternalDashboardPresentationTests(TestCase):
                 self.assertContains(response, navigation_label)
                 self.assertContains(
                     response,
-                    f'href="{dashboard_url}" aria-label="TRILHA — ir ao painel interno"',
+                    'class="internal-account" aria-label="Conta atual"',
                 )
+                self.assertContains(
+                    response,
+                    f'class="account-edit" href="{profile_url}"',
+                )
+                self.assertNotContains(response, "ir ao painel interno")
 
 
 class AuthenticationFlowTests(TestCase):
@@ -391,7 +397,7 @@ class EvaluationPrivacyTests(TestCase):
             "ends_on": (self.today + timezone.timedelta(days=5)).isoformat(),
             "teaching_assignments": [self.assignment.pk],
         })
-        self.assertRedirects(response, reverse("accounts:dashboard"))
+        self.assertRedirects(response, reverse("accounts:cycles"))
         created_period = EvaluationPeriod.objects.get(name="Período válido")
         self.assertEqual(created_period.teacher_evaluations.count(), 1)
         self.assertEqual(EvaluationQuestion.objects.filter(is_active=True).count(), 5)
@@ -783,3 +789,98 @@ class CommunicationFlowTests(TestCase):
         self.assertIn("evaluation_closing: 1 verificados, 0 emails enviados", output.getvalue())
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(EmailDelivery.objects.exists())
+
+
+class InternalNavigationAndFeedbackTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Escola de navegação", slug="escola-navegacao")
+        self.coordinator = User.objects.create_user(
+            email="coord-nav@example.test", password="SenhaSintetica123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.school.created_by = self.coordinator
+        self.school.save(update_fields=["created_by"])
+        self.teacher = User.objects.create_user(
+            email="docente-nav@example.test", password="SenhaSintetica123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="aluno-nav@example.test", password="SenhaSintetica123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma navegação", academic_year=2026)
+        self.subject = Subject.objects.create(school=self.school, name="Disciplina navegação")
+        self.assignment = TeachingAssignment.objects.create(
+            classroom=self.classroom, subject=self.subject, teacher=self.teacher,
+        )
+        today = timezone.localdate()
+        self.period = EvaluationPeriod.objects.create(
+            school=self.school, name="Ciclo de navegação",
+            starts_on=today, ends_on=today + timezone.timedelta(days=7), created_by=self.coordinator,
+        )
+
+    def test_coordinator_pages_render_with_shared_shell(self):
+        self.client.force_login(self.coordinator)
+        pages = [
+            reverse("accounts:users"),
+            reverse("accounts:structure"),
+            reverse("accounts:questionnaire"),
+            reverse("accounts:cycles"),
+            reverse("accounts:cycle_detail", args=[self.period.pk]),
+            reverse("accounts:results"),
+            reverse("accounts:moderation"),
+        ]
+        for url in pages:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="internal-app"')
+                self.assertNotContains(response, "ir ao painel interno")
+
+    def test_restricted_pages_are_hidden_from_other_roles(self):
+        pages = [
+            reverse("accounts:users"),
+            reverse("accounts:structure"),
+            reverse("accounts:cycles"),
+            reverse("accounts:results"),
+            reverse("accounts:moderation"),
+        ]
+        for user in (self.teacher, self.student):
+            client = self.client_class()
+            client.force_login(user)
+            for url in pages:
+                with self.subTest(role=user.role, url=url):
+                    self.assertEqual(client.get(url).status_code, 404)
+
+    def test_login_and_logout_use_standard_messages(self):
+        login = self.client.post(reverse("accounts:login"), {
+            "username": self.coordinator.email, "password": "SenhaSintetica123!",
+        }, follow=True)
+        self.assertContains(login, "Bem-vindo de volta, Coordenação.")
+
+        logout = self.client.post(reverse("accounts:logout"), follow=True)
+        self.assertRedirects(logout, reverse("accounts:login"))
+        self.assertContains(logout, "Você saiu da sua conta com segurança.")
+
+    @override_settings(DEBUG=False)
+    def test_error_pages_keep_trilha_identity(self):
+        not_found = self.client.get("/endereco-inexistente/")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertContains(not_found, "error-shell", status_code=404)
+        self.assertContains(not_found, "Página não encontrada", status_code=404)
+
+        csrf_client = self.client_class(enforce_csrf_checks=True)
+        csrf_client.force_login(self.coordinator)
+        forbidden = csrf_client.post(reverse("accounts:logout"))
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertContains(forbidden, "Este trecho pede outra permissão.", status_code=403)
+
+    @override_settings(DEBUG=False)
+    def test_server_error_page_keeps_trilha_identity(self):
+        from django.test import RequestFactory
+        from django.views.defaults import server_error
+
+        response = server_error(RequestFactory().get("/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("TRILHA", response.content.decode())
+        self.assertIn("error-shell", response.content.decode())

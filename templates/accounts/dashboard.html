@@ -2,178 +2,226 @@
 {% block title %}Painel — TRILHA{% endblock %}
 {% block eyebrow %}{% if profile.role == 'coordinator' %}COORDENAÇÃO · ESCUTA PUBLICADA{% elif profile.role == 'teacher' %}ESCUTA PUBLICADA{% else %}UMA ESCUTA COM CUIDADO{% endif %}{% endblock %}
 {% block heading %}Painel{% endblock %}
-{% block intro %}{% if profile.role == 'coordinator' %}Uma leitura agregada para apoiar conversas sobre aprendizagem, sem ranking e sem veredito.{% elif profile.role == 'teacher' %}Olá, {{ profile.get_full_name|default:profile.email }}. Aqui estão os sinais compartilhados sobre suas aulas e os próximos passos da nossa conversa.{% else %}Olá, {{ profile.get_full_name|default:profile.email }}. Este é o seu espaço para compartilhar como aprende e acompanhar os avisos da escola.{% endif %}{% endblock %}
+{% block intro %}{% if profile.role == 'coordinator' %}Uma leitura agregada para apoiar conversas sobre aprendizagem, sem ranking e sem veredito.{% elif profile.role == 'teacher' %}Olá, {{ profile.get_full_name|default:profile.email }}. Veja os sinais das suas aulas e os próximos passos da conversa.{% else %}Olá, {{ profile.get_full_name|default:profile.email }}. Este é o seu espaço para compartilhar como aprende e acompanhar os avisos da escola.{% endif %}{% endblock %}
 {% block card %}
 <div class="dashboard-overview">
   <aside class="reading-note" aria-labelledby="como-ler-painel">
     <h2 id="como-ler-painel">Como ler estes dados</h2>
-    <p>Os resultados são sinais agregados de ciclos publicados. Limites de amostra e supressões protegem o anonimato; esta avaliação é ponto de partida para conversa, não veredito.</p>
+    <p>Os resultados são sinais agregados de ciclos publicados. Limites de amostra protegem o anonimato; a avaliação é ponto de partida para conversa, não veredito.</p>
   </aside>
 
   {% if profile.role == 'coordinator' %}
-    <section class="panel-card" aria-labelledby="dashboard-visao-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">ACOMPANHAMENTO</p>
-        <h2 id="dashboard-visao-title">Visão da escola</h2>
-      </div>
-      <div class="metric-grid">
-        <article class="metric-card"><span>Turmas ativas</span><strong>{{ classrooms|length }}</strong><small>turmas cadastradas nesta escola</small></article>
-        <article class="metric-card"><span>Períodos de escuta</span><strong>{{ evaluation_periods|length }}</strong><small>últimos períodos registrados</small></article>
-        <article class="metric-card"><span>Coordenação</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>média dos últimos 12 meses</small></article>
-      </div>
-    </section>
+    <div class="metric-grid metric-grid-4">
+      <article class="metric-card"><span>Turmas ativas</span><strong>{{ classrooms|length }}</strong><small>nesta escola</small></article>
+      <article class="metric-card"><span>Pessoas</span><strong>{{ people_count }}</strong><small>com acesso</small></article>
+      <article class="metric-card"><span>Ciclos</span><strong>{{ periods_count }}</strong><small>períodos registrados</small></article>
+      <article class="metric-card metric-card-accent"><span>Coordenação</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>média dos últimos 12 meses</small></article>
+    </div>
 
     <section class="panel-card" id="avaliacoes" aria-labelledby="dashboard-evaluations-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">CICLOS PUBLICADOS</p>
-        <h2 id="dashboard-evaluations-title">Períodos e resultados</h2>
+      <div class="card-head">
+        <div class="card-head-copy">
+          <p class="result-kicker">CICLOS RECENTES</p>
+          <h2 id="dashboard-evaluations-title">Períodos de escuta</h2>
+        </div>
+        <a class="text-link" href="{% url 'accounts:cycles' %}">Ver todos os ciclos <span aria-hidden="true">→</span></a>
       </div>
       {% if evaluation_periods %}
-        <ul class="coord-list period-list">
+        <div class="cycle-list">
           {% for period in evaluation_periods %}
-            <li class="period-item">
-              <div>
-                <strong>{{ period.name }}</strong>
-                <small>{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</small>
-                {% if period.teacher_evaluations.all %}
-                  <ul class="nested-list">
-                    {% for evaluation in period.teacher_evaluations.all %}
-                      <li><span>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</span><a class="button button-secondary button-compact" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Ver resultados</a></li>
-                    {% endfor %}
-                  </ul>
-                {% endif %}
+            <article class="cycle-row">
+              <div class="cycle-main">
+                <div class="cycle-title">
+                  <h3>{{ period.name }}</h3>
+                  <span class="status-pill status-{{ period.status_key }}">{{ period.status_label }}</span>
+                </div>
+                <p class="cycle-dates">{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</p>
               </div>
-            </li>
+              <div class="cycle-stats">
+                <span><strong>{{ period.evaluation_count }}</strong> {% if period.evaluation_count == 1 %}avaliação{% else %}avaliações{% endif %}</span>
+                <span><strong>{{ period.response_count }}</strong> {% if period.response_count == 1 %}resposta{% else %}respostas{% endif %}</span>
+              </div>
+              <a class="text-button" href="{% url 'accounts:cycle_detail' period.pk %}">Abrir <span aria-hidden="true">→</span></a>
+            </article>
           {% endfor %}
-        </ul>
+        </div>
       {% else %}
-        <p class="empty-state">Nenhum período de avaliação cadastrado.</p>
+        <p class="empty-state">Nenhum período cadastrado. Abra o primeiro ciclo para começar a escuta.</p>
       {% endif %}
-      <p class="threshold-note">Resultados e comentários são exibidos somente quando o recorte atinge cinco respostas.</p>
-      <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período <span aria-hidden="true">↗</span></a></div>
+      <div class="card-footer"><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período <span aria-hidden="true">↗</span></a></div>
+    </section>
+
+    <section class="panel-card" aria-labelledby="dashboard-shortcuts-title">
+      <div class="card-head">
+        <div class="card-head-copy">
+          <p class="result-kicker">ATALHOS</p>
+          <h2 id="dashboard-shortcuts-title">Por onde continuar</h2>
+        </div>
+      </div>
+      <div class="shortcut-grid">
+        <a class="shortcut" href="{% url 'accounts:users' %}">
+          <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M17 8.5h4M19 6.5v4"/></svg></span>
+          <span class="shortcut-copy"><strong>Usuários</strong><small>{{ people_count }} contas na escola</small></span>
+          <span class="shortcut-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="shortcut" href="{% url 'accounts:structure' %}">
+          <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8 21 7l-9 4.2L3 7l9-4.2Z"/><path d="m3 12 9 4.2L21 12"/><path d="m3 17 9 4.2L21 17"/></svg></span>
+          <span class="shortcut-copy"><strong>Estrutura</strong><small>Turmas, disciplinas e vínculos</small></span>
+          <span class="shortcut-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="shortcut" href="{% url 'accounts:results' %}">
+          <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+          <span class="shortcut-copy"><strong>Resultados</strong><small>PDF e CSV por recorte</small></span>
+          <span class="shortcut-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="shortcut" href="{% url 'accounts:moderation' %}">
+          <span class="shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 20 6v6c0 4.6-3.2 8-8 9-4.8-1-8-4.4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <span class="shortcut-copy"><strong>Moderação</strong><small>{{ pending_comments }} {% if pending_comments == 1 %}comentário pendente{% else %}comentários pendentes{% endif %}</small></span>
+          <span class="shortcut-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
     </section>
 
     <div class="panel-columns">
-      <section class="panel-card" aria-labelledby="dashboard-structure-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">UM CAMINHO POR VEZ</p>
-          <h2 id="dashboard-structure-title">Estrutura da escola</h2>
+      <section class="panel-card" aria-labelledby="dashboard-coordinator-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">INDICADOR AGREGADO</p>
+            <h2 id="dashboard-coordinator-title">Avaliação da coordenação</h2>
+          </div>
         </div>
-        <p class="panel-context">Turmas, disciplinas e vínculos de ensino ficam reunidos na gestão escolar. Abra um bloco de cada vez e acompanhe o que já está cadastrado.</p>
-        <div class="metric-grid">
-          <article class="metric-card"><span>Turmas</span><strong>{{ classrooms|length }}</strong><small>ativas</small></article>
-        </div>
-        <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:school_management' %}">Gestão escolar <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:invite' %}">Convidar pessoas</a></div>
+        {% if coordinator_metrics.released %}<p class="aggregate-score">{{ coordinator_metrics.average }} <span>média · {{ coordinator_metrics.count }} respostas em 12 meses</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esse resultado.</p>{% endif %}
       </section>
 
-      <section class="panel-card" aria-labelledby="dashboard-coordinator-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">INDICADOR AGREGADO</p>
-          <h2 id="dashboard-coordinator-title">Avaliação da coordenação</h2>
+      <section class="panel-card" aria-labelledby="dashboard-communication-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">COMUNICAÇÃO</p>
+            <h2 id="dashboard-communication-title">Conversas da escola</h2>
+          </div>
         </div>
-        <p class="panel-context">Janela dos últimos 12 meses.</p>
-        {% if coordinator_metrics.released %}<p class="aggregate-score">{{ coordinator_metrics.average }} <span>média · {{ coordinator_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para divulgar esse resultado.</p>{% endif %}
+        <div class="workspace-actions"><a class="button button-secondary" href="{% url 'accounts:feedback_list' %}">Devolutivas</a><a class="button button-secondary" href="{% url 'accounts:announcement_manage' %}">Avisos</a></div>
       </section>
     </div>
-
-    <section class="panel-card" aria-labelledby="dashboard-communication-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">COMUNICAÇÃO</p>
-        <h2 id="dashboard-communication-title">Acompanhe as conversas</h2>
-      </div>
-      <p class="panel-context">Devolutivas são conversas privadas com professores; avisos chegam a estudantes, turmas ou pessoas selecionadas.</p>
-      <div class="workspace-actions"><a class="button button-secondary" href="{% url 'accounts:feedback_list' %}">Devolutivas</a><a class="button button-secondary" href="{% url 'accounts:announcement_manage' %}">Gerenciar avisos</a></div>
-    </section>
 
   {% elif profile.role == 'teacher' %}
     <div class="panel-columns">
       <section class="panel-card" aria-labelledby="dashboard-classes-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">ENSINO</p>
-          <h2 id="dashboard-classes-title">Minhas turmas e disciplinas</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ENSINO</p>
+            <h2 id="dashboard-classes-title">Minhas turmas</h2>
+          </div>
         </div>
         {% if teaching_assignments %}
-          <ul class="safe-list">{% for assignment in teaching_assignments %}<li><span>{{ assignment.classroom.name }} · {{ assignment.subject.name }}</span><small>{{ assignment.classroom.academic_year }} · {{ assignment.classroom.enrollments.count }} matrículas</small></li>{% endfor %}</ul>
+          <ul class="data-list">{% for assignment in teaching_assignments %}<li><span class="data-main"><strong>{{ assignment.classroom.name }}</strong><small>{{ assignment.subject.name }} · {{ assignment.classroom.academic_year }} · {{ assignment.classroom.enrollments.count }} matrículas</small></span></li>{% endfor %}</ul>
         {% else %}<p class="empty-state">Ainda não há vínculos de ensino para sua conta. Fale com a coordenação.</p>{% endif %}
       </section>
 
       <section class="panel-card" aria-labelledby="dashboard-feedback-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">COMUNICAÇÃO</p>
-          <h2 id="dashboard-feedback-title">Devolutivas pedagógicas</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">COMUNICAÇÃO</p>
+            <h2 id="dashboard-feedback-title">Devolutivas</h2>
+          </div>
         </div>
-        <p class="panel-context">Conversas privadas com a coordenação sobre contexto, possibilidades e próximos passos.</p>
+        <p class="card-sub">Conversas privadas com a coordenação sobre contexto e próximos passos.</p>
         <div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:feedback_list' %}">Abrir devolutivas <span aria-hidden="true">↗</span></a></div>
       </section>
     </div>
 
     <section class="panel-card" id="avaliacoes" aria-labelledby="dashboard-results-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">RESULTADOS</p>
-        <h2 id="dashboard-results-title">Minhas avaliações</h2>
+      <div class="card-head">
+        <div class="card-head-copy">
+          <p class="result-kicker">RESULTADOS</p>
+          <h2 id="dashboard-results-title">Minhas avaliações</h2>
+          <p class="card-sub">Cada recorte só abre quando reúne cinco respostas ou mais.</p>
+        </div>
       </div>
-      <p class="threshold-note">Os resultados aparecem somente em recortes com pelo menos cinco respostas.</p>
       {% if teacher_evaluations %}
-        <ul class="coord-list">{% for evaluation in teacher_evaluations %}<li><div><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><small>{{ evaluation.period.name }}</small></div><a class="button button-secondary button-compact" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Ver resultado</a></li>{% endfor %}</ul>
+        <ul class="data-list">{% for evaluation in teacher_evaluations %}<li><span class="data-main"><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><small>{{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</small></span><a class="text-button" href="{% url 'accounts:evaluation_results' evaluation.pk %}">Ver resultado <span aria-hidden="true">→</span></a></li>{% endfor %}</ul>
       {% else %}<p class="empty-state">Ainda não há resultados disponíveis.</p>{% endif %}
     </section>
 
-    <section class="panel-card" aria-labelledby="dashboard-coordinator-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">INDICADOR AGREGADO</p>
-        <h2 id="dashboard-coordinator-title">Avaliação da coordenação</h2>
-      </div>
-      <p class="panel-context">Janela dos últimos 12 meses.</p>
-      {% if coordinator_metrics.released %}<p class="aggregate-score">{{ coordinator_metrics.average }} <span>média · {{ coordinator_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Resultado indisponível até atingir cinco respostas.</p>{% endif %}
-    </section>
+    <div class="panel-columns">
+      <section class="panel-card" aria-labelledby="dashboard-coordinator-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">INDICADOR AGREGADO</p>
+            <h2 id="dashboard-coordinator-title">Avaliação da coordenação</h2>
+          </div>
+        </div>
+        {% if coordinator_metrics.released %}<p class="aggregate-score">{{ coordinator_metrics.average }} <span>média · {{ coordinator_metrics.count }} respostas em 12 meses</span></p>{% else %}<p class="threshold-note">Resultado indisponível até atingir cinco respostas.</p>{% endif %}
+      </section>
+
+      <section class="panel-card" aria-labelledby="dashboard-invite-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ESCOLA</p>
+            <h2 id="dashboard-invite-title">Incluir aluno</h2>
+          </div>
+        </div>
+        <p class="card-sub">Adicione um aluno às turmas sob sua responsabilidade.</p>
+        <div class="workspace-actions"><a class="button button-secondary" href="{% url 'accounts:invite' %}">Incluir aluno <span aria-hidden="true">→</span></a></div>
+      </section>
+    </div>
 
   {% else %}
     <section class="panel-card student-priority" id="avaliacoes" aria-labelledby="dashboard-open-evaluations-title">
-      <div class="panel-card-heading">
-        <p class="result-kicker">PRÓXIMA AÇÃO</p>
-        <h2 id="dashboard-open-evaluations-title">Avaliações de professores</h2>
+      <div class="card-head">
+        <div class="card-head-copy">
+          <p class="result-kicker">PRÓXIMA AÇÃO</p>
+          <h2 id="dashboard-open-evaluations-title">Avaliações abertas</h2>
+          <p class="card-sub">Sua contribuição é anônima e não fica associada ao seu nome.</p>
+        </div>
       </div>
-      <p class="panel-context">Sua contribuição é anônima. Responda apenas sobre aulas das turmas em que você está matriculado.</p>
       {% if open_evaluations %}
-        <ul class="coord-list">{% for evaluation in open_evaluations %}<li><div><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><small>Responder até {{ evaluation.period.ends_on|date:"d/m/Y" }}</small></div><a class="button button-primary button-compact" href="{% url 'accounts:student_evaluation' evaluation.pk %}">Responder <span aria-hidden="true">↗</span></a></li>{% endfor %}</ul>
+        <ul class="data-list">{% for evaluation in open_evaluations %}<li><span class="data-main"><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><small>Responder até {{ evaluation.period.ends_on|date:"d/m/Y" }}</small></span><a class="button button-primary button-compact" href="{% url 'accounts:student_evaluation' evaluation.pk %}">Responder <span aria-hidden="true">↗</span></a></li>{% endfor %}</ul>
       {% else %}<p class="empty-state">Não há avaliações abertas para suas turmas neste momento.</p>{% endif %}
     </section>
 
     <div class="panel-columns">
       <section class="panel-card" aria-labelledby="dashboard-classes-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">VÍNCULOS</p>
-          <h2 id="dashboard-classes-title">Minhas turmas</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">VÍNCULOS</p>
+            <h2 id="dashboard-classes-title">Minhas turmas</h2>
+          </div>
         </div>
-        {% if enrollments %}<ul class="safe-list">{% for enrollment in enrollments %}<li><span>{{ enrollment.classroom.name }}</span><small>Ano letivo {{ enrollment.classroom.academic_year }}</small></li>{% endfor %}</ul>{% else %}<p class="empty-state">Nenhuma matrícula está vinculada à sua conta.</p>{% endif %}
+        {% if enrollments %}<ul class="data-list">{% for enrollment in enrollments %}<li><span class="data-main"><strong>{{ enrollment.classroom.name }}</strong><small>Ano letivo {{ enrollment.classroom.academic_year }}</small></span></li>{% endfor %}</ul>{% else %}<p class="empty-state">Nenhuma matrícula está vinculada à sua conta.</p>{% endif %}
       </section>
 
       <section class="panel-card" aria-labelledby="dashboard-announcements-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">COMUNICAÇÃO</p>
-          <h2 id="dashboard-announcements-title">Avisos da escola</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">COMUNICAÇÃO</p>
+            <h2 id="dashboard-announcements-title">Avisos da escola</h2>
+          </div>
         </div>
-        <p class="panel-context">Consulte comunicados destinados a você e marque quando terminar de ler.</p>
-        <div class="workspace-actions"><a class="button button-secondary" href="{% url 'accounts:announcement_list' %}">Ver avisos</a></div>
+        <p class="card-sub">Comunicados destinados a você e às suas turmas.</p>
+        <div class="workspace-actions"><a class="button button-secondary" href="{% url 'accounts:announcement_list' %}">Ver avisos <span aria-hidden="true">→</span></a></div>
       </section>
     </div>
 
     <div class="panel-columns">
       <section class="panel-card" aria-labelledby="dashboard-coordinator-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">AVALIAÇÃO CONTÍNUA</p>
-          <h2 id="dashboard-coordinator-title">Avaliar a coordenação</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">AVALIAÇÃO CONTÍNUA</p>
+            <h2 id="dashboard-coordinator-title">Avaliar a coordenação</h2>
+          </div>
         </div>
-        <p class="panel-context">Uma nota de 1 a 5, sem campo de texto. O intervalo entre respostas é de 90 dias.</p>
         {% if coordinator_rating_available %}<div class="workspace-actions"><a class="button button-primary" href="{% url 'accounts:coordinator_rating' %}">Avaliar coordenação <span aria-hidden="true">↗</span></a></div>{% elif coordinator_next_available %}<p class="threshold-note">Disponível novamente a partir de {{ coordinator_next_available|date:"d/m/Y" }}.</p>{% else %}<p class="threshold-note">Sua próxima avaliação ficará disponível após o intervalo.</p>{% endif %}
       </section>
 
       <section class="panel-card" aria-labelledby="dashboard-school-metrics-title">
-        <div class="panel-card-heading">
-          <p class="result-kicker">INDICADOR DA ESCOLA</p>
-          <h2 id="dashboard-school-metrics-title">Avaliações gerais</h2>
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">INDICADOR DA ESCOLA</p>
+            <h2 id="dashboard-school-metrics-title">Avaliações gerais</h2>
+          </div>
         </div>
-        {% if school_general_metrics.released %}<p class="aggregate-score">{{ school_general_metrics.average }} <span>média · {{ school_general_metrics.count }} respostas liberadas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para exibir esse indicador.</p>{% endif %}
+        {% if school_general_metrics.released %}<p class="aggregate-score">{{ school_general_metrics.average }} <span>média · {{ school_general_metrics.count }} respostas</span></p>{% else %}<p class="threshold-note">Ainda não há respostas suficientes para exibir esse indicador.</p>{% endif %}
       </section>
     </div>
   {% endif %}

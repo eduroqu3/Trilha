@@ -1,0 +1,49 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Questionário — TRILHA{% endblock %}
+{% block eyebrow %}INSTRUMENTO DE ESCUTA{% endblock %}
+{% block heading %}Questionário{% endblock %}
+{% block intro %}As perguntas aplicadas a todos os professores em cada ciclo de avaliação.{% endblock %}
+{% block card %}
+<div class="split-layout">
+  <section class="panel-card" aria-labelledby="questionnaire-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">PERGUNTAS ATIVAS</p>
+        <h2 id="questionnaire-title">O que os alunos respondem</h2>
+        <p class="card-sub">{{ questions|length }} {% if questions|length == 1 %}pergunta comum{% else %}perguntas comuns{% endif %}</p>
+      </div>
+    </div>
+    <ol class="question-list">
+      {% for question in questions %}
+        <li>
+          <span class="question-number" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+          <div class="question-copy">
+            <p>{{ question.text }}</p>
+            <div class="question-scale" aria-label="Escala de 1 a 5">
+              <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+              <em>Não se aplica</em>
+            </div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty-state">Nenhuma pergunta ativa no momento.</li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <aside class="panel-card side-card" aria-labelledby="questionnaire-how-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">COMO FUNCIONA</p>
+        <h2 id="questionnaire-how-title">Leitura do instrumento</h2>
+      </div>
+    </div>
+    <dl class="fact-list">
+      <div><dt>Escala</dt><dd>1 a 5, de “Discordo” a “Concordo”.</dd></div>
+      <div><dt>Sem resposta</dt><dd>“Não se aplica” é registrado sem nota.</dd></div>
+      <div><dt>Comentário</dt><dd>Opcional, anônimo e revisado antes de qualquer exibição.</dd></div>
+      <div><dt>Divulgação</dt><dd>Resultados aparecem a partir de cinco respostas por recorte.</dd></div>
+    </dl>
+  </aside>
+</div>
+{% endblock %}

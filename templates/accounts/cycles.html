@@ -1,0 +1,41 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Ciclos — TRILHA{% endblock %}
+{% block eyebrow %}CICLOS DE ESCUTA{% endblock %}
+{% block heading %}Ciclos{% endblock %}
+{% block intro %}Períodos de avaliação abertos pela coordenação, com datas e participação.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período <span aria-hidden="true">↗</span></a>{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="cycles-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">PERÍODOS DE AVALIAÇÃO</p>
+      <h2 id="cycles-title">Histórico de ciclos <span class="count-badge">{{ periods|length }}</span></h2>
+    </div>
+  </div>
+  {% if periods %}
+    <div class="cycle-list">
+      {% for period in periods %}
+        <article class="cycle-row">
+          <div class="cycle-main">
+            <div class="cycle-title">
+              <h3>{{ period.name }}</h3>
+              <span class="status-pill status-{{ period.status.key }}">{{ period.status.label }}</span>
+            </div>
+            <p class="cycle-dates">{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</p>
+          </div>
+          <div class="cycle-stats">
+            <span><strong>{{ period.evaluation_count }}</strong> {% if period.evaluation_count == 1 %}avaliação{% else %}avaliações{% endif %}</span>
+            <span><strong>{{ period.response_count }}</strong> {% if period.response_count == 1 %}resposta{% else %}respostas{% endif %}</span>
+          </div>
+          <a class="button button-secondary button-compact" href="{% url 'accounts:cycle_detail' period.pk %}">Abrir ciclo <span aria-hidden="true">→</span></a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state empty-state-action">
+      <p>Nenhum ciclo aberto ainda. Defina as datas e os vínculos participantes do primeiro período.</p>
+      <a class="button button-primary button-compact" href="{% url 'accounts:evaluation_period_create' %}">Abrir primeiro período</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

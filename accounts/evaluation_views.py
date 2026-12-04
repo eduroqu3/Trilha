@@ -72,7 +72,7 @@ def evaluation_period_create_view(request):
             ])
             log_event("evaluation_period_created", actor=request.user, object_type="evaluation_period", object_id=period.pk)
         messages.success(request, "Período de avaliação criado para as turmas selecionadas.")
-        return redirect("accounts:dashboard")
+        return redirect("accounts:cycles")
     return render(request, "accounts/evaluation_period_form.html", {"form": form})
 
 
@@ -248,4 +248,6 @@ def moderate_comment_view(request, comment_id):
     comment.save(update_fields=["status", "moderated_by", "moderated_at"])
     log_event("anonymous_comment_moderated", actor=request.user, object_type="anonymous_comment", object_id=comment.pk)
     messages.success(request, "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado.")
+    if request.POST.get("next") == "moderation":
+        return redirect("accounts:moderation")
     return redirect("accounts:evaluation_results", evaluation_id=comment.evaluation_id)

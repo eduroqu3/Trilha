@@ -1,0 +1,44 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}{{ period.name }} — TRILHA{% endblock %}
+{% block eyebrow %}CICLO DE ESCUTA{% endblock %}
+{% block heading %}{{ period.name }}{% endblock %}
+{% block intro %}{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}{% endblock %}
+{% block page_context %}<p class="page-context"><span class="status-pill status-{{ status.key }}">{{ status.label }}</span></p>{% endblock %}
+{% block page_actions %}{% if pending_comments %}<a class="button button-secondary" href="{% url 'accounts:moderation' %}?periodo={{ period.pk }}">Revisar {{ pending_comments }} {% if pending_comments == 1 %}comentário{% else %}comentários{% endif %} <span aria-hidden="true">→</span></a>{% endif %}{% endblock %}
+{% block card %}
+<div class="metric-grid metric-grid-3">
+  <article class="metric-card"><span>Avaliações</span><strong>{{ rows|length }}</strong><small>vínculos no ciclo</small></article>
+  <article class="metric-card"><span>Respostas</span><strong>{{ total_responses }}</strong><small>contribuições anônimas</small></article>
+  <article class="metric-card"><span>Liberados</span><strong>{{ released_count }}</strong><small>recortes com 5+ respostas</small></article>
+</div>
+
+<section class="panel-card" aria-labelledby="cycle-evaluations-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">PARTICIPANTES</p>
+      <h2 id="cycle-evaluations-title">Avaliações do ciclo</h2>
+    </div>
+  </div>
+  {% if rows %}
+    <div class="data-list">
+      {% for row in rows %}
+        <div class="data-row">
+          <div class="data-main">
+            <strong>{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }}</strong>
+            <small>{{ row.evaluation.teaching_assignment.classroom.name }} · {{ row.evaluation.teaching_assignment.subject.name }}</small>
+          </div>
+          <div class="data-meta">
+            <span class="response-count">{{ row.response_count }} {% if row.response_count == 1 %}resposta{% else %}respostas{% endif %}</span>
+            <span class="status-pill {% if row.released %}is-open{% else %}is-waiting{% endif %}">{% if row.released %}Liberado{% else %}Aguardando{% endif %}</span>
+          </div>
+          <div class="data-actions">
+            {% if row.released %}<a class="text-button" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Ver resultados <span aria-hidden="true">→</span></a>{% else %}<a class="text-button text-button-muted" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Detalhes <span aria-hidden="true">→</span></a>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">Este ciclo não tem vínculos participantes.</p>
+  {% endif %}
+</section>
+{% endblock %}

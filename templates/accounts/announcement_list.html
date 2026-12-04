@@ -2,26 +2,39 @@
 {% block title %}Avisos — TRILHA{% endblock %}
 {% block eyebrow %}COMUNICAÇÃO{% endblock %}
 {% block heading %}Avisos da escola{% endblock %}
-{% block intro %}Os avisos destinados a você ficam reunidos aqui; marque quando terminar de ler.{% endblock %}
+{% block intro %}Comunicados destinados a você e às suas turmas.{% endblock %}
 {% block card %}
-{% if announcements %}
-  <div class="announcement-list">
-    {% for announcement in announcements %}
-      <article class="announcement-card{% if announcement.viewer_reads %} announcement-read{% endif %}">
-        <div class="announcement-meta"><time datetime="{{ announcement.published_at|date:'c' }}">{{ announcement.published_at|date:"d/m/Y H:i" }}</time><span>{% if announcement.viewer_reads %}Lido{% else %}Novo{% endif %}</span></div>
-        <h3>{{ announcement.title }}</h3>
-        <div class="announcement-body">{{ announcement.body|linebreaksbr }}</div>
-        {% if not announcement.viewer_reads %}
-          <form method="post" action="{% url 'accounts:announcement_read' announcement.pk %}">
-            {% csrf_token %}
-            <button class="button button-secondary button-compact" type="submit">Marcar como lido</button>
-          </form>
-        {% endif %}
-      </article>
-    {% endfor %}
+<section class="panel-card" aria-labelledby="notice-list-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">MURAL</p>
+      <h2 id="notice-list-title">Comunicados <span class="count-badge">{{ announcements|length }}</span></h2>
+      <p class="card-sub">Os avisos novos aparecem primeiro e ficam marcados até você abrir cada um.</p>
+    </div>
   </div>
-{% else %}
-  <p class="empty-state">Não há avisos publicados para você neste momento.</p>
-{% endif %}
-<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
+  {% if announcements %}
+    <ul class="notice-list">
+      {% for announcement in announcements %}
+        <li class="notice-row{% if not announcement.viewer_reads %} is-new{% endif %}">
+          <div class="notice-main">
+            <div class="notice-top">
+              <time datetime="{{ announcement.published_at|date:'c' }}">{{ announcement.published_at|date:"d/m/Y" }}</time>
+              {% if not announcement.viewer_reads %}<span class="status-pill is-waiting">Novo</span>{% endif %}
+            </div>
+            <h3>{{ announcement.title }}</h3>
+            <div class="notice-body">{{ announcement.body|linebreaksbr }}</div>
+          </div>
+          {% if not announcement.viewer_reads %}
+            <form class="notice-action" method="post" action="{% url 'accounts:announcement_read' announcement.pk %}">
+              {% csrf_token %}
+              <button class="text-button" type="submit">Marcar como lido <span aria-hidden="true">→</span></button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">Não há avisos publicados para você neste momento.</p>
+  {% endif %}
+</section>
 {% endblock %}

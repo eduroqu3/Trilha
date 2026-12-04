@@ -1,20 +1,25 @@
 {% extends "accounts/internal_base.html" %}
-{% block title %}Escola — TRILHA{% endblock %}
+{% block title %}Dados da escola — TRILHA{% endblock %}
 {% block eyebrow %}ESCOLA{% endblock %}
 {% block heading %}Dados da escola{% endblock %}
-{% block intro %}Edite apenas os dados principais da escola que você criou. Acessos e histórico permanecem protegidos.{% endblock %}
+{% block intro %}Identificação da escola que você criou e coordena.{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="school-data-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">COORDENAÇÃO PROPRIETÁRIA</p>
-    <h2 id="school-data-title">Identificação da escola</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CADASTRO</p>
+      <h2 id="school-data-title">Identificação da escola</h2>
+    </div>
   </div>
-  <p class="panel-context">Você é o coordenador proprietário desta escola.</p>
-  <form method="post">{% csrf_token %}
+  <form method="post" class="form-narrow">{% csrf_token %}
     {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
     <button class="button button-primary" type="submit">Salvar escola</button>
   </form>
-  <div class="danger-zone"><strong>Zona de atenção</strong><p>Excluir a escola desativa todos os acessos vinculados. O histórico de auditoria será preservado.</p><a class="danger-link" href="{% url 'accounts:school_delete' %}">Excluir esta escola <span aria-hidden="true">→</span></a></div>
 </section>
-<a class="auth-link" href="{% url 'accounts:profile' %}">← Voltar ao perfil</a>
+
+<section class="panel-card danger-zone" aria-labelledby="school-danger-title">
+  <strong id="school-danger-title">Zona de atenção</strong>
+  <p>Excluir a escola desativa todos os acessos vinculados. O histórico de auditoria é preservado.</p>
+  <a class="danger-link" href="{% url 'accounts:school_delete' %}">Excluir esta escola <span aria-hidden="true">→</span></a>
+</section>
 {% endblock %}

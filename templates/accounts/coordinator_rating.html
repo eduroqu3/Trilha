@@ -2,16 +2,17 @@
 {% block title %}Avaliar a coordenação — TRILHA{% endblock %}
 {% block eyebrow %}AVALIAÇÃO CONTÍNUA{% endblock %}
 {% block heading %}Avaliar a coordenação{% endblock %}
-{% block intro %}A avaliação contínua da coordenação aceita uma resposta a cada 90 dias. Não há campo de texto e a nota não fica vinculada ao seu nome nos resultados.{% endblock %}
+{% block intro %}Uma resposta a cada 90 dias, sem campo de texto e sem vínculo com seu nome.{% endblock %}
 {% block card %}
-
 {% if can_rate %}
-  <section class="panel-card questionnaire-card" aria-labelledby="coordinator-form-title">
-    <div class="panel-card-heading">
-      <p class="result-kicker">UMA NOTA POR VEZ</p>
-      <h2 id="coordinator-form-title">Como está a coordenação?</h2>
+  <section class="panel-card" aria-labelledby="coordinator-form-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">UMA NOTA POR VEZ</p>
+        <h2 id="coordinator-form-title">Como está a coordenação?</h2>
+        <p class="card-sub">Considere sua experiência geral com a coordenação da escola.</p>
+      </div>
     </div>
-    <p class="panel-context">Escolha uma nota de 1 a 5, considerando sua experiência geral com a coordenação.</p>
     <form method="post" class="questionnaire-form" novalidate>{% csrf_token %}
       {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <fieldset class="evaluation-field">
@@ -25,20 +26,24 @@
   </section>
 {% else %}
   <section class="panel-card" aria-labelledby="coordinator-wait-title">
-    <div class="panel-card-heading">
-      <p class="result-kicker">INTERVALO ATIVO</p>
-      <h2 id="coordinator-wait-title">Próxima resposta em {{ next_available_at|date:"d/m/Y" }}</h2>
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">INTERVALO ATIVO</p>
+        <h2 id="coordinator-wait-title">Próxima resposta em {{ next_available_at|date:"d/m/Y" }}</h2>
+      </div>
     </div>
-    <p class="panel-context">Sua próxima resposta ficará disponível em {{ next_available_at|date:"d/m/Y" }}. A opção permanece visível no seu painel.</p>
+    <p class="card-sub">A opção permanece visível no seu painel quando o intervalo terminar.</p>
   </section>
 {% endif %}
 
 <section class="panel-card" aria-labelledby="coordinator-result-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">INDICADOR AGREGADO</p>
-    <h2 id="coordinator-result-title">Resultado agregado</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">INDICADOR AGREGADO</p>
+      <h2 id="coordinator-result-title">Resultado agregado</h2>
+      <p class="card-sub">Janela de {{ metrics.start_month|date:"m/Y" }} a {{ metrics.end_month|date:"m/Y" }}.</p>
+    </div>
   </div>
-  <p class="chart-caption">Janela: {{ metrics.start_month|date:"m/Y" }} a {{ metrics.end_month|date:"m/Y" }}.</p>
   {% if metrics.released %}
     <p class="aggregate-score">{{ metrics.average }} <span>em {{ metrics.count }} respostas</span></p>
     {% if metrics.months %}
@@ -50,5 +55,4 @@
     <p class="threshold-note">Ainda não há respostas suficientes para divulgar um resultado agregado.</p>
   {% endif %}
 </section>
-<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

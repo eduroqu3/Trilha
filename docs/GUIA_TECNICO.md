@@ -16,7 +16,7 @@ as classes de templates e imagens, sem listar arquivos gerados):
 .
 ├── accounts/                         # Aplicação Django e regras de negócio
 │   ├── admin.py, apps.py, models.py   # Administração, configuração e modelos
-│   ├── views.py, evaluation_views.py, communication_views.py
+│   ├── views.py, coordinator_views.py, evaluation_views.py, communication_views.py
 │   ├── forms.py, urls.py, middleware.py, utils.py
 │   ├── evaluation_metrics.py, report_exports.py
 │   ├── email_backend.py, email_notifications.py
@@ -27,16 +27,17 @@ as classes de templates e imagens, sem listar arquivos gerados):
 │   ├── settings/                      # base, local e production
 │   ├── urls.py, views.py, wsgi.py
 ├── docs/                              # Orientações, guias e plano já existente
-│   ├── AGENTE.md, GUIA_PRODUTO.md, GUIA_TECNICO.md, PLANO_INTERFACE_VISUAL.md
+│   ├── GUIA_PRODUTO.md, GUIA_TECNICO.md, PLANO_ALTERACOES.md
 │   └── img_ref/                       # 14 capturas de referência do sistema legado
 ├── static/                            # Arquivos estáticos de autoria
-│   ├── css/                           # app.css, auth.css, workspace.css
-│   ├── img/                           # marca, ilustrações e favicon
-│   ├── js/                            # password-toggle.js e user-filter.js
+│   ├── css/                            # app.css, auth.css, workspace.css
+│   ├── img/                            # marca, ilustrações e favicon
+│   ├── js/                             # password-toggle.js, user-filter.js e toasts.js
 │   └── src/input.css                  # fonte Tailwind de app.css
 ├── templates/                         # Templates HTML Django
-│   ├── accounts/                      # telas internas, autenticação e emails
+│   ├── accounts/                      # telas internas por perfil, autenticação e emails
 │   ├── registration/                  # fluxos de redefinição/troca de senha
+│   ├── 403.html, 404.html, 500.html   # páginas de erro com a identidade TRILHA
 │   ├── base.html, landing.html
 ├── .env.local.example, .env.render.example
 ├── .gitignore, .python-version, requirements.txt
@@ -161,8 +162,44 @@ verde escuro e mostarda; Fraunces para títulos, Manrope para corpo, navegação
 Layout em duas colunas no desktop e empilhado no mobile, sem rolagem horizontal.
 Na área interna, três zonas persistentes em telas amplas (conta, navegação lateral,
 área produtiva); no mobile, navegação recolhível e área produtiva em largura total.
-Container até 1192 px, margens móveis de 20 px (16 px até 420 px), corpo de 14–15 px.
-Foco visível com `outline: 3px solid var(--mustard); outline-offset: 4px`.
+O bloco menu + conteúdo é centralizado na viewport, com margens laterais iguais, e o
+card de conta no topo da barra lateral é quadrado (sem a logo dentro do sistema
+interno). Container até 1192 px, margens móveis de 20 px (16 px até 420 px), corpo de
+14–15 px. Foco visível com `outline: 3px solid var(--mustard); outline-offset: 4px`.
 Manter navegação por teclado, foco em menus/diálogos, skip link, suporte a
 `prefers-reduced-motion`, alvos de toque legíveis, funções essenciais sem JavaScript
 e critérios WCAG AA.
+
+### Área interna por perfil
+
+`templates/accounts/internal_base.html` é o shell comum (barra lateral, card de conta,
+conteúdo e toasts); `_internal_nav.html` define o menu de cada perfil. As seções
+seguem `docs/PLANO_ALTERACOES.md`:
+
+| Perfil | Seções |
+|---|---|
+| Coordenação | Painel, Usuários, Estrutura, Questionário (leitura), Ciclos, Resultados e relatórios, Moderação, Devolutivas, Avisos, Dados da escola e Conta |
+| Professor | Painel e meus resultados, Devolutivas, Incluir aluno e Conta |
+| Aluno | Avaliações disponíveis, Avaliar coordenação, Avisos e Conta |
+
+As views da coordenação ficam em `accounts/coordinator_views.py` (Usuários,
+Questionário, Ciclos e detalhe do ciclo, Resultados, Moderação); as rotas estão em
+`accounts/urls.py` (`usuarios/`, `questionario/`, `ciclos/`, `resultados/`,
+`moderacao/`). Acesso de outro perfil a uma seção restrita responde 404.
+
+### Avisos padronizados
+
+Todo feedback de ação usa `django.contrib.messages` renderizado por
+`templates/accounts/_toasts.html` (sucesso em verde, erro em vermelho, aviso em
+mostarda) e animado por `static/js/toasts.js`. Login, logout, cadastro, criação de
+turma/disciplina/vínculo, credencial provisória, avaliações, devolutivas e avisos
+emitem mensagem; ao adicionar uma ação nova, inclua a mensagem correspondente.
+
+### Páginas de erro
+
+`templates/403.html`, `404.html` e `500.html` estendem `accounts/error_base.html` e
+usam `static/css/error.css`. `config/views.py` define `error_403`, `error_404`,
+`error_500` e `csrf_failure`, registrados em `config/urls.py` (`handler403`,
+`handler404`, `handler500`) e em `CSRF_FAILURE_VIEW`. Só aparecem com `DEBUG=False`;
+para inspecionar localmente, use `manage.py runserver --insecure` com settings que
+tenham `DEBUG=False`.

@@ -81,11 +81,13 @@ class InviteForm(forms.Form):
                     pk__in=classroom_ids, school_id=requesting_user.school_id, is_active=True
                 )
                 self.fields["classroom"].required = True
+                self.fields["classroom"].empty_label = "Selecione uma turma"
             elif requesting_user.role == User.Role.COORDINATOR:
                 self.fields["classroom"].queryset = Classroom.objects.filter(
                     school_id=requesting_user.school_id, is_active=True
                 )
                 self.fields["classroom"].required = False
+                self.fields["classroom"].empty_label = "Sem turma definida"
 
     def clean_email(self):
         return self.cleaned_data["email"].lower()

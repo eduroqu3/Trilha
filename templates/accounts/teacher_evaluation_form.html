@@ -1,23 +1,33 @@
 {% extends "accounts/internal_base.html" %}
-{% block title %}Avaliar experiência de aula — TRILHA{% endblock %}
+{% block title %}Avaliar aulas — TRILHA{% endblock %}
 {% block eyebrow %}QUESTIONÁRIO DE ESCUTA{% endblock %}
 {% block heading %}Avaliação do professor{% endblock %}
-{% block intro %}As respostas são tratadas sem vínculo com seu nome na consulta de resultados. Comentários passam por moderação e podem conter pistas identificadoras; evite citar nomes ou detalhes pessoais.{% endblock %}
-{% block page_context %}<p class="page-context"><strong>{{ evaluation.teaching_assignment.subject.name }} · {{ evaluation.teaching_assignment.classroom.name }}</strong><br>{{ evaluation.period.name }} · {{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</p>{% endblock %}
+{% block intro %}Responda com tranquilidade: as respostas não ficam associadas ao seu nome.{% endblock %}
+{% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:dashboard' %}#avaliacoes">Cancelar</a>{% endblock %}
+{% block page_context %}
+<div class="context-row">
+  <span class="context-chip"><span>Turma</span>{{ evaluation.teaching_assignment.classroom.name }}</span>
+  <span class="context-chip"><span>Disciplina</span>{{ evaluation.teaching_assignment.subject.name }}</span>
+  <span class="context-chip"><span>Período</span>{{ evaluation.period.name }}</span>
+  <span class="context-chip"><span>Até</span>{{ evaluation.period.ends_on|date:"d/m/Y" }}</span>
+</div>
+{% endblock %}
 {% block card %}
 <section class="panel-card questionnaire-card" aria-labelledby="questionnaire-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">CINCO PERGUNTAS</p>
-    <h2 id="questionnaire-title">Sua experiência nas aulas</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CINCO PERGUNTAS</p>
+      <h2 id="questionnaire-title">Sua experiência nas aulas</h2>
+      <p class="card-sub">Marque de 1 a 5. Use “Não se aplica” quando a pergunta não fizer sentido para você.</p>
+    </div>
   </div>
-  <p class="panel-context">Marque de 1 a 5. Use “Não se aplica” quando a pergunta não fizer sentido para sua experiência.</p>
   <form method="post" class="questionnaire-form" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}
       {% if field.name == "comment" %}
         <div class="text-question">
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          <p class="form-help">Opcional · até 1.200 caracteres · será revisado antes de qualquer exibição.</p>
+          <p class="form-help">Até 1.200 caracteres, revisado antes de qualquer exibição. Evite nomes ou detalhes pessoais.</p>
           {{ field }}
           {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
         </div>
@@ -25,7 +35,6 @@
         <fieldset class="evaluation-field">
           <legend>{{ field.label }}</legend>
           <div class="scale-options">{% for radio in field %}<label class="scale-option{% if radio.data.value == 'na' %} scale-option-na{% endif %}">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
-          {% if not forloop.last %}<p class="scale-hint"><span>1 · Discordo</span><span>5 · Concordo</span></p>{% endif %}
           {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
         </fieldset>
       {% endif %}
@@ -33,5 +42,4 @@
     <button class="button button-primary" type="submit">Enviar avaliação <span aria-hidden="true">↗</span></button>
   </form>
 </section>
-<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

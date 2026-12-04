@@ -1,15 +1,17 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}{{ thread.title }} — TRILHA{% endblock %}
 {% block eyebrow %}DEVOLUTIVA PEDAGÓGICA{% endblock %}
-{% block heading %}Conversa de devolutiva{% endblock %}
-{% block intro %}Este espaço é visível somente para a coordenação responsável e o professor destinatário.{% endblock %}
+{% block heading %}{{ thread.title }}{% endblock %}
+{% block intro %}Conversa privada entre {{ thread.coordinator.get_full_name|default:thread.coordinator.email }} e {{ thread.teacher.get_full_name|default:thread.teacher.email }}.{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="feedback-thread-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">{{ status_label|upper }}</p>
-    <h2 id="feedback-thread-title">{{ thread.title }}</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">MENSAGENS</p>
+      <h2 id="feedback-thread-title">{{ status_label }}</h2>
+      <p class="card-sub">Iniciada em {{ thread.created_at|date:"d/m/Y" }}</p>
+    </div>
   </div>
-  <p class="chart-caption">{{ status_label }} · iniciada em {{ thread.created_at|date:"d/m/Y" }}</p>
   <div class="message-thread" aria-label="Mensagens da conversa">
     {% for message in thread.messages.all %}
       <article class="thread-message{% if message.author_id == request.user.pk %} thread-message-own{% endif %}">
@@ -26,5 +28,4 @@
     <button class="button button-primary" type="submit">Enviar mensagem <span aria-hidden="true">↗</span></button>
   </form>
 </section>
-<a class="auth-link" href="{% url 'accounts:feedback_list' %}">← Voltar às devolutivas</a>
 {% endblock %}

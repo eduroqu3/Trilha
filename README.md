@@ -59,11 +59,20 @@ produto esteja pronto para adoção ampla.
 A identidade visual atualizada está publicada na área interna, mantendo rotas,
 permissões e menu lateral. Em 03/12/2026, o Render confirmou o deploy como `live`; a
 auditoria navegou as telas dos três perfis sem enviar formulários ou alterar registros.
-O `check` e a suíte completa passaram (47 testes). Com autorização, o Supabase Trilha de
-testes foi repopulado: 33 tabelas públicas com dados sintéticos; 14 usuários; seis
-respostas por cada avaliação docente e seis notas da coordenação. Um aluno sintético
-adicional está elegível para inspecionar os formulários. Schema e histórico de migrations
-foram preservados, nenhuma migration está pendente e nenhum email foi enviado.
+Com autorização, o Supabase Trilha de testes foi repopulado: 33 tabelas públicas com
+dados sintéticos; 14 usuários; seis respostas por cada avaliação docente e seis notas da
+coordenação. Schema e histórico de migrations foram preservados e nenhuma migration está
+pendente.
+
+Em 04/12/2026 a área interna foi reorganizada por perfil, seguindo
+`docs/PLANO_ALTERACOES.md`: a coordenação passou a ter seções próprias (Painel,
+Usuários, Estrutura, Questionário em modo leitura, Ciclos, Resultados e relatórios,
+Moderação, Devolutivas, Avisos e Dados da escola), o professor ficou com Painel,
+Devolutivas, Incluir aluno e Conta, e o aluno com Avaliações disponíveis, Avaliar
+coordenação, Avisos e Conta. A mesma rodada unificou a interface visual do sistema
+interno (layout centralizado, card de conta quadrado, uso mais forte da paleta,
+avisos padronizados de sucesso e erro e páginas 403, 404 e 500 com a identidade
+TRILHA). O `check` e a suíte completa passaram (52 testes).
 
 ## O que já existe no código
 

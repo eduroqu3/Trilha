@@ -1,22 +1,32 @@
 {% extends "accounts/internal_base.html" %}
-{% block title %}Novo período — TRILHA{% endblock %}
+{% block title %}Abrir período — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:cycles' %}">Ciclos</a><span aria-hidden="true">/</span><span aria-current="page">Abrir período</span></nav>{% endblock %}
 {% block eyebrow %}CICLO DE ESCUTA{% endblock %}
-{% block heading %}Abrir período de avaliação{% endblock %}
-{% block intro %}Defina o período e selecione os vínculos de ensino participantes. Cada combinação recebe resultados próprios.{% endblock %}
+{% block heading %}Abrir período{% endblock %}
+{% block intro %}Defina as datas e selecione os vínculos de ensino que farão parte do ciclo.{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="period-form-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">NOVO CICLO</p>
-    <h2 id="period-form-title">Datas e vínculos</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">NOVO CICLO</p>
+      <h2 id="period-form-title">Datas e participantes</h2>
+    </div>
   </div>
-  <p class="panel-context">A coordenação poderá consultar resultados agregados apenas quando cada recorte alcançar cinco respostas.</p>
-  <form method="post" novalidate>{% csrf_token %}
+  <form method="post" novalidate class="form-narrow">{% csrf_token %}
     {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-    {% for field in form %}
-      <fieldset class="evaluation-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.name == "teaching_assignments" %}<p class="form-help">Marque cada professor, disciplina e turma que fará parte deste ciclo.</p>{% endif %}</fieldset>
-    {% endfor %}
+    <div class="form-row">
+      {% for field in form %}{% if field.name != "teaching_assignments" %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endif %}{% endfor %}
+    </div>
+    {% for field in form %}{% if field.name == "teaching_assignments" %}
+      <fieldset class="evaluation-field">
+        <legend>{{ field.label }}</legend>
+        <p class="form-help">Marque cada combinação de professor, disciplina e turma que participará deste ciclo.</p>
+        {{ field }}
+        {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </fieldset>
+    {% endif %}{% endfor %}
+    <p class="threshold-note">Cada recorte só é divulgado quando alcança cinco respostas.</p>
     <button class="button button-primary" type="submit">Criar período <span aria-hidden="true">↗</span></button>
   </form>
 </section>
-<a class="auth-link" href="{% url 'accounts:dashboard' %}">← Voltar ao painel</a>
 {% endblock %}

@@ -1,0 +1,73 @@
+{% extends "accounts/internal_base.html" %}
+{% load static %}
+{% block title %}Usuários — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/user-filter.js' %}" defer></script>{% endblock %}
+{% block eyebrow %}PESSOAS E ACESSOS{% endblock %}
+{% block heading %}Usuários{% endblock %}
+{% block intro %}Contas da escola e credenciais de acesso em um só lugar.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:invite' %}">Convidar pessoa <span aria-hidden="true">↗</span></a>{% endblock %}
+{% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong></p>{% endblock %}
+{% block card %}
+<section class="panel-card user-list-card" aria-labelledby="users-title" data-user-list>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CONTAS DA ESCOLA</p>
+      <h2 id="users-title">Quem tem acesso <span class="count-badge">{{ people_count }}</span></h2>
+    </div>
+  </div>
+
+  <div class="inline-note">
+    <strong>Credencial provisória</strong>
+    <span>Aparece uma única vez. Gere apenas com a pessoa presente e compartilhe por um canal seguro.</span>
+  </div>
+
+  <div class="list-toolbar">
+    <label class="search-field">
+      <span class="sr-only">Pesquisar pessoa</span>
+      <input class="filter-input" type="search" maxlength="150" placeholder="Pesquisar por nome, e-mail ou papel" aria-label="Pesquisar por nome, e-mail ou papel" data-user-search>
+    </label>
+    <p class="list-count" data-user-count aria-live="polite"></p>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table user-table">
+      <caption class="sr-only">Pessoas vinculadas à escola {{ school.name }}</caption>
+      <thead>
+        <tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Papel</th><th scope="col">Status</th><th scope="col">Ação</th></tr>
+      </thead>
+      <tbody data-user-rows>
+        {% for person in coordinators %}
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} coordenação">
+            <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
+            <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
+            <td data-label="Papel"><span class="role-tag is-coordination">Coordenação</span></td>
+            <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
+            <td data-label="Ação"><span class="person-note">Acesso administrativo</span></td>
+          </tr>
+        {% endfor %}
+        {% for person in teachers %}
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} professor">
+            <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
+            <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
+            <td data-label="Papel"><span class="role-tag is-teacher">Professor</span></td>
+            <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
+            <td data-label="Ação"><div class="row-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="person-note">Acesso encerrado</span>{% endif %}</div></td>
+          </tr>
+        {% endfor %}
+        {% for person in students %}
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} aluno">
+            <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
+            <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
+            <td data-label="Papel"><span class="role-tag is-student">Aluno</span></td>
+            <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
+            <td data-label="Ação"><div class="row-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="person-note">Acesso encerrado</span>{% endif %}</div></td>
+          </tr>
+        {% endfor %}
+        {% if not people_count %}
+          <tr><td colspan="5" class="empty-cell">Nenhuma pessoa cadastrada nesta escola.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

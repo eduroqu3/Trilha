@@ -1,7 +1,7 @@
 from django.contrib.auth.views import PasswordResetCompleteView, PasswordResetDoneView
 from django.urls import path
 
-from . import communication_views, evaluation_views, views
+from . import communication_views, coordinator_views, evaluation_views, views
 
 app_name = "accounts"
 
@@ -15,6 +15,13 @@ urlpatterns = [
     path("escola/", views.school_view, name="school"),
     path("escola/excluir/", views.school_delete_view, name="school_delete"),
     path("convidar/", views.invite_view, name="invite"),
+    path("usuarios/", coordinator_views.users_view, name="users"),
+    path("estrutura/", views.structure_view, name="structure"),
+    path("questionario/", coordinator_views.questionnaire_view, name="questionnaire"),
+    path("ciclos/", coordinator_views.cycles_view, name="cycles"),
+    path("ciclos/<int:period_id>/", coordinator_views.cycle_detail_view, name="cycle_detail"),
+    path("resultados/", coordinator_views.results_view, name="results"),
+    path("moderacao/", coordinator_views.moderation_view, name="moderation"),
     path("gestao-escolar/", views.school_management_view, name="school_management"),
     path("gestao-escolar/turmas/criar/", views.create_classroom_view, name="classroom_create"),
     path("gestao-escolar/disciplinas/criar/", views.create_subject_view, name="subject_create"),

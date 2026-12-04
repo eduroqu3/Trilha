@@ -1,0 +1,84 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Resultados e relatórios — TRILHA{% endblock %}
+{% block eyebrow %}RESULTADOS AGREGADOS{% endblock %}
+{% block heading %}Resultados e relatórios{% endblock %}
+{% block intro %}Todos os recortes da escola, com exportação em PDF e CSV quando há amostra suficiente.{% endblock %}
+{% block card %}
+<section class="panel-card filter-card" aria-labelledby="results-filter-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">FILTROS</p>
+      <h2 id="results-filter-title">Recorte os resultados</h2>
+    </div>
+    {% if has_filters %}<a class="text-link" href="{% url 'accounts:results' %}">Limpar filtros <span aria-hidden="true">×</span></a>{% endif %}
+  </div>
+  <form method="get" class="filter-form">
+    <div class="form-field">
+      <label for="filter-period">Período</label>
+      <select id="filter-period" name="periodo">
+        <option value="">Todos os períodos</option>
+        {% for period in periods %}<option value="{{ period.pk }}"{% if selected_period == period.pk|stringformat:"s" %} selected{% endif %}>{{ period.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="filter-classroom">Turma</label>
+      <select id="filter-classroom" name="turma">
+        <option value="">Todas as turmas</option>
+        {% for classroom in classrooms %}<option value="{{ classroom.pk }}"{% if selected_classroom == classroom.pk|stringformat:"s" %} selected{% endif %}>{{ classroom.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="filter-subject">Disciplina</label>
+      <select id="filter-subject" name="disciplina">
+        <option value="">Todas as disciplinas</option>
+        {% for subject in subjects %}<option value="{{ subject.pk }}"{% if selected_subject == subject.pk|stringformat:"s" %} selected{% endif %}>{{ subject.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="button button-primary" type="submit">Aplicar filtros</button>
+  </form>
+</section>
+
+<div class="metric-grid metric-grid-4">
+  <article class="metric-card"><span>Recortes</span><strong>{{ rows|length }}</strong><small>avaliações encontradas</small></article>
+  <article class="metric-card"><span>Liberados</span><strong>{{ released_count }}</strong><small>com 5+ respostas</small></article>
+  <article class="metric-card"><span>Aguardando</span><strong>{{ waiting_count }}</strong><small>abaixo do mínimo</small></article>
+  <article class="metric-card metric-card-accent"><span>Moderação</span><strong>{{ pending_comments }}</strong><small>comentários pendentes</small></article>
+</div>
+
+<section class="panel-card" aria-labelledby="results-list-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">AVALIAÇÕES</p>
+      <h2 id="results-list-title">Recortes disponíveis</h2>
+    </div>
+    <a class="text-link" href="{% url 'accounts:moderation' %}">Abrir moderação <span aria-hidden="true">→</span></a>
+  </div>
+  {% if rows %}
+    <div class="data-list">
+      {% for row in rows %}
+        <div class="data-row result-row">
+          <div class="data-main">
+            <strong>{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }}</strong>
+            <small>{{ row.evaluation.teaching_assignment.classroom.name }} · {{ row.evaluation.teaching_assignment.subject.name }} · {{ row.evaluation.period.name }}</small>
+          </div>
+          <div class="data-meta">
+            <span class="response-count">{{ row.response_count }} {% if row.response_count == 1 %}resposta{% else %}respostas{% endif %}</span>
+            <span class="status-pill {% if row.released %}is-open{% else %}is-waiting{% endif %}">{% if row.released %}Liberado{% else %}Aguardando{% endif %}</span>
+          </div>
+          <div class="data-actions">
+            {% if row.released %}
+              <a class="text-button" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Ver <span aria-hidden="true">→</span></a>
+              <a class="text-button text-button-muted" href="{% url 'accounts:evaluation_pdf' row.evaluation.pk %}">PDF</a>
+              <a class="text-button text-button-muted" href="{% url 'accounts:evaluation_csv' row.evaluation.pk %}">CSV</a>
+            {% else %}
+              <a class="text-button text-button-muted" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Detalhes <span aria-hidden="true">→</span></a>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">Nenhum recorte corresponde aos filtros escolhidos.</p>
+  {% endif %}
+</section>
+{% endblock %}
