@@ -65,14 +65,16 @@ coordenação. Schema e histórico de migrations foram preservados e nenhuma mig
 pendente.
 
 Em 04/12/2026 a área interna foi reorganizada por perfil, seguindo
-`docs/PLANO_ALTERACOES.md`: a coordenação passou a ter seções próprias (Painel,
-Usuários, Estrutura, Questionário em modo leitura, Ciclos, Resultados e relatórios,
-Moderação, Devolutivas, Avisos e Dados da escola), o professor ficou com Painel,
-Devolutivas, Incluir aluno e Conta, e o aluno com Avaliações disponíveis, Avaliar
-coordenação, Avisos e Conta. A mesma rodada unificou a interface visual do sistema
-interno (layout centralizado, card de conta quadrado, uso mais forte da paleta,
-avisos padronizados de sucesso e erro e páginas 403, 404 e 500 com a identidade
-TRILHA). O `check` e a suíte completa passaram (52 testes).
+`docs/PLANO_ALTERACOES.md`: o administrador passou a ter Painel, Escolas, Notas das
+escolas e Modo demonstrativo; a coordenação ficou com Painel, Usuários, Estrutura,
+Questionário, Ciclos, Lembretes, Resultados e relatórios, Moderação, Devolutivas e
+Avisos; o professor com Painel, Devolutivas e Incluir aluno; e o aluno com Avaliações,
+Avaliar coordenação e Avisos. Perfil e Escola ficam no card de conta. A mesma rodada
+unificou a interface visual do sistema interno (layout centralizado, card de conta
+retangular sem sombra verde, listas com rolagem, diálogos para formulários, olho de
+senha em todos os campos, uso mais forte da paleta, avisos padronizados de sucesso e
+erro e páginas 403, 404 e 500 com a identidade TRILHA). O `check` e a suíte completa
+passaram (57 testes).
 
 ## O que já existe no código
 
@@ -86,20 +88,23 @@ TRILHA). O `check` e a suíte completa passaram (52 testes).
   e exportações por avaliação em PDF e CSV.
 - Painéis para os três perfis, devolutivas privadas entre coordenação e professor e
   avisos direcionados a alunos, com registro de leitura.
-- Email de convite e notificações de comunicação. Existe também um comando para
-  lembretes, mas ele ainda não está configurado como tarefa agendada no Render.
+- Painel administrativo com aprovação/recusa de cadastros, ativação/desativação,
+  remoção operacional de escolas, notas agregadas e modo demonstrativo somente leitura.
+- Gestão completa de usuários, turmas, disciplinas, vínculos, ciclos, convites,
+  lembretes, avisos e perguntas, com validação de duplicidade e confirmação de ações
+  destrutivas.
+- Email de convite e notificações de comunicação, com template HTML da TRILHA. O cron
+  `trilha-lembretes` do `render.yaml` executa o comando de lembretes diariamente às
+  11h UTC, respeitando a configuração de cada escola.
 
 ## Próximos passos
 
-Antes de considerar a primeira versão concluída, ainda é necessário completar a visão
-institucional da coordenação (participação, filtros e comparação entre períodos), a
-gestão administrativa completa de contas, o agendamento e teste dos lembretes e a
-validação formal de acessibilidade e mobile em 360 px. Investigar também por que o
-indicador geral da escola aparece indisponível enquanto o período de avaliação está
-aberto, embora cada resultado docente individual tenha seis respostas. O alerta crítico
-de RLS no Supabase precisa de políticas definidas e testadas antes de qualquer acesso
-direto pelo navegador. O Supabase Trilha configurado é exclusivo para testes e dados
-sintéticos.
+Antes de considerar a primeira versão concluída, ainda é necessário validar
+acessibilidade e mobile em 360 px, revisar a visão institucional da coordenação
+(participação, filtros e comparação entre ciclos) e testar o cron de lembretes no
+Render com as credenciais reais. O alerta crítico de RLS no Supabase precisa de
+políticas definidas e testadas antes de qualquer acesso direto pelo navegador. O
+Supabase Trilha configurado é exclusivo para testes e dados sintéticos.
 `seed_synthetic_data` pode repor esse banco com `--reset-all` e a confirmação explícita
 da referência do projeto; apaga linhas das tabelas geridas pelo Django, mas preserva o
 schema e o histórico de migrations. Não use esse modo em outra base. `seed_auth` não

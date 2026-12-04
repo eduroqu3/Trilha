@@ -86,9 +86,16 @@ class AuthenticationFlowTests(TestCase):
 
     def test_initial_registration_creates_school_and_coordinator(self):
         response = self.client.post(reverse("accounts:register"), {"school_name": "Nova Escola", "first_name": "Bia", "last_name": "Lima", "email": "bia@example.com", "password": "SenhaSegura123!", "password_confirm": "SenhaSegura123!"})
-        self.assertRedirects(response, reverse("accounts:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Cadastro em análise")
+        self.assertNotIn("_auth_user_id", self.client.session)
         created = User.objects.get(email="bia@example.com")
         self.assertEqual(created.school.created_by_id, created.pk)
+        self.assertEqual(created.status, User.Status.PENDING)
+        self.assertFalse(created.school.is_active)
+        self.assertEqual(created.school.approval_status, School.ApprovalStatus.PENDING)
+        login = self.client.post(reverse("accounts:login"), {"username": "bia@example.com", "password": "SenhaSegura123!"})
+        self.assertContains(login, "aguardando aprovação")
 
     def test_initial_registration_rejects_weak_password(self):
         response = self.client.post(reverse("accounts:register"), {"school_name": "Escola Fraca", "first_name": "Bia", "last_name": "Lima", "email": "fraca@example.com", "password": "12345678", "password_confirm": "12345678"})
@@ -135,7 +142,7 @@ class AuthenticationFlowTests(TestCase):
             ):
                 response = self.client.post(
                     reverse("accounts:invite"),
-                    {"email": "falha@example.com", "role": User.Role.STUDENT},
+                    {"email": "falha@example.com", "role": User.Role.TEACHER},
                 )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Não foi possível enviar o convite agora.")
@@ -162,7 +169,15 @@ class AuthenticationFlowTests(TestCase):
         self.assertEqual(self.client.get(reverse("accounts:school")).status_code, 200)
         other = User.objects.create_user(email="other@example.com", password="SenhaSegura123!", first_name="Outra", school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True)
         self.client.force_login(other)
-        self.assertEqual(self.client.get(reverse("accounts:school")).status_code, 404)
+        read_only = self.client.get(reverse("accounts:school"))
+        self.assertEqual(read_only.status_code, 200)
+        self.assertContains(read_only, "Somente a coordenação que criou a escola")
+        self.assertNotContains(read_only, "Salvar escola")
+        response = self.client.post(reverse("accounts:school"), {"name": "Nome alterado"})
+        self.assertEqual(response.status_code, 200)
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.name, "Escola Teste")
+        self.assertEqual(self.client.get(reverse("accounts:school_delete")).status_code, 404)
 
     def test_school_deletion_requires_exact_name_and_audits_actor(self):
         self.login()
@@ -884,3 +899,278 @@ class InternalNavigationAndFeedbackTests(TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertIn("TRILHA", response.content.decode())
         self.assertIn("error-shell", response.content.decode())
+
+class AdministrationAndCrudTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+
+        self.today = timezone.localdate()
+        self.school = School.objects.create(
+            name="Escola de Gestão", slug="escola-gestao", is_active=True,
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.coordinator = User.objects.create_user(
+            email="coord-gestao@example.test", password="SenhaSegura123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.school.created_by = self.coordinator
+        self.school.save(update_fields=["created_by"])
+        self.teacher = User.objects.create_user(
+            email="docente-gestao@example.test", password="SenhaSegura123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.student = User.objects.create_user(
+            email="aluno-gestao@example.test", password="SenhaSegura123!", first_name="Estudante",
+            school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma Gestão", academic_year="2026")
+        self.subject = Subject.objects.create(school=self.school, name="Matemática")
+        self.assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=self.classroom, subject=self.subject, created_by=self.coordinator,
+        )
+        Enrollment.objects.create(student=self.student, classroom=self.classroom, created_by=self.coordinator)
+        self.period = EvaluationPeriod.objects.create(
+            school=self.school, name="Ciclo de gestão", starts_on=self.today,
+            ends_on=self.today + timedelta(days=7), created_by=self.coordinator,
+        )
+        self.evaluation = TeacherEvaluation.objects.create(teaching_assignment=self.assignment, period=self.period)
+        self.admin = User.objects.create_superuser(
+            email="admin@example.test", password="SenhaSegura123!", first_name="Administração",
+        )
+
+    def test_admin_approves_rejects_and_toggles_school_access(self):
+        pending_school = School.objects.create(
+            name="Escola Pendente", slug="escola-pendente", is_active=False,
+            approval_status=School.ApprovalStatus.PENDING,
+        )
+        pending_coord = User.objects.create_user(
+            email="pendente@example.test", password="SenhaSegura123!", first_name="Pendente",
+            school=pending_school, role=User.Role.COORDINATOR, status=User.Status.PENDING, email_verified=True,
+        )
+        self.client.force_login(self.admin)
+        dashboard = self.client.get(reverse("accounts:admin_dashboard"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Escola Pendente")
+        self.assertContains(dashboard, "Fila de aprovação")
+
+        approved = self.client.post(reverse("accounts:admin_school_approve", args=[pending_school.pk]))
+        self.assertRedirects(approved, reverse("accounts:admin_schools"))
+        pending_school.refresh_from_db()
+        pending_coord.refresh_from_db()
+        self.assertEqual(pending_school.approval_status, School.ApprovalStatus.APPROVED)
+        self.assertTrue(pending_school.is_active)
+        self.assertEqual(pending_school.approved_by_id, self.admin.pk)
+        self.assertEqual(pending_coord.status, User.Status.ACTIVE)
+        self.assertTrue(pending_coord.can_authenticate())
+
+        coordinator_client = self.client_class()
+        login = coordinator_client.post(reverse("accounts:login"), {
+            "username": pending_coord.email, "password": "SenhaSegura123!",
+        })
+        self.assertRedirects(login, reverse("accounts:dashboard"))
+
+        disabled = self.client.post(reverse("accounts:admin_school_toggle", args=[pending_school.pk]))
+        self.assertRedirects(disabled, reverse("accounts:admin_schools"))
+        pending_school.refresh_from_db()
+        self.assertFalse(pending_school.is_active)
+        self.assertRedirects(
+            coordinator_client.get(reverse("accounts:dashboard")),
+            reverse("accounts:login"),
+            fetch_redirect_response=False,
+        )
+
+        rejected_school = School.objects.create(
+            name="Escola Recusada", slug="escola-recusada", is_active=False,
+            approval_status=School.ApprovalStatus.PENDING,
+        )
+        rejected_coord = User.objects.create_user(
+            email="recusada@example.test", password="SenhaSegura123!", first_name="Recusada",
+            school=rejected_school, role=User.Role.COORDINATOR, status=User.Status.PENDING, email_verified=True,
+        )
+        rejected = self.client.post(reverse("accounts:admin_school_reject", args=[rejected_school.pk]), {"review_note": "Cadastro incompleto."})
+        self.assertRedirects(rejected, reverse("accounts:admin_schools"))
+        rejected_school.refresh_from_db()
+        rejected_coord.refresh_from_db()
+        self.assertEqual(rejected_school.approval_status, School.ApprovalStatus.REJECTED)
+        self.assertEqual(rejected_school.review_note, "Cadastro incompleto.")
+        self.assertEqual(rejected_coord.status, User.Status.DISABLED)
+        self.assertEqual(self.client.get(reverse("accounts:admin_schools")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("accounts:admin_school_metrics")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("accounts:admin_demo")).status_code, 200)
+
+    def test_demo_mode_is_read_only_and_restores_admin(self):
+        self.client.force_login(self.admin)
+        started = self.client.post(reverse("accounts:admin_demo_login", args=[self.coordinator.pk]))
+        self.assertRedirects(started, reverse("accounts:dashboard"))
+        self.assertEqual(self.client.session.get("trilha_demo_admin_id"), self.admin.pk)
+        self.assertEqual(self.client.session.get("trilha_demo_user_id"), self.coordinator.pk)
+        dashboard = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dashboard, "Modo demonstrativo")
+        self.assertContains(dashboard, "Coordenação")
+
+        before = Classroom.objects.count()
+        blocked = self.client.post(reverse("accounts:classroom_create"), {"name": "Turma Bloqueada", "academic_year": "2027"})
+        self.assertRedirects(blocked, reverse("accounts:dashboard"))
+        self.assertEqual(Classroom.objects.count(), before)
+        self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 404)
+
+        exited = self.client.post(reverse("accounts:demo_exit"))
+        self.assertRedirects(exited, reverse("accounts:admin_demo"))
+        self.assertEqual(self.client.session.get("trilha_demo_admin_id"), None)
+        self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 200)
+
+    def test_structure_users_invitations_cycles_and_announcements_crud(self):
+        from datetime import timedelta
+
+        from .models import Announcement
+
+        self.client.force_login(self.coordinator)
+        created = self.client.post(reverse("accounts:classroom_create"), {"name": "Turma Nova", "academic_year": "2027"})
+        self.assertRedirects(created, reverse("accounts:structure"))
+        classroom = Classroom.objects.get(name="Turma Nova")
+        edited = self.client.post(reverse("accounts:classroom_edit", args=[classroom.pk]), {"name": "Turma Editada", "academic_year": "2027"})
+        self.assertRedirects(edited, reverse("accounts:structure"))
+        classroom.refresh_from_db()
+        self.assertEqual(classroom.name, "Turma Editada")
+        self.client.post(reverse("accounts:classroom_toggle", args=[classroom.pk]))
+        classroom.refresh_from_db()
+        self.assertFalse(classroom.is_active)
+        self.assertContains(self.client.get(reverse("accounts:structure") + "?inativos=1"), "Turma Editada")
+        self.client.post(reverse("accounts:classroom_toggle", args=[classroom.pk]))
+        classroom.refresh_from_db()
+        self.assertTrue(classroom.is_active)
+
+        self.client.post(reverse("accounts:subject_create"), {"name": "Arte"})
+        subject = Subject.objects.get(name="Arte")
+        self.client.post(reverse("accounts:subject_edit", args=[subject.pk]), {"name": "Arte Visual"})
+        subject.refresh_from_db()
+        self.assertEqual(subject.name, "Arte Visual")
+        self.client.post(reverse("accounts:subject_toggle", args=[subject.pk]))
+        subject.refresh_from_db()
+        self.assertFalse(subject.is_active)
+
+        active_subject = Subject.objects.create(school=self.school, name="Música")
+        assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=classroom, subject=self.subject, created_by=self.coordinator,
+        )
+        self.client.post(reverse("accounts:teaching_assignment_edit", args=[assignment.pk]), {
+            "teacher": self.teacher.pk, "classroom": classroom.pk, "subject": active_subject.pk,
+        })
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.subject_id, active_subject.pk)
+        self.client.post(reverse("accounts:teaching_assignment_delete", args=[assignment.pk]))
+        self.assertFalse(TeachingAssignment.objects.filter(pk=assignment.pk).exists())
+        protected = self.client.post(reverse("accounts:teaching_assignment_delete", args=[self.assignment.pk]))
+        self.assertRedirects(protected, reverse("accounts:structure"))
+        self.assertTrue(TeachingAssignment.objects.filter(pk=self.assignment.pk).exists())
+
+        self.client.post(reverse("accounts:user_edit", args=[self.teacher.pk]), {
+            "first_name": "Docente Editado", "last_name": "Silva", "email": self.teacher.email,
+        })
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.first_name, "Docente Editado")
+        self.client.post(reverse("accounts:user_toggle_status", args=[self.teacher.pk]))
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.status, User.Status.DISABLED)
+        self.client.post(reverse("accounts:user_toggle_status", args=[self.teacher.pk]))
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.status, User.Status.ACTIVE)
+
+        invitation = Invitation.objects.create(
+            email="convite@example.test", school=self.school, role=User.Role.TEACHER,
+            invited_by=self.coordinator, token_hash="a" * 64,
+            expires_at=timezone.now() + timedelta(days=3),
+        )
+        self.client.post(reverse("accounts:invitation_cancel", args=[invitation.pk]))
+        self.assertFalse(Invitation.objects.filter(pk=invitation.pk).exists())
+
+        ensure_default_questions()
+        question = EvaluationQuestion.objects.filter(is_active=True).first()
+        self.client.post(reverse("accounts:question_edit", args=[question.pk]), {
+            "key": question.key, "text": "Pergunta atualizada.", "position": question.position,
+            "is_general": "on" if question.is_general else "", "is_active": "on",
+        })
+        question.refresh_from_db()
+        self.assertEqual(question.text, "Pergunta atualizada.")
+        self.client.post(reverse("accounts:question_toggle", args=[question.pk]))
+        question.refresh_from_db()
+        self.assertFalse(question.is_active)
+
+        self.client.post(reverse("accounts:cycle_edit", args=[self.period.pk]), {
+            "name": "Ciclo editado", "starts_on": self.today.isoformat(),
+            "ends_on": (self.today + timedelta(days=10)).isoformat(),
+            "teaching_assignments": [self.assignment.pk],
+        })
+        self.period.refresh_from_db()
+        self.assertEqual(self.period.name, "Ciclo editado")
+        self.client.post(reverse("accounts:cycle_delete", args=[self.period.pk]))
+        self.assertFalse(EvaluationPeriod.objects.filter(pk=self.period.pk).exists())
+
+        announcement = Announcement.objects.create(
+            school=self.school, author=self.coordinator, title="Aviso original",
+            body="Conteúdo original.", scope=Announcement.Scope.ALL,
+        )
+        self.client.post(reverse("accounts:announcement_edit", args=[announcement.pk]), {
+            "title": "Aviso atualizado", "body": "Conteúdo atualizado.",
+        })
+        announcement.refresh_from_db()
+        self.assertEqual(announcement.title, "Aviso atualizado")
+        self.client.post(reverse("accounts:announcement_delete", args=[announcement.pk]))
+        self.assertFalse(Announcement.objects.filter(pk=announcement.pk).exists())
+
+    def test_school_general_metrics_releases_inside_open_cycle(self):
+        from .evaluation_metrics import school_general_metrics
+
+        ensure_default_questions()
+        questions = list(EvaluationQuestion.objects.filter(is_active=True))
+        general = next(question for question in questions if question.is_general)
+        self.assertTrue(self.period.is_open)
+
+        def add_sheets(quantity):
+            for _ in range(quantity):
+                sheet = AnonymousAnswerSheet.objects.create(evaluation=self.evaluation)
+                AnonymousAnswer.objects.bulk_create([
+                    AnonymousAnswer(sheet=sheet, question=question, score=4) for question in questions
+                ])
+
+        add_sheets(4)
+        metrics = school_general_metrics(TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=self.school))
+        self.assertFalse(metrics["released"])
+        self.assertEqual(metrics["count"], 0)
+        add_sheets(1)
+        metrics = school_general_metrics(TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=self.school))
+        self.assertTrue(metrics["released"])
+        self.assertEqual(metrics["count"], 5)
+        self.assertEqual(metrics["average"], 4.0)
+
+        self.client.force_login(self.student)
+        dashboard = self.client.get(reverse("accounts:dashboard"))
+        self.assertContains(dashboard, "Avaliações gerais")
+        self.assertContains(dashboard, "4,0")
+
+    def test_reminder_command_respects_school_settings(self):
+        from datetime import timedelta
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        self.period.ends_on = self.today + timedelta(days=2)
+        self.period.starts_on = self.today - timedelta(days=10)
+        self.period.save(update_fields=["starts_on", "ends_on"])
+        self.school.reminder_days_before = 1
+        self.school.save(update_fields=["reminder_days_before"])
+        output = StringIO()
+        call_command("send_trilha_reminders", "--dry-run", stdout=output)
+        self.assertIn("evaluation_closing: 0 verificados", output.getvalue())
+
+        self.school.reminder_days_before = 5
+        self.school.save(update_fields=["reminder_days_before"])
+        output = StringIO()
+        call_command("send_trilha_reminders", "--dry-run", stdout=output)
+        self.assertIn("evaluation_closing: 1 verificados", output.getvalue())
+
+        self.school.reminders_enabled = False
+        self.school.save(update_fields=["reminders_enabled"])
+        output = StringIO()
+        call_command("send_trilha_reminders", "--dry-run", stdout=output)
+        self.assertIn("Nenhuma escola ativa", output.getvalue())

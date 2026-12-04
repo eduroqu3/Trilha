@@ -1,0 +1,44 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Notas das escolas — TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
+{% block heading %}Notas das escolas{% endblock %}
+{% block intro %}Leitura simples dos indicadores agregados de cada escola ativa e das coordenações responsáveis.{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="admin-metrics-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">LEITURA AGREGADA</p>
+      <h2 id="admin-metrics-title">Escolas ativas <span class="count-badge">{{ schools|length }}</span></h2>
+      <p class="card-sub">Notas aparecem apenas quando o recorte alcança cinco respostas. Os indicadores docentes e da coordenação usam janelas próprias.</p>
+    </div>
+  </div>
+  {% if schools %}
+    <div class="table-wrap table-wrap-scroll">
+      <table class="data-table admin-metrics-table">
+        <caption class="sr-only">Notas agregadas por escola</caption>
+        <thead><tr><th scope="col">Escola</th><th scope="col">Coordenação</th><th scope="col">Nota da coordenação</th><th scope="col">Indicador geral</th><th scope="col">Estrutura</th><th scope="col">Último ciclo</th></tr></thead>
+        <tbody>
+          {% for school in schools %}
+            <tr id="school-{{ school.pk }}">
+              <td data-label="Escola"><span class="person-name">{{ school.name }}</span></td>
+              <td data-label="Coordenação">
+                {% for coordinator in school.coordinator_users %}<span class="person-name">{{ coordinator.get_full_name|default:coordinator.email }}</span><span class="person-email">{{ coordinator.email }}{% if coordinator.status != 'active' %} · {{ coordinator.get_status_display }}{% endif %}</span>{% empty %}<span class="person-note">Sem coordenação ativa</span>{% endfor %}
+              </td>
+              <td data-label="Nota da coordenação">
+                {% if school.coordinator_result.released %}<strong class="table-score">{{ school.coordinator_result.average }}</strong><span class="person-email">{{ school.coordinator_result.count }} respostas · 12 meses</span>{% else %}<span class="status-pill is-waiting">Aguardando</span><span class="person-email">{{ school.coordinator_result.count }} respostas</span>{% endif %}
+              </td>
+              <td data-label="Indicador geral">
+                {% if school.general_result.released %}<strong class="table-score">{{ school.general_result.average }}</strong><span class="person-email">{{ school.general_result.count }} respostas gerais</span>{% else %}<span class="status-pill is-waiting">Aguardando</span><span class="person-email">{{ school.general_result.count }} respostas</span>{% endif %}
+              </td>
+              <td data-label="Estrutura"><span class="person-email">{{ school.teacher_count }} docentes · {{ school.student_count }} alunos<br>{{ school.classroom_count }} turmas · {{ school.cycle_count }} ciclos</span></td>
+              <td data-label="Último ciclo">{% if school.last_cycle %}<span class="person-name">{{ school.last_cycle.name }}</span><span class="person-email">{{ school.last_cycle.starts_on|date:"d/m/Y" }} a {{ school.last_cycle.ends_on|date:"d/m/Y" }}</span>{% else %}<span class="person-note">Nenhum ciclo</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">Nenhuma escola ativa no momento.</p>
+  {% endif %}
+</section>
+{% endblock %}

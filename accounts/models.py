@@ -7,9 +7,23 @@ from django.utils import timezone
 
 
 class School(models.Model):
+    class ApprovalStatus(models.TextChoices):
+        PENDING = "pending", "Aguardando aprovação"
+        APPROVED = "approved", "Aprovada"
+        REJECTED = "rejected", "Recusada"
+
     name = models.CharField(max_length=160)
     slug = models.SlugField(max_length=180, unique=True)
     is_active = models.BooleanField(default=True)
+    approval_status = models.CharField(
+        max_length=12, choices=ApprovalStatus.choices, default=ApprovalStatus.APPROVED
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="approved_schools")
+    review_note = models.CharField(max_length=300, blank=True)
+    reminders_enabled = models.BooleanField(default=True)
+    reminder_days_before = models.PositiveSmallIntegerField(default=3)
+    last_reminder_run_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="owned_schools")
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="deleted_schools")
@@ -27,6 +41,14 @@ class School(models.Model):
     def is_owned_by(self, user):
         return bool(user and user.is_authenticated and self.created_by_id == user.pk and user.role == User.Role.COORDINATOR)
 
+    @property
+    def is_pending_approval(self):
+        return self.approval_status == self.ApprovalStatus.PENDING
+
+    @property
+    def is_rejected(self):
+        return self.approval_status == self.ApprovalStatus.REJECTED
+
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -43,6 +65,7 @@ class UserManager(BaseUserManager):
     def create_superuser(self, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("role", User.Role.ADMIN)
         extra_fields.setdefault("status", User.Status.ACTIVE)
         extra_fields.setdefault("email_verified", True)
         return self.create_user(email, password, **extra_fields)
@@ -50,6 +73,7 @@ class UserManager(BaseUserManager):
 
 class User(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
+        ADMIN = "admin", "Administração da TRILHA"
         COORDINATOR = "coordinator", "Coordenação"
         TEACHER = "teacher", "Professor"
         STUDENT = "student", "Aluno"
@@ -87,6 +111,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.first_name} {self.last_name}".strip()
 
     def can_authenticate(self):
+        if self.role == self.Role.ADMIN or self.is_superuser:
+            return self.is_active and self.status == self.Status.ACTIVE and self.email_verified
         return self.is_active and self.status == self.Status.ACTIVE and self.email_verified and bool(self.school_id and self.school.is_active)
 
 
@@ -169,8 +195,8 @@ class EvaluationPeriod(models.Model):
     class Meta:
         ordering = ["-starts_on", "name"]
         db_table = "avaliacao_periodos"
-        verbose_name = "período de avaliação"
-        verbose_name_plural = "períodos de avaliação"
+        verbose_name = "ciclo de avaliação"
+        verbose_name_plural = "ciclos de avaliação"
 
     def clean(self):
         from django.core.exceptions import ValidationError

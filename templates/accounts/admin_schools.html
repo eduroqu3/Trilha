@@ -1,0 +1,102 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Escolas — TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
+{% block heading %}Escolas{% endblock %}
+{% block intro %}Aprove, ative, desative ou remova escolas. A remoção preserva o histórico no banco e encerra os acessos.{% endblock %}
+{% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:admin_dashboard' %}">Voltar ao painel</a>{% endblock %}
+{% block card %}
+<section class="panel-card filter-card" aria-labelledby="admin-filter-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">FILTROS</p>
+      <h2 id="admin-filter-title">Encontrar escolas <span class="count-badge">{{ schools|length }}</span></h2>
+      {% if pending_count %}<p class="card-sub">{{ pending_count }} cadastro{% if pending_count != 1 %}s{% endif %} aguardando aprovação.</p>{% endif %}
+    </div>
+    {% if status or query %}<a class="text-link" href="{% url 'accounts:admin_schools' %}">Limpar filtros <span aria-hidden="true">×</span></a>{% endif %}
+  </div>
+  <form method="get" class="filter-form">
+    <div class="form-field">
+      <label for="admin-status">Situação</label>
+      <select id="admin-status" name="situacao">
+        <option value="">Todas</option>
+        <option value="pending"{% if status == 'pending' %} selected{% endif %}>Aguardando aprovação</option>
+        <option value="approved"{% if status == 'approved' %} selected{% endif %}>Aprovadas</option>
+        <option value="rejected"{% if status == 'rejected' %} selected{% endif %}>Recusadas</option>
+        <option value="active"{% if status == 'active' %} selected{% endif %}>Ativas</option>
+        <option value="inactive"{% if status == 'inactive' %} selected{% endif %}>Inativas</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="admin-query">Escola ou responsável</label>
+      <input id="admin-query" type="search" name="q" value="{{ query }}" placeholder="Nome, nome da pessoa ou email">
+    </div>
+    <button class="button button-primary" type="submit">Aplicar filtros</button>
+  </form>
+</section>
+
+<section class="panel-card" aria-labelledby="admin-schools-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CADASTROS</p>
+      <h2 id="admin-schools-title">Lista de escolas</h2>
+      <p class="card-sub">A exclusão é uma retirada operacional: os dados permanecem no banco para auditoria e relatórios.</p>
+    </div>
+  </div>
+  {% if schools %}
+    <div class="table-wrap table-wrap-scroll">
+      <table class="data-table admin-table">
+        <caption class="sr-only">Escolas cadastradas na TRILHA</caption>
+        <thead><tr><th scope="col">Escola</th><th scope="col">Responsável</th><th scope="col">Estrutura</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+        <tbody>
+          {% for school in schools %}
+            <tr>
+              <td data-label="Escola"><span class="person-name">{{ school.name }}</span><span class="person-email">Criada em {{ school.created_at|date:"d/m/Y" }}{% if school.approved_by %} · aprovada por {{ school.approved_by.first_name|default:school.approved_by.email }}{% endif %}</span></td>
+              <td data-label="Responsável"><span class="person-email">{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}<br>{{ school.created_by.email }}{% else %}Sem responsável{% endif %}</span></td>
+              <td data-label="Estrutura"><span class="person-email">{{ school.coordinator_count }} coord. · {{ school.teacher_count }} docentes · {{ school.student_count }} alunos<br>{{ school.classroom_count }} turmas · {{ school.cycle_count }} ciclos</span></td>
+              <td data-label="Situação">
+                {% if school.approval_status == 'pending' %}<span class="status-pill status-scheduled">Pendente</span>
+                {% elif school.approval_status == 'rejected' %}<span class="status-pill status-closed">Recusada</span>
+                {% elif school.is_active %}<span class="status-pill is-open">Ativa</span>
+                {% else %}<span class="status-pill status-closed">Inativa</span>{% endif %}
+                {% if school.review_note %}<span class="person-note">{{ school.review_note }}</span>{% endif %}
+              </td>
+              <td data-label="Ações">
+                <div class="row-actions">
+                  {% if school.approval_status == 'pending' %}
+                    <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}<button class="button button-primary button-compact" type="submit">Aprovar</button></form>
+                    <button class="button button-secondary button-compact" type="button" data-modal-open="reject-school-{{ school.pk }}">Recusar</button>
+                  {% else %}
+                    <form method="post" action="{% url 'accounts:admin_school_toggle' school.pk %}">{% csrf_token %}<button class="button button-secondary button-compact" type="submit">{% if school.is_active %}Desativar{% else %}Ativar{% endif %}</button></form>
+                    {% if school.approval_status == 'rejected' %}<form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}<button class="button button-primary button-compact" type="submit">Aprovar agora</button></form>{% endif %}
+                  {% endif %}
+                  <a class="text-button" href="{% url 'accounts:admin_school_metrics' %}#school-{{ school.pk }}">Notas</a>
+                  <button class="text-button danger-button" type="button" data-modal-open="delete-school-{{ school.pk }}">Remover</button>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% for school in schools %}
+      <dialog class="app-dialog" id="reject-school-{{ school.pk }}" aria-labelledby="reject-title-{{ school.pk }}">
+        <div class="dialog-head"><p class="result-kicker">RECUSAR CADASTRO</p><h2 id="reject-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">O cadastro fica registrado como recusado. A coordenação não poderá entrar até uma nova aprovação.</p></div>
+        <form method="post" action="{% url 'accounts:admin_school_reject' school.pk %}">{% csrf_token %}
+          <div class="form-field"><label for="reject-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="reject-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
+          <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-danger" type="submit">Recusar cadastro</button></div>
+        </form>
+      </dialog>
+      <dialog class="app-dialog" id="delete-school-{{ school.pk }}" aria-labelledby="delete-title-{{ school.pk }}">
+        <div class="dialog-head"><p class="result-kicker">REMOVER ESCOLA</p><h2 id="delete-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">Todos os acessos da escola serão encerrados. Os dados permanecem preservados para auditoria.</p></div>
+        <form method="post" action="{% url 'accounts:admin_school_delete' school.pk %}">{% csrf_token %}
+          <div class="form-field"><label for="delete-name-{{ school.pk }}">Digite o nome exato da escola</label><input id="delete-name-{{ school.pk }}" type="text" name="confirm_name" maxlength="160" required autocomplete="off"></div>
+          <label class="check-line"><input type="checkbox" name="confirm_danger" required> Entendo que os acessos serão encerrados.</label>
+          <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-danger" type="submit">Remover escola</button></div>
+        </form>
+      </dialog>
+    {% endfor %}
+  {% else %}
+    <p class="empty-state">Nenhuma escola corresponde aos filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

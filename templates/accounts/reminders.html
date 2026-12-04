@@ -1,0 +1,64 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Lembretes — TRILHA{% endblock %}
+{% block eyebrow %}COMUNICAÇÃO AUTOMÁTICA{% endblock %}
+{% block heading %}Lembretes{% endblock %}
+{% block intro %}Configure os lembretes por email enviados às pessoas com avaliações abertas perto do encerramento do ciclo.{% endblock %}
+{% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong></p>{% endblock %}
+{% block page_actions %}
+  <div class="workspace-actions">
+    <a class="button button-secondary" href="{% url 'accounts:reminder_preview' %}" target="_blank" rel="noopener">Prévia do email <span aria-hidden="true">↗</span></a>
+    <form method="post" action="{% url 'accounts:reminders_send' %}" data-confirm="Processar agora os lembretes desta escola? Apenas quem ainda não respondeu recebe o email.">{% csrf_token %}<button class="button button-primary" type="submit">Enviar lembretes agora</button></form>
+  </div>
+{% endblock %}
+{% block card %}
+<div class="panel-columns">
+  <section class="panel-card" aria-labelledby="reminders-settings-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">CONFIGURAÇÃO</p>
+        <h2 id="reminders-settings-title">Quando avisar</h2>
+        <p class="card-sub">O lembrete é enviado apenas para alunos com avaliação pendente nos ciclos que estão próximos do encerramento.</p>
+      </div>
+    </div>
+    <form method="post" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        {% if field.name == 'reminders_enabled' %}
+          <label class="check-line" for="{{ field.id_for_label }}">{{ field }} <span>{{ field.label }}</span></label>
+        {% else %}
+          <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}<p class="form-help">Use 0 para avisar no dia do encerramento ou até 30 dias antes.</p>{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+      {% endfor %}
+      <button class="button button-primary" type="submit">Salvar configuração</button>
+    </form>
+    <div class="inline-note">
+      <strong>Último processamento</strong>
+      <span>{% if school.last_reminder_run_at %}{{ school.last_reminder_run_at|date:"d/m/Y H:i" }}{% else %}Ainda não houve processamento registrado para esta escola.{% endif %}</span>
+    </div>
+  </section>
+
+  <section class="panel-card" aria-labelledby="reminders-cycles-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">PRÓXIMOS ENCERRAMENTOS</p>
+        <h2 id="reminders-cycles-title">Ciclos em andamento</h2>
+      </div>
+    </div>
+    {% if next_cycles %}
+      <div class="scroll-list">
+        <ul class="data-list">
+          {% for period in next_cycles %}
+            <li>
+              <span class="data-main"><strong>{{ period.name }}</strong><small>Encerra em {{ period.ends_on|date:"d/m/Y" }}</small></span>
+              <span class="data-meta"><a class="text-button" href="{% url 'accounts:cycle_detail' period.pk %}">Abrir <span aria-hidden="true">→</span></a></span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <p class="empty-state">Nenhum ciclo em andamento ou futuro. Os lembretes ficam sem destinatários até a abertura de um ciclo.</p>
+    {% endif %}
+    <p class="threshold-note">O envio automático depende do comando <code>send_trilha_reminders</code> agendado no servidor. O botão acima apenas antecipa uma execução para esta escola.</p>
+  </section>
+</div>
+{% endblock %}

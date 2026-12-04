@@ -269,7 +269,7 @@ class Command(BaseCommand):
         ]
         period = EvaluationPeriod.objects.create(
             school=school,
-            name="Período sintético",
+            name="Ciclo sintético",
             starts_on=today - timedelta(days=30),
             ends_on=today + timedelta(days=30),
             created_by=coordinator,

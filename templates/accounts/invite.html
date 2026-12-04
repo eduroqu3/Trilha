@@ -3,14 +3,14 @@
 {% block breadcrumb %}{% if request.user.role == 'coordinator' %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:users' %}">Usuários</a><span aria-hidden="true">/</span><span aria-current="page">Convidar pessoa</span></nav>{% endif %}{% endblock %}
 {% block eyebrow %}PESSOAS{% endblock %}
 {% block heading %}{% if request.user.role == 'coordinator' %}Convidar pessoa{% else %}Incluir aluno{% endif %}{% endblock %}
-{% block intro %}{% if request.user.role == 'coordinator' %}Convide professores e alunos da sua escola. O link de ativação expira em três dias.{% else %}Inclua um aluno em uma das turmas sob sua responsabilidade.{% endif %}{% endblock %}
+{% block intro %}{% if request.user.role == 'coordinator' %}Convide coordenações, professores e alunos da sua escola. O link de ativação expira em três dias.{% else %}Inclua um aluno em uma das turmas sob sua responsabilidade.{% endif %}{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="invite-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">NOVO ACESSO</p>
       <h2 id="invite-title">{% if request.user.role == 'coordinator' %}Quem vai entrar na escola?{% else %}Dados do novo aluno{% endif %}</h2>
-      <p class="card-sub">O convite chega por e-mail; a pessoa define a própria senha ao ativar o acesso.</p>
+      <p class="card-sub">O convite chega por e-mail; a pessoa define a própria senha ao ativar o acesso.{% if request.user.role == 'coordinator' %} A turma é obrigatória apenas para alunos.{% endif %}</p>
     </div>
   </div>
   <form method="post" novalidate class="form-narrow">{% csrf_token %}

@@ -1,0 +1,13 @@
+TRILHA — escuta que vira caminho
+
+{{ heading }}
+
+{% if first_name %}Olá, {{ first_name }}.{% endif %}
+{{ detail }}
+
+Acesse sua conta para consultar os detalhes:
+{{ link }}
+
+{% if school_name %}Escola: {{ school_name }}
+{% endif %}Este email não contém respostas de avaliação nem informações de alunos.
+Você recebeu este lembrete porque participa da TRILHA.

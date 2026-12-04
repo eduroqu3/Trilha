@@ -2,18 +2,19 @@
 {% block title %}Ciclos — TRILHA{% endblock %}
 {% block eyebrow %}CICLOS DE ESCUTA{% endblock %}
 {% block heading %}Ciclos{% endblock %}
-{% block intro %}Períodos de avaliação abertos pela coordenação, com datas e participação.{% endblock %}
-{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período <span aria-hidden="true">↗</span></a>{% endblock %}
+{% block intro %}Ciclos de avaliação abertos pela coordenação, com datas e participação.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir ciclo <span aria-hidden="true">↗</span></a>{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="cycles-title">
   <div class="card-head">
     <div class="card-head-copy">
-      <p class="result-kicker">PERÍODOS DE AVALIAÇÃO</p>
+      <p class="result-kicker">CICLOS DE AVALIAÇÃO</p>
       <h2 id="cycles-title">Histórico de ciclos <span class="count-badge">{{ periods|length }}</span></h2>
+      <p class="card-sub">Um ciclo reúne as avaliações de professores de um intervalo de datas. As respostas permanecem anônimas.</p>
     </div>
   </div>
   {% if periods %}
-    <div class="cycle-list">
+    <div class="cycle-list list-scroll">
       {% for period in periods %}
         <article class="cycle-row">
           <div class="cycle-main">
@@ -33,8 +34,8 @@
     </div>
   {% else %}
     <div class="empty-state empty-state-action">
-      <p>Nenhum ciclo aberto ainda. Defina as datas e os vínculos participantes do primeiro período.</p>
-      <a class="button button-primary button-compact" href="{% url 'accounts:evaluation_period_create' %}">Abrir primeiro período</a>
+      <p>Nenhum ciclo aberto ainda. Defina as datas e os vínculos participantes do primeiro ciclo.</p>
+      <a class="button button-primary button-compact" href="{% url 'accounts:evaluation_period_create' %}">Abrir primeiro ciclo</a>
     </div>
   {% endif %}
 </section>

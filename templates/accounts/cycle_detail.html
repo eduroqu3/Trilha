@@ -4,7 +4,15 @@
 {% block heading %}{{ period.name }}{% endblock %}
 {% block intro %}{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}{% endblock %}
 {% block page_context %}<p class="page-context"><span class="status-pill status-{{ status.key }}">{{ status.label }}</span></p>{% endblock %}
-{% block page_actions %}{% if pending_comments %}<a class="button button-secondary" href="{% url 'accounts:moderation' %}?periodo={{ period.pk }}">Revisar {{ pending_comments }} {% if pending_comments == 1 %}comentário{% else %}comentários{% endif %} <span aria-hidden="true">→</span></a>{% endif %}{% endblock %}
+{% block page_actions %}
+  <div class="workspace-actions">
+    {% if pending_comments %}<a class="button button-secondary" href="{% url 'accounts:moderation' %}?ciclo={{ period.pk }}">Revisar {{ pending_comments }} {% if pending_comments == 1 %}comentário{% else %}comentários{% endif %} <span aria-hidden="true">→</span></a>{% endif %}
+    <a class="button button-secondary" href="{% url 'accounts:cycle_edit' period.pk %}">Editar ciclo</a>
+    {% if not total_responses and not pending_comments %}
+      <form method="post" action="{% url 'accounts:cycle_delete' period.pk %}" data-confirm="Excluir o ciclo {{ period.name }}? Nenhuma resposta será removida porque não há registros.">{% csrf_token %}<button class="button button-danger" type="submit">Excluir ciclo</button></form>
+    {% endif %}
+  </div>
+{% endblock %}
 {% block card %}
 <div class="metric-grid metric-grid-3">
   <article class="metric-card"><span>Avaliações</span><strong>{{ rows|length }}</strong><small>vínculos no ciclo</small></article>
@@ -17,10 +25,11 @@
     <div class="card-head-copy">
       <p class="result-kicker">PARTICIPANTES</p>
       <h2 id="cycle-evaluations-title">Avaliações do ciclo</h2>
+      <p class="card-sub">Cada linha é um vínculo de ensino. Os resultados só são liberados a partir de cinco respostas.</p>
     </div>
   </div>
   {% if rows %}
-    <div class="data-list">
+    <div class="data-list list-scroll">
       {% for row in rows %}
         <div class="data-row">
           <div class="data-main">

@@ -3,37 +3,80 @@
 {% block eyebrow %}COMUNICAÇÃO{% endblock %}
 {% block heading %}Avisos{% endblock %}
 {% block intro %}Publique comunicados para estudantes, turmas específicas ou pessoas selecionadas.{% endblock %}
+{% block page_actions %}{% if not editing_announcement %}<button class="button button-primary" type="button" data-modal-open="modal-aviso">Novo aviso <span aria-hidden="true">+</span></button>{% endif %}{% endblock %}
 {% block card %}
-<section class="panel-card" aria-labelledby="announcement-publish-title">
-  <div class="card-head">
-    <div class="card-head-copy">
-      <p class="result-kicker">PUBLICAR</p>
-      <h2 id="announcement-publish-title">Novo aviso</h2>
-      <p class="card-sub">O aviso aparece na área interna dos destinatários; o e-mail é só um lembrete.</p>
-    </div>
-  </div>
-  <form method="post" class="form-narrow">{% csrf_token %}
-    {% for field in form %}{% if field.field.widget.allow_multiple_selected %}<fieldset class="form-field"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</fieldset>{% else %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endif %}{% endfor %}
-    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-    <button class="button button-primary" type="submit">Publicar aviso <span aria-hidden="true">↗</span></button>
-  </form>
-</section>
-
 <section class="panel-card" aria-labelledby="announcement-recent-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">HISTÓRICO</p>
       <h2 id="announcement-recent-title">Publicações recentes <span class="count-badge">{{ announcements|length }}</span></h2>
+      <p class="card-sub">O aviso aparece na área interna dos destinatários; o e-mail é só um lembrete. Editar mantém as leituras já registradas.</p>
     </div>
   </div>
   {% if announcements %}
-    <ul class="data-list">
-      {% for announcement in announcements %}
-        <li><span class="data-main"><strong>{{ announcement.title }}</strong><small>{{ announcement.get_scope_display }} · {{ announcement.published_at|date:"d/m/Y H:i" }}</small></span><span class="response-count">{{ announcement.read_count }} {% if announcement.read_count == 1 %}leitura{% else %}leituras{% endif %}</span></li>
-      {% endfor %}
-    </ul>
+    <div class="scroll-list">
+      <ul class="data-list">
+        {% for announcement in announcements %}
+          <li>
+            <span class="data-main"><strong>{{ announcement.title }}</strong><small>{{ announcement.get_scope_display }} · {{ announcement.published_at|date:"d/m/Y H:i" }}</small></span>
+            <span class="data-meta"><span class="response-count">{{ announcement.read_count }} {% if announcement.read_count == 1 %}leitura{% else %}leituras{% endif %}</span></span>
+            <span class="data-actions">
+              <a class="text-button" href="{% url 'accounts:announcement_manage' %}?editar={{ announcement.pk }}">Editar</a>
+              <form method="post" action="{% url 'accounts:announcement_delete' announcement.pk %}" data-confirm="Excluir o aviso “{{ announcement.title }}”?">{% csrf_token %}<button class="text-button danger-button" type="submit">Excluir</button></form>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
   {% else %}
-    <p class="empty-state">Ainda não há avisos publicados.</p>
+    <div class="empty-state empty-state-action">
+      <p>Ainda não há avisos publicados. Crie o primeiro comunicado para a escola.</p>
+      {% if not editing_announcement %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-aviso">Publicar primeiro aviso</button>{% endif %}
+    </div>
   {% endif %}
 </section>
+
+{% if editing_announcement %}
+  <dialog class="app-dialog" id="modal-aviso-editar" data-auto-open aria-labelledby="aviso-editar-title">
+    <div class="dialog-head"><p class="result-kicker">EDITAR AVISO</p><h2 id="aviso-editar-title">{{ editing_announcement.title }}</h2><p class="card-sub">Os destinatários e as leituras já registradas são preservados.</p></div>
+    <form method="post" action="{% url 'accounts:announcement_edit' editing_announcement.pk %}">{% csrf_token %}
+      {% for field in edit_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+      {% if edit_form.non_field_errors %}<div class="form-errors">{{ edit_form.non_field_errors }}</div>{% endif %}
+      <div class="dialog-actions"><a class="button button-secondary" href="{% url 'accounts:announcement_manage' %}">Cancelar</a><button class="button button-primary" type="submit">Salvar aviso</button></div>
+    </form>
+  </dialog>
+{% else %}
+  <dialog class="app-dialog" id="modal-aviso" {% if open_modal == 'aviso' %}data-auto-open{% endif %} aria-labelledby="aviso-title">
+    <div class="dialog-head"><p class="result-kicker">PUBLICAR</p><h2 id="aviso-title">Novo aviso</h2><p class="card-sub">Escolha quem deve receber. O aviso fica disponível na área interna e o e-mail é apenas um lembrete.</p></div>
+    <form method="post" id="announcement-form">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        {% if field.field.widget.allow_multiple_selected %}
+          <div class="form-field conditional-field" data-scope-field="{% if field.name == 'classrooms' %}classrooms{% else %}students{% endif %}">
+            <fieldset class="check-fieldset"><legend>{{ field.label }}</legend>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</fieldset>
+          </div>
+        {% else %}
+          <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+        {% endif %}
+      {% endfor %}
+      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Publicar aviso <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+  <script>
+    (() => {
+      const form = document.getElementById('announcement-form');
+      if (!form) return;
+      const scope = form.querySelector('#id_scope');
+      const fields = form.querySelectorAll('[data-scope-field]');
+      const sync = () => {
+        fields.forEach((field) => {
+          const visible = field.getAttribute('data-scope-field') === scope.value;
+          field.hidden = !visible;
+        });
+      };
+      scope.addEventListener('change', sync);
+      sync();
+    })();
+  </script>
+{% endif %}
 {% endblock %}

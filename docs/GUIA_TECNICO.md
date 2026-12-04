@@ -15,14 +15,15 @@ as classes de templates e imagens, sem listar arquivos gerados):
 ```text
 .
 ├── accounts/                         # Aplicação Django e regras de negócio
-│   ├── admin.py, apps.py, models.py   # Administração, configuração e modelos
+│   ├── admin.py, apps.py, models.py   # Administração Django, configuração e modelos
+│   ├── admin_views.py                 # Painel do superusuário (escolas, notas, demonstração)
 │   ├── views.py, coordinator_views.py, evaluation_views.py, communication_views.py
 │   ├── forms.py, urls.py, middleware.py, utils.py
 │   ├── evaluation_metrics.py, report_exports.py
 │   ├── email_backend.py, email_notifications.py
 │   ├── tests.py, test_seed_synthetic_data.py
 │   ├── management/commands/           # seed_auth, seed_synthetic_data, send_trilha_reminders
-│   └── migrations/                    # histórico do schema Django (0001–0006)
+│   └── migrations/                    # histórico do schema Django (0001–0007)
 ├── config/                            # Projeto Django e configuração de execução
 │   ├── settings/                      # base, local e production
 │   ├── urls.py, views.py, wsgi.py
@@ -32,7 +33,7 @@ as classes de templates e imagens, sem listar arquivos gerados):
 ├── static/                            # Arquivos estáticos de autoria
 │   ├── css/                            # app.css, auth.css, workspace.css
 │   ├── img/                            # marca, ilustrações e favicon
-│   ├── js/                             # password-toggle.js, user-filter.js e toasts.js
+│   ├── js/                             # password-toggle.js, modal.js, user-filter.js e toasts.js
 │   └── src/input.css                  # fonte Tailwind de app.css
 ├── templates/                         # Templates HTML Django
 │   ├── accounts/                      # telas internas por perfil, autenticação e emails
@@ -69,7 +70,11 @@ Models e migrations Django são a fonte exclusiva do schema. Tabelas de negócio
 nomes físicos em português, agrupados por prefixos; as auxiliares do Django preservam
 nomes convencionais. A migration `accounts.0006_alter_announcement_classrooms_and_more`
 renomeia as tabelas sem apagar registros e foi aplicada ao Supabase em 03/12/2026.
-Fotografia de 03/12/2026: 33 tabelas públicas (24 de negócio + 9 auxiliares do Django).
+A migration `accounts.0007_alter_evaluationperiod_options_and_more` acrescenta o fluxo
+de aprovação de escolas (`approval_status`, `approved_at`, `approved_by`, `review_note`),
+as preferências de lembrete (`reminders_enabled`, `reminder_days_before`,
+`last_reminder_run_at`) e o papel `admin`; foi aplicada ao Supabase em 04/12/2026.
+Fotografia de 04/12/2026: 33 tabelas públicas (24 de negócio + 9 auxiliares do Django).
 
 Tabelas de negócio:
 - **Escola e acessos:** `escola_escolas`, `escola_usuarios`, `escola_turmas`,
@@ -123,9 +128,18 @@ A suíte cria e remove banco temporário `test_` no servidor indicado por `DATAB
   `python manage.py test --noinput --settings=config.settings.local`.
   Defina `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` para impedir
   envio real de email durante os testes.
+- Fotografia de 04/12/2026: `manage.py check` sem avisos e 57 testes aprovados,
+  incluindo autenticação/aprovação, CRUD, modo demonstrativo, indicador geral e
+  lembretes.
 - O `build.sh` do Render executa checks e `collectstatic`, mas não aplica migrations.
 - Startup no Render:
   `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --preload`.
+- O `render.yaml` declara também o cron `trilha-lembretes`, executado diariamente às
+  11h UTC (8h em São Paulo): `python manage.py send_trilha_reminders
+  --settings=config.settings.production`. O cron usa as mesmas credenciais de banco,
+  email e URL pública do web service; o comando respeita a configuração de cada escola
+  e evita repetir o mesmo lembrete. Use `--school-id` para uma escola e `--dry-run`
+  para simular.
 - Variáveis obrigatórias: `DJANGO_SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS`,
   `CSRF_TRUSTED_ORIGINS`, `PUBLIC_BASE_URL`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`.
   Em produção, o backend de email é `accounts.email_backend.BrevoEmailBackend`.
@@ -163,9 +177,13 @@ Layout em duas colunas no desktop e empilhado no mobile, sem rolagem horizontal.
 Na área interna, três zonas persistentes em telas amplas (conta, navegação lateral,
 área produtiva); no mobile, navegação recolhível e área produtiva em largura total.
 O bloco menu + conteúdo é centralizado na viewport, com margens laterais iguais, e o
-card de conta no topo da barra lateral é quadrado (sem a logo dentro do sistema
-interno). Container até 1192 px, margens móveis de 20 px (16 px até 420 px), corpo de
-14–15 px. Foco visível com `outline: 3px solid var(--mustard); outline-offset: 4px`.
+card de conta no topo da barra lateral é retangular (altura um pouco menor que a
+largura), sem sombra verde e com os botões Perfil e Escola. O menu não repete os links
+de perfil nem de dados da escola. Container até 1192 px, margens móveis de 20 px
+(16 px até 420 px), corpo de 14–15 px. Listas longas usam rolagem interna; formulários
+de adição e ações destrutivas abrem em diálogos (`modal.js`) centralizados. Todo campo
+de senha recebe o botão de mostrar/ocultar por `password-toggle.js`. Foco visível com
+`outline: 3px solid var(--mustard); outline-offset: 4px`.
 Manter navegação por teclado, foco em menus/diálogos, skip link, suporte a
 `prefers-reduced-motion`, alvos de toque legíveis, funções essenciais sem JavaScript
 e critérios WCAG AA.
@@ -178,14 +196,41 @@ seguem `docs/PLANO_ALTERACOES.md`:
 
 | Perfil | Seções |
 |---|---|
-| Coordenação | Painel, Usuários, Estrutura, Questionário (leitura), Ciclos, Resultados e relatórios, Moderação, Devolutivas, Avisos, Dados da escola e Conta |
-| Professor | Painel e meus resultados, Devolutivas, Incluir aluno e Conta |
-| Aluno | Avaliações disponíveis, Avaliar coordenação, Avisos e Conta |
+| Administrador | Painel administrativo, Escolas, Notas das escolas e Modo demonstrativo |
+| Coordenação | Painel, Usuários, Estrutura, Questionário, Ciclos, Lembretes, Resultados e relatórios, Moderação, Devolutivas e Avisos; Perfil e Escola ficam no card de conta |
+| Professor | Painel e meus resultados, Devolutivas, Incluir aluno; Perfil no card de conta |
+| Aluno | Avaliações disponíveis, Avaliar coordenação, Avisos; Perfil no card de conta |
 
 As views da coordenação ficam em `accounts/coordinator_views.py` (Usuários,
 Questionário, Ciclos e detalhe do ciclo, Resultados, Moderação); as rotas estão em
 `accounts/urls.py` (`usuarios/`, `questionario/`, `ciclos/`, `resultados/`,
 `moderacao/`). Acesso de outro perfil a uma seção restrita responde 404.
+
+### Administração da plataforma
+
+`accounts/admin_views.py` atende apenas superusuários ou contas com papel `admin`.
+O painel resume cadastros pendentes e aprovados; a tela de escolas permite aprovar,
+recusar com observação, ativar/desativar e remover operacionalmente (os registros
+permanecem para auditoria). A tela de notas lista, por escola e coordenação, os
+indicadores agregados já sujeitos ao limiar de cinco respostas.
+
+O cadastro público cria a escola como `PENDING` e inativa, com a coordenação também
+pendente; o login só é liberado depois da aprovação, quando a escola e a coordenação
+são ativadas. A recusa desativa a escola e a coordenação, mantendo o histórico.
+
+O modo demonstrativo é uma ferramenta de apresentação: o administrador escolhe uma
+conta de escola aprovada e passa a navegar com a mesma visão daquele perfil. O
+`DemoModeMiddleware` bloqueia todas as escritas, exceto sair do modo demonstrativo;
+ao encerrar, a sessão original do administrador é restaurada.
+
+### Lembretes
+
+A tela Lembretes da coordenação permite ativar/desativar o envio automático e definir
+quantos dias antes do encerramento do ciclo o aviso deve sair. O comando
+`send_trilha_reminders` cobre abertura/encerramento de avaliações, avaliação da
+coordenação, devolutivas pendentes, moderação e avaliação da coordenação; cada evento
+é registrado para não repetir o mesmo email. A prévia mostra o template HTML com a
+identidade da TRILHA antes do envio.
 
 ### Avisos padronizados
 
@@ -193,7 +238,9 @@ Todo feedback de ação usa `django.contrib.messages` renderizado por
 `templates/accounts/_toasts.html` (sucesso em verde, erro em vermelho, aviso em
 mostarda) e animado por `static/js/toasts.js`. Login, logout, cadastro, criação de
 turma/disciplina/vínculo, credencial provisória, avaliações, devolutivas e avisos
-emitem mensagem; ao adicionar uma ação nova, inclua a mensagem correspondente.
+emitem mensagem, assim como aprovação/recusa de escolas, alterações de usuários,
+perguntas, ciclos e configurações de lembrete; ao adicionar uma ação nova, inclua a
+mensagem correspondente.
 
 ### Páginas de erro
 

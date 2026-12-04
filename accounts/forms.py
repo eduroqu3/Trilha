@@ -5,13 +5,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
-from .models import Announcement, Classroom, EvaluationQuestion, School, Subject, TeachingAssignment
+from .models import Announcement, Classroom, EvaluationPeriod, EvaluationQuestion, School, Subject, TeachingAssignment
 
 User = get_user_model()
 
 
 class LoginForm(AuthenticationForm):
-    username = forms.EmailField(label="Email", widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}))
+    username = forms.EmailField(label="Email", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     password = forms.CharField(label="Senha", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
 
 
@@ -47,7 +47,12 @@ class RegistrationForm(forms.Form):
         while School.objects.filter(slug=school_slug).exists():
             school_slug = f"{base_slug}-{suffix}"
             suffix += 1
-        school = School.objects.create(name=self.cleaned_data["school_name"], slug=school_slug)
+        school = School.objects.create(
+            name=self.cleaned_data["school_name"],
+            slug=school_slug,
+            is_active=False,
+            approval_status=School.ApprovalStatus.PENDING,
+        )
         user = User.objects.create_user(
             email=self.cleaned_data["email"],
             password=self.cleaned_data["password"],
@@ -55,7 +60,7 @@ class RegistrationForm(forms.Form):
             last_name=self.cleaned_data["last_name"],
             school=school,
             role=User.Role.COORDINATOR,
-            status=User.Status.ACTIVE,
+            status=User.Status.PENDING,
             email_verified=True,
         )
         school.created_by = user
@@ -65,7 +70,14 @@ class RegistrationForm(forms.Form):
 
 class InviteForm(forms.Form):
     email = forms.EmailField(label="Email da pessoa", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
-    role = forms.ChoiceField(label="Tipo de acesso", choices=[(User.Role.TEACHER, "Professor"), (User.Role.STUDENT, "Aluno")])
+    role = forms.ChoiceField(
+        label="Tipo de acesso",
+        choices=[
+            (User.Role.COORDINATOR, "Coordenação"),
+            (User.Role.TEACHER, "Professor"),
+            (User.Role.STUDENT, "Aluno"),
+        ],
+    )
     classroom = forms.ModelChoiceField(label="Turma", queryset=Classroom.objects.none(), required=False)
 
     def __init__(self, *args, requesting_user=None, **kwargs):
@@ -120,6 +132,10 @@ class InviteForm(forms.Form):
                 self.add_error("classroom", "Escolha uma turma sob sua responsabilidade.")
         elif user.role == User.Role.COORDINATOR and classroom and classroom.school_id != user.school_id:
             self.add_error("classroom", "Escolha uma turma da sua escola.")
+        if cleaned.get("role") == User.Role.STUDENT and not classroom:
+            self.add_error("classroom", "Selecione a turma do aluno.")
+        if cleaned.get("role") in {User.Role.COORDINATOR, User.Role.TEACHER}:
+            cleaned["classroom"] = None
         return cleaned
 
 
@@ -129,12 +145,44 @@ class ClassroomForm(forms.ModelForm):
         fields = ["name", "academic_year"]
         labels = {"name": "Nome da turma", "academic_year": "Ano letivo"}
 
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.school = school
+
+    def clean(self):
+        cleaned = super().clean()
+        school = self.school or getattr(self.instance, "school", None)
+        name = cleaned.get("name")
+        year = cleaned.get("academic_year")
+        if school and name and year:
+            duplicates = Classroom.objects.filter(school=school, name=name, academic_year=year)
+            if self.instance.pk:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                self.add_error("name", "Já existe uma turma com esse nome nesse ano letivo.")
+        return cleaned
+
 
 class SubjectForm(forms.ModelForm):
     class Meta:
         model = Subject
         fields = ["name"]
         labels = {"name": "Nome da disciplina"}
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.school = school
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        school = self.school or getattr(self.instance, "school", None)
+        if school:
+            duplicates = Subject.objects.filter(school=school, name=name)
+            if self.instance.pk:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                raise ValidationError("Essa disciplina já está cadastrada.")
+        return name
 
 
 class TeachingAssignmentForm(forms.ModelForm):
@@ -153,27 +201,37 @@ class TeachingAssignmentForm(forms.ModelForm):
 
 
 class EvaluationPeriodForm(forms.Form):
-    name = forms.CharField(label="Nome do período", max_length=120)
+    name = forms.CharField(label="Nome do ciclo", max_length=120)
     starts_on = forms.DateField(label="Início", widget=forms.DateInput(attrs={"type": "date"}))
     ends_on = forms.DateField(label="Encerramento", widget=forms.DateInput(attrs={"type": "date"}))
     teaching_assignments = forms.ModelMultipleChoiceField(
         label="Turmas, disciplinas e professores",
         queryset=TeachingAssignment.objects.none(),
         widget=forms.CheckboxSelectMultiple,
+        required=False,
     )
 
-    def __init__(self, *args, school=None, **kwargs):
+    def __init__(self, *args, school=None, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.instance = instance
         self.fields["teaching_assignments"].queryset = TeachingAssignment.objects.filter(
             classroom__school=school, classroom__is_active=True,
             subject__school=school, subject__is_active=True,
             teacher__school=school, teacher__status=User.Status.ACTIVE, teacher__is_active=True,
         ).select_related("teacher", "classroom", "subject")
+        if instance is not None:
+            self.fields["teaching_assignments"].required = False
+            self.initial.setdefault("name", instance.name)
+            self.initial.setdefault("starts_on", instance.starts_on)
+            self.initial.setdefault("ends_on", instance.ends_on)
+            self.initial.setdefault("teaching_assignments", list(instance.teacher_evaluations.values_list("teaching_assignment_id", flat=True)))
 
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("starts_on") and cleaned.get("ends_on") and cleaned["ends_on"] < cleaned["starts_on"]:
             self.add_error("ends_on", "A data final deve ser igual ou posterior à inicial.")
+        if self.instance is None and not cleaned.get("teaching_assignments"):
+            self.add_error("teaching_assignments", "Selecione ao menos um vínculo para abrir o ciclo.")
         return cleaned
 
 
@@ -242,6 +300,14 @@ class AnnouncementForm(forms.Form):
         return cleaned
 
 
+class AnnouncementEditForm(forms.ModelForm):
+    class Meta:
+        model = Announcement
+        fields = ["title", "body"]
+        labels = {"title": "Título", "body": "Aviso"}
+        widgets = {"body": forms.Textarea(attrs={"rows": 5})}
+
+
 class ActivationForm(SetPasswordForm):
     pass
 
@@ -263,3 +329,61 @@ class SchoolForm(forms.ModelForm):
 class SchoolDeleteForm(forms.Form):
     confirm_name = forms.CharField(label="Digite o nome da escola para confirmar", max_length=160)
     confirm_danger = forms.BooleanField(label="Entendo que esta ação desativará todos os acessos desta escola.")
+
+
+class UserEditForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email"]
+        labels = {"first_name": "Nome", "last_name": "Sobrenome", "email": "E-mail"}
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].lower()
+        duplicates = User.objects.filter(email__iexact=email)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise ValidationError("Já existe uma conta com este email.")
+        return email
+
+
+class EvaluationQuestionForm(forms.ModelForm):
+    class Meta:
+        model = EvaluationQuestion
+        fields = ["key", "text", "position", "is_general", "is_active"]
+        labels = {
+            "key": "Identificador interno",
+            "text": "Pergunta",
+            "position": "Ordem",
+            "is_general": "Usar no indicador geral",
+            "is_active": "Ativa",
+        }
+        help_texts = {
+            "key": "Somente letras minúsculas, números e hífen. Não altere depois que houver respostas.",
+            "is_general": "A pergunta geral compõe o indicador da escola.",
+        }
+
+
+class SchoolReminderForm(forms.ModelForm):
+    class Meta:
+        model = School
+        fields = ["reminders_enabled", "reminder_days_before"]
+        labels = {
+            "reminders_enabled": "Enviar lembretes automáticos por email",
+            "reminder_days_before": "Avisar quantos dias antes do encerramento do ciclo",
+        }
+
+    def clean_reminder_days_before(self):
+        days = self.cleaned_data["reminder_days_before"]
+        if days < 0 or days > 30:
+            raise ValidationError("Escolha um intervalo entre 0 e 30 dias.")
+        return days
+
+
+class SchoolReviewForm(forms.Form):
+    review_note = forms.CharField(
+        label="Observação para a escola (opcional)",
+        max_length=300,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

@@ -3,6 +3,7 @@ import logging
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
@@ -18,23 +19,31 @@ def _eligible(user):
     )
 
 
-def send_once(*, user, kind, target_type, target_id, subject, route_name):
+def send_once(*, user, kind, target_type, target_id, subject, route_name, heading=None, detail=None):
     """Send one short, non-sensitive notification per user and event."""
     if not _eligible(user):
         return False
     base_url = getattr(settings, "PUBLIC_BASE_URL", "").rstrip("/")
     path = reverse(route_name)
     link = f"{base_url}{path}" if base_url else path
+    context = {
+        "subject": subject,
+        "heading": heading or subject,
+        "detail": detail or "Há uma nova atualização disponível na sua área interna.",
+        "link": link,
+        "first_name": user.first_name or "",
+        "school_name": user.school.name if user.school_id else "",
+        "kind": kind,
+    }
     message = EmailMultiAlternatives(
         subject=subject,
-        body=(
-            "Olá.\n\nHá uma nova atualização disponível na TRILHA. "
-            f"Acesse sua conta para consultar os detalhes:\n{link}\n\n"
-            "Este email não contém respostas de avaliação nem informações de alunos."
-        ),
+        body=render_to_string("accounts/email_notification.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[user.email],
         headers={"X-Trilha-Email-Type": "notification"},
+    )
+    message.attach_alternative(
+        render_to_string("accounts/email_notification.html", context), "text/html"
     )
     try:
         with transaction.atomic():

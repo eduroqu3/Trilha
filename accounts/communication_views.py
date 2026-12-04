@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .email_notifications import send_once
-from .forms import AnnouncementForm, FeedbackMessageForm, FeedbackStartForm
+from .forms import AnnouncementEditForm, AnnouncementForm, FeedbackMessageForm, FeedbackStartForm
 from .models import Announcement, AnnouncementRead, Enrollment, FeedbackMessage, FeedbackThread
 from .utils import log_event
 
@@ -176,11 +176,54 @@ def announcement_manage_view(request):
         messages.success(request, "Aviso publicado. Os destinatários também podem consultá-lo dentro da TRILHA.")
         return redirect("accounts:announcement_manage")
 
-    announcements = Announcement.objects.filter(school=school).annotate(read_count=Count("reads")).order_by("-published_at", "-pk")[:30]
-    return render(request, "accounts/announcement_manage.html", {
+    announcements = Announcement.objects.filter(school=school).annotate(read_count=Count("reads")).order_by("-published_at", "-pk")
+    context = {
         "form": form,
         "announcements": announcements,
+        "open_modal": "aviso" if request.GET.get("novo") == "1" or (request.method == "POST" and form.errors) else "",
+    }
+    edit_id = request.GET.get("editar", "")
+    if edit_id.isdigit():
+        announcement = get_object_or_404(Announcement, pk=int(edit_id), school=school)
+        context.update({
+            "open_modal": "aviso-editar",
+            "editing_announcement": announcement,
+            "edit_form": AnnouncementEditForm(instance=announcement),
+        })
+    return render(request, "accounts/announcement_manage.html", context)
+
+
+@login_required
+def announcement_edit_view(request, announcement_id):
+    school = _coordinator_school(request)
+    announcement = get_object_or_404(Announcement, pk=announcement_id, school=school)
+    form = AnnouncementEditForm(request.POST or None, instance=announcement)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        log_event("announcement_updated", actor=request.user, object_type="announcement", object_id=announcement.pk)
+        messages.success(request, "Aviso atualizado.")
+        return redirect("accounts:announcement_manage")
+    announcements = Announcement.objects.filter(school=school).annotate(read_count=Count("reads")).order_by("-published_at", "-pk")
+    return render(request, "accounts/announcement_manage.html", {
+        "form": AnnouncementForm(school=school),
+        "announcements": announcements,
+        "open_modal": "aviso-editar",
+        "editing_announcement": announcement,
+        "edit_form": form,
     })
+
+
+@login_required
+def announcement_delete_view(request, announcement_id):
+    if request.method != "POST":
+        raise Http404
+    school = _coordinator_school(request)
+    announcement = get_object_or_404(Announcement, pk=announcement_id, school=school)
+    title = announcement.title
+    announcement.delete()
+    log_event("announcement_deleted", actor=request.user, object_type="announcement", object_id=announcement_id)
+    messages.success(request, f"O aviso “{title}” foi excluído.")
+    return redirect("accounts:announcement_manage")
 
 
 @login_required

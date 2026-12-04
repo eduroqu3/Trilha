@@ -71,7 +71,7 @@ def evaluation_period_create_view(request):
                 for assignment in form.cleaned_data["teaching_assignments"]
             ])
             log_event("evaluation_period_created", actor=request.user, object_type="evaluation_period", object_id=period.pk)
-        messages.success(request, "Período de avaliação criado para as turmas selecionadas.")
+        messages.success(request, "Ciclo criado para os vínculos selecionados.")
         return redirect("accounts:cycles")
     return render(request, "accounts/evaluation_period_form.html", {"form": form})
 
@@ -96,7 +96,7 @@ def student_evaluation_view(request, evaluation_id):
 
         raise Http404
     if EvaluationParticipation.objects.filter(student=user, evaluation=evaluation).exists():
-        messages.info(request, "Sua participação neste período já foi registrada.")
+        messages.info(request, "Sua participação neste ciclo já foi registrada.")
         return redirect("accounts:dashboard")
     questions = list(EvaluationQuestion.objects.filter(is_active=True))
     form = TeacherEvaluationForm(request.POST or None, questions=questions)
@@ -122,7 +122,7 @@ def student_evaluation_view(request, evaluation_id):
                 if comment:
                     AnonymousComment.objects.create(evaluation=locked_evaluation, text=comment)
         except IntegrityError:
-            messages.info(request, "Sua participação neste período já foi registrada.")
+            messages.info(request, "Sua participação neste ciclo já foi registrada.")
             return redirect("accounts:dashboard")
         messages.success(request, "Sua participação foi registrada. O conteúdo das respostas não fica associado ao seu nome.")
         return redirect("accounts:dashboard")

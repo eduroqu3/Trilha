@@ -13,7 +13,34 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         password = options["password"]
-        school, _ = School.objects.get_or_create(slug="escola-trilha-teste", defaults={"name": "Escola TRILHA — ambiente de teste"})
+        school, _ = School.objects.get_or_create(
+            slug="escola-trilha-teste",
+            defaults={
+                "name": "Escola TRILHA — ambiente de teste",
+                "is_active": True,
+                "approval_status": School.ApprovalStatus.APPROVED,
+            },
+        )
+        school.is_active = True
+        school.approval_status = School.ApprovalStatus.APPROVED
+        school.save(update_fields=["is_active", "approval_status"])
+        admin_email = "admin@teste.trilha.local"
+        admin, admin_created = User.objects.get_or_create(
+            email=admin_email,
+            defaults={"first_name": "Administração", "last_name": "TRILHA", "role": User.Role.ADMIN},
+        )
+        admin.first_name = "Administração"
+        admin.last_name = "TRILHA"
+        admin.school = None
+        admin.role = User.Role.ADMIN
+        admin.status = User.Status.ACTIVE
+        admin.email_verified = True
+        admin.is_active = True
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.set_password(password)
+        admin.save()
+        self.stdout.write(f"{admin_email}: {'criada' if admin_created else 'atualizada'}")
         coordinators = []
         for role, prefix in [(User.Role.COORDINATOR, "coordenacao"), (User.Role.TEACHER, "professor"), (User.Role.STUDENT, "aluno")]:
             for index in range(1, 4):

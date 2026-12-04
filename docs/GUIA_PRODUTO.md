@@ -8,9 +8,10 @@ mas nem todos estão validados em produção nem prontos para adoção ampla.
 ## Estado da interface interna
 
 A área interna recebeu uma camada visual inspirada no sistema legado, preservando a
-navegação lateral, as rotas e os textos funcionais atuais; landing e telas de
-autenticação ficam fora desse escopo. `python manage.py check` e a suíte completa passaram
-(47 testes). Em 03/12/2026, o Render confirmou o deploy automático como `live`; a auditoria
+navegação lateral, as rotas e os textos funcionais atuais; a landing permanece fora
+desse escopo, enquanto entrar, criar acesso e recuperar senha receberam tratamento
+visual próprio. `python manage.py check` e a suíte completa passaram
+(57 testes). Em 03/12/2026, o Render confirmou o deploy automático como `live`; a auditoria
 hospedada revisitou fluxos de coordenação, professor e aluno. Coordenação e professor
 carregaram painéis, gestão/resultados, comunicação, perfil e telas de criação/edição em
 GET; o aluno carregou painel, questionário docente, avaliação da coordenação, avisos e
@@ -24,9 +25,14 @@ agregadas da coordenação. O sétimo aluno fica sem participação e sem contro
 para permitir a inspeção dos dois formulários sem reduzir os agregados. Verificações
 confirmaram todos os questionários docentes liberados, os dois formulários acessíveis
 por GET, nenhuma tabela vazia e nenhuma migration pendente. Schema e histórico de
-migrations foram preservados; nenhum email foi enviado. A página do aluno exibe o estado
-“sem respostas suficientes” para o indicador geral da escola durante o período ainda
-aberto; confirmar se esse bloqueio de ciclo é intencional antes de alterar a regra.
+migrations foram preservados; nenhum email foi enviado.
+
+Em 04/12/2026 foram concluídas a administração de escolas, a gestão escolar completa e
+as revisões de interface. O indicador geral da escola passou a considerar também as
+avaliações docentes do ciclo ainda aberto, acompanhando os indicadores individuais
+quando há pelo menos cinco respostas. Os termos visíveis foram padronizados em “ciclo”,
+as telas de autenticação foram estilizadas e as listas, diálogos e campos de senha
+receberam os ajustes de usabilidade descritos neste guia.
 
 ## Perfis
 
@@ -37,17 +43,20 @@ aberto; confirmar se esse bloqueio de ciclo é intencional antes de alterar a re
   e inclui alunos somente em turmas sob sua responsabilidade. Não vê respostas
   individuais, identidade de participantes, quem não respondeu nem resultados
   identificados de colegas; não altera papel, turmas, disciplinas ou permissões.
-- **Coordenação:** administra a escola, organiza períodos e questionários, modera
+- **Coordenação:** administra a escola, organiza ciclos e questionários, modera
   comentários, consulta indicadores institucionais e mantém comunicação com
   professores e alunos. Não associa respostas anônimas a alunos nem altera a própria
   função pela tela de perfil.
+- **Administrador:** aprova, recusa, ativa, desativa e remove escolas; consulta as
+  notas agregadas das escolas e usa o modo demonstrativo para apresentar a visão de
+  cada conta sem autenticar. O modo demonstrativo é somente leitura.
 
 ## Avaliação docente
 
 Formulário comum de cinco perguntas — clareza, organização, apoio à aprendizagem,
 comunicação e avaliação geral — em escala de 1 a 5, com opção “Não se aplica” e
 comentário opcional. Cada aluno responde uma vez por avaliação, vinculada à
-combinação de professor, disciplina, turma e período. Comentários passam por
+combinação de professor, disciplina, turma e ciclo. Comentários passam por
 moderação para ocultar conteúdo identificador, ofensivo ou impróprio.
 
 ## Avaliação da coordenação
@@ -58,11 +67,11 @@ e nota são registros separados; a nota é agregada nos últimos 12 meses.
 ## Limiar de divulgação
 
 Mínimo de **cinco respostas**. Aplica-se a resultados, perguntas, comentários,
-filtros, comparações e exportações. Todo indicador deve informar período, contexto e
+filtros, comparações e exportações. Todo indicador deve informar ciclo, contexto e
 quantidade; dados insuficientes devem ser ocultados e explicados. A média geral da
-escola usa a pergunta geral das avaliações docentes liberadas no período — não é nota
+escola usa a pergunta geral das avaliações docentes liberadas no ciclo — não é nota
 oficial nem avaliação individual de professor. Comparações exigem perguntas, escalas
-e períodos equivalentes; rankings não são conclusão principal.
+e ciclos equivalentes; rankings não são conclusão principal.
 
 ## Anonimato
 
@@ -84,5 +93,18 @@ alunos, a turmas ou a alunos selecionados, com registro de leitura. Emails
 complementam informações internas e não devem conter notas, comentários privados ou
 dados sensíveis. `python manage.py send_trilha_reminders` cobre abertura/encerramento
 de avaliações, devolutivas pendentes, moderação e disponibilidade da avaliação da
-coordenação; `--dry-run` apenas contabiliza destinatários. Não há agendamento
-recorrente declarado no `render.yaml`.
+coordenação; `--dry-run` apenas contabiliza destinatários. O cron `trilha-lembretes`
+declarado no `render.yaml` executa o comando diariamente às 11h UTC, respeitando a
+configuração de cada escola.
+
+## Gestão escolar e cadastro
+
+Usuários, turmas, disciplinas, vínculos, ciclos, convites, lembretes, avisos e
+perguntas têm criação, edição e as ações de desativação/exclusão pertinentes. A
+coordenação pode convidar professores e outras coordenações; a edição e a exclusão da
+escola ficam restritas à coordenação que a criou. Ações destrutivas pedem confirmação
+e preservam respostas, comentários e histórico sempre que esses registros existem.
+
+O cadastro público de uma escola entra como pendente e inativo. A coordenação só
+consegue entrar depois da aprovação do administrador; a recusa mantém o cadastro para
+consulta e auditoria.

@@ -1,25 +1,38 @@
 {% extends "accounts/internal_base.html" %}
-{% block title %}Dados da escola — TRILHA{% endblock %}
+{% block title %}Escola — TRILHA{% endblock %}
 {% block eyebrow %}ESCOLA{% endblock %}
-{% block heading %}Dados da escola{% endblock %}
-{% block intro %}Identificação da escola que você criou e coordena.{% endblock %}
+{% block heading %}Escola{% endblock %}
+{% block intro %}{% if read_only %}Dados da escola que você coordena. Somente a coordenação que criou a escola pode editar ou excluir este cadastro.{% else %}Identificação da escola que você criou e coordena.{% endif %}{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="school-data-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">CADASTRO</p>
       <h2 id="school-data-title">Identificação da escola</h2>
+      <p class="card-sub">A escola está {{ school.get_approval_status_display|lower }} na TRILHA.</p>
     </div>
   </div>
-  <form method="post" class="form-narrow">{% csrf_token %}
-    {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
-    <button class="button button-primary" type="submit">Salvar escola</button>
-  </form>
+  {% if read_only %}
+    <dl class="fact-list fact-list-compact">
+      <div><dt>Nome</dt><dd>{{ school.name }}</dd></div>
+      <div><dt>Situação</dt><dd>{{ school.get_approval_status_display }}{% if not school.is_active %} · acesso inativo{% endif %}</dd></div>
+      <div><dt>Coordenação responsável</dt><dd>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Não informada{% endif %}</dd></div>
+      <div><dt>Lembretes</dt><dd>{% if school.reminders_enabled %}Ativos · {{ school.reminder_days_before }} dias antes do encerramento{% else %}Desativados{% endif %}</dd></div>
+    </dl>
+    <p class="threshold-note">Para alterar o nome, os lembretes ou excluir a escola, fale com a coordenação que criou este cadastro.</p>
+  {% else %}
+    <form method="post" class="form-narrow">{% csrf_token %}
+      {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+      <button class="button button-primary" type="submit">Salvar escola</button>
+    </form>
+  {% endif %}
 </section>
 
+{% if not read_only %}
 <section class="panel-card danger-zone" aria-labelledby="school-danger-title">
   <strong id="school-danger-title">Zona de atenção</strong>
   <p>Excluir a escola desativa todos os acessos vinculados. O histórico de auditoria é preservado.</p>
   <a class="danger-link" href="{% url 'accounts:school_delete' %}">Excluir esta escola <span aria-hidden="true">→</span></a>
 </section>
+{% endif %}
 {% endblock %}

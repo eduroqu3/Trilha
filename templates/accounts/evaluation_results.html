@@ -4,7 +4,7 @@
 {% block heading %}{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}{% endblock %}
 {% block intro %}{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.period.name }}{% endblock %}
 {% block page_actions %}{% if metrics.released %}<a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a>{% endif %}{% endblock %}
-{% block page_context %}<div class="context-row"><span class="context-chip"><span>Período</span>{{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</span><span class="context-chip"><span>Mínimo</span>5 respostas por recorte</span></div>{% endblock %}
+{% block page_context %}<div class="context-row"><span class="context-chip"><span>Ciclo</span>{{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</span><span class="context-chip"><span>Mínimo</span>5 respostas por recorte</span></div>{% endblock %}
 {% block card %}
 {% if metrics.released %}
   <div class="metric-grid metric-grid-3">

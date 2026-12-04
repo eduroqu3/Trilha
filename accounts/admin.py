@@ -14,7 +14,12 @@ class TrilhaUserAdmin(UserAdmin):
     add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "password1", "password2", "role", "school")})),
 
 
-admin.site.register(School)
+@admin.register(School)
+class SchoolAdmin(admin.ModelAdmin):
+    list_display = ("name", "approval_status", "is_active", "created_by", "approved_by", "created_at")
+    list_filter = ("approval_status", "is_active", "reminders_enabled")
+    search_fields = ("name", "slug", "created_by__email")
+    readonly_fields = ("created_at", "approved_at", "last_reminder_run_at")
 admin.site.register(Invitation)
 admin.site.register(AuditLog)
 admin.site.register(Classroom)

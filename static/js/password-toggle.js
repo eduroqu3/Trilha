@@ -9,6 +9,7 @@
     button.type = 'button';
     button.className = 'password-toggle';
     button.setAttribute('aria-label', 'Mostrar senha');
+    button.setAttribute('aria-pressed', 'false');
     button.innerHTML = eye;
     button.addEventListener('click', () => {
       const visible = input.type === 'text';

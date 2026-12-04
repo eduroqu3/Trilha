@@ -14,9 +14,9 @@
   </div>
   <form method="get" class="filter-form filter-form-inline">
     <div class="form-field">
-      <label for="moderation-period">Período</label>
-      <select id="moderation-period" name="periodo">
-        <option value="">Todos os períodos</option>
+      <label for="moderation-period">Ciclo</label>
+      <select id="moderation-period" name="ciclo">
+        <option value="">Todos os ciclos</option>
         {% for period in periods %}<option value="{{ period.pk }}"{% if selected_period == period.pk|stringformat:"s" %} selected{% endif %}>{{ period.name }}</option>{% endfor %}
       </select>
     </div>

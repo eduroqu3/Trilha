@@ -13,6 +13,7 @@
     <div class="card-head-copy">
       <p class="result-kicker">CONTAS DA ESCOLA</p>
       <h2 id="users-title">Quem tem acesso <span class="count-badge">{{ people_count }}</span></h2>
+      <p class="card-sub">Edite os dados, reative ou desative acessos. Desativar preserva o histórico e as métricas da pessoa.</p>
     </div>
   </div>
 
@@ -29,20 +30,25 @@
     <p class="list-count" data-user-count aria-live="polite"></p>
   </div>
 
-  <div class="table-wrap">
+  <div class="table-wrap table-wrap-scroll">
     <table class="data-table user-table">
       <caption class="sr-only">Pessoas vinculadas à escola {{ school.name }}</caption>
       <thead>
-        <tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Papel</th><th scope="col">Status</th><th scope="col">Ação</th></tr>
+        <tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Papel</th><th scope="col">Status</th><th scope="col">Ações</th></tr>
       </thead>
       <tbody data-user-rows>
         {% for person in coordinators %}
           <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} coordenação">
-            <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
+            <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}{% if person.pk == request.user.pk %} <span class="status-pill is-open">Você</span>{% endif %}</span></td>
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-coordination">Coordenação</span></td>
             <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
-            <td data-label="Ação"><span class="person-note">Acesso administrativo</span></td>
+            <td data-label="Ações">
+              <div class="row-actions">
+                <a class="text-button" href="{% url 'accounts:users' %}?editar={{ person.pk }}">Editar</a>
+                {% if person.pk != request.user.pk %}<form method="post" action="{% url 'accounts:user_toggle_status' person.pk %}" data-confirm="{% if person.status == 'active' %}Desativar o acesso de {{ person.get_full_name|default:person.email }}?{% else %}Reativar o acesso de {{ person.get_full_name|default:person.email }}?{% endif %}">{% csrf_token %}<button class="text-button {% if person.status == 'active' %}danger-button{% endif %}" type="submit">{% if person.status == 'active' %}Desativar{% else %}Reativar{% endif %}</button></form>{% endif %}
+              </div>
+            </td>
           </tr>
         {% endfor %}
         {% for person in teachers %}
@@ -51,7 +57,7 @@
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-teacher">Professor</span></td>
             <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
-            <td data-label="Ação"><div class="row-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="person-note">Acesso encerrado</span>{% endif %}</div></td>
+            <td data-label="Ações"><div class="row-actions"><a class="text-button" href="{% url 'accounts:users' %}?editar={{ person.pk }}">Editar</a>{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% endif %}<form method="post" action="{% url 'accounts:user_toggle_status' person.pk %}" data-confirm="{% if person.status == 'active' %}Desativar o acesso de {{ person.get_full_name|default:person.email }}?{% else %}Reativar o acesso de {{ person.get_full_name|default:person.email }}?{% endif %}">{% csrf_token %}<button class="text-button {% if person.status == 'active' %}danger-button{% endif %}" type="submit">{% if person.status == 'active' %}Desativar{% else %}Reativar{% endif %}</button></form></div></td>
           </tr>
         {% endfor %}
         {% for person in students %}
@@ -60,7 +66,7 @@
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-student">Aluno</span></td>
             <td data-label="Status"><span class="status-badge {% if person.status == 'active' %}is-active{% else %}is-inactive{% endif %}">{{ person.get_status_display }}</span></td>
-            <td data-label="Ação"><div class="row-actions">{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% else %}<span class="person-note">Acesso encerrado</span>{% endif %}</div></td>
+            <td data-label="Ações"><div class="row-actions"><a class="text-button" href="{% url 'accounts:users' %}?editar={{ person.pk }}">Editar</a>{% if person.status == 'active' %}<a class="text-button" href="{% url 'accounts:temporary_credential' person.pk %}">Gerar credencial</a>{% endif %}<form method="post" action="{% url 'accounts:user_toggle_status' person.pk %}" data-confirm="{% if person.status == 'active' %}Desativar o acesso de {{ person.get_full_name|default:person.email }}?{% else %}Reativar o acesso de {{ person.get_full_name|default:person.email }}?{% endif %}">{% csrf_token %}<button class="text-button {% if person.status == 'active' %}danger-button{% endif %}" type="submit">{% if person.status == 'active' %}Desativar{% else %}Reativar{% endif %}</button></form></div></td>
           </tr>
         {% endfor %}
         {% if not people_count %}
@@ -70,4 +76,41 @@
     </table>
   </div>
 </section>
+
+<section class="panel-card" aria-labelledby="invitations-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CONVITES EM ABERTO</p>
+      <h2 id="invitations-title">Aguardando ativação <span class="count-badge">{{ pending_invitations|length }}</span></h2>
+      <p class="card-sub">O link expira em três dias. Cancelar invalida o convite imediatamente.</p>
+    </div>
+    <a class="button button-secondary button-compact" href="{% url 'accounts:invite' %}">Novo convite</a>
+  </div>
+  {% if pending_invitations %}
+    <div class="scroll-list">
+      <ul class="data-list">
+        {% for invitation in pending_invitations %}
+          <li>
+            <span class="data-main"><strong>{{ invitation.email }}</strong><small>{{ invitation.get_role_display }}{% if invitation.classroom %} · {{ invitation.classroom.name }}{% endif %} · enviado por {{ invitation.invited_by.get_full_name|default:invitation.invited_by.email }} em {{ invitation.created_at|date:"d/m/Y" }}</small></span>
+            <span class="data-meta"><span class="status-pill status-scheduled">Pendente</span></span>
+            <span class="data-actions"><form method="post" action="{% url 'accounts:invitation_cancel' invitation.pk %}" data-confirm="Cancelar o convite para {{ invitation.email }}?">{% csrf_token %}<button class="text-button danger-button" type="submit">Cancelar convite</button></form></span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <p class="empty-state">Nenhum convite pendente. Novos convites aparecem aqui até a ativação.</p>
+  {% endif %}
+</section>
+
+{% if editing_user %}
+  <dialog class="app-dialog" id="modal-usuario-editar" data-auto-open aria-labelledby="usuario-editar-title">
+    <div class="dialog-head"><p class="result-kicker">EDITAR PESSOA</p><h2 id="usuario-editar-title">{{ editing_user.get_full_name|default:editing_user.email }}</h2><p class="card-sub">{{ editing_user.get_role_display }}{% if editing_user.school %} · {{ editing_user.school.name }}{% endif %}</p></div>
+    <form method="post" action="{% url 'accounts:user_edit' editing_user.pk %}">{% csrf_token %}
+      {% for field in user_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+      {% if user_form.non_field_errors %}<div class="form-errors">{{ user_form.non_field_errors }}</div>{% endif %}
+      <div class="dialog-actions"><a class="button button-secondary" href="{% url 'accounts:users' %}">Cancelar</a><button class="button button-primary" type="submit">Salvar pessoa</button></div>
+    </form>
+  </dialog>
+{% endif %}
 {% endblock %}

@@ -1,6 +1,6 @@
 from datetime import date
 
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Sum
 from django.utils import timezone
 
 from .models import AnonymousAnswer, CoordinatorRating, EvaluationQuestion
@@ -96,19 +96,27 @@ def coordinator_metrics(school, today=None):
 
 
 def school_general_metrics(evaluations, today=None):
-    today = today or timezone.localdate()
+    """Indicador da escola pela pergunta geral dos recortes já liberados.
+
+    Segue a mesma regra dos indicadores docentes: o recorte entra assim que
+    alcança o mínimo de respostas, inclusive enquanto o ciclo está aberto.
+    """
+    rows = AnonymousAnswer.objects.filter(
+        sheet__evaluation__in=evaluations,
+        question__is_general=True,
+        question__is_active=True,
+        score__isnull=False,
+    ).values("sheet__evaluation_id").annotate(
+        count=Count("id"),
+        total=Sum("score"),
+    )
     released_responses = 0
-    weighted_score = 0.0
-    for evaluation in evaluations:
-        if evaluation.period.ends_on >= today:
+    weighted_score = 0
+    for row in rows:
+        if row["count"] < MINIMUM_DISCLOSURE_COUNT:
             continue
-        metrics = evaluation_metrics(evaluation)
-        if not metrics["released"]:
-            continue
-        for question in metrics["questions"]:
-            if question["is_general"] and question.get("released"):
-                released_responses += question["count"]
-                weighted_score += question["average"] * question["count"]
+        released_responses += row["count"]
+        weighted_score += row["total"]
     return {
         "released": released_responses >= MINIMUM_DISCLOSURE_COUNT,
         "count": released_responses,

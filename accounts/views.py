@@ -15,6 +15,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import ActivationForm, ClassroomForm, CoordinatorRatingForm, EvaluationPeriodForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
 from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
@@ -29,6 +30,7 @@ email_logger = logging.getLogger("accounts.email")
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard")
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
     started_at = time.perf_counter()
     form = LoginForm(request, data=request.POST or None)
     if request.method == "POST":
@@ -41,7 +43,10 @@ def login_view(request):
                 audit_started_at = time.perf_counter()
                 log_event("login", actor=user, object_type="user", object_id=user.pk, result="blocked")
                 audit_ms = (time.perf_counter() - audit_started_at) * 1000
-                form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
+                if user.status == User.Status.PENDING:
+                    form.add_error(None, "Seu cadastro está aguardando aprovação da administração da TRILHA.")
+                else:
+                    form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
                 outcome = "blocked"
             else:
                 login_started_at = time.perf_counter()
@@ -59,7 +64,16 @@ def login_view(request):
                     total_ms,
                 )
                 messages.success(request, f"Bem-vindo de volta, {user.first_name or user.email}.")
-                destination = "accounts:password_change" if user.must_change_password else request.GET.get("next") or "accounts:dashboard"
+                if user.must_change_password:
+                    destination = "accounts:password_change"
+                elif next_url and url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    destination = next_url
+                else:
+                    destination = "accounts:dashboard"
                 return redirect(destination)
         else:
             outcome = "invalid"
@@ -72,7 +86,7 @@ def login_view(request):
             audit_ms,
             total_ms,
         )
-    return render(request, "accounts/login.html", {"form": form})
+    return render(request, "accounts/login.html", {"form": form, "next": next_url})
 
 
 def logout_view(request):
@@ -93,14 +107,19 @@ def register_view(request):
         with transaction.atomic():
             user = form.save()
             log_event("account_created", actor=user, object_type="user", object_id=user.pk)
-        login(request, user)
-        messages.success(request, f"Sua escola foi criada. Bem-vindo à TRILHA, {user.first_name}.")
-        return redirect("accounts:dashboard")
+            school = user.school
+        return render(request, "accounts/registration_pending.html", {
+            "school": school,
+            "email": user.email,
+            "first_name": user.first_name,
+        })
     return render(request, "accounts/register.html", {"form": form})
 
 
 @login_required
 def dashboard_view(request):
+    if request.user.role == User.Role.ADMIN or (request.user.is_superuser and not request.user.school_id):
+        return redirect("accounts:admin_dashboard")
     context = {"profile": request.user}
     if request.user.role in {User.Role.TEACHER, User.Role.STUDENT} and request.user.school_id:
         context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
@@ -187,16 +206,19 @@ def password_change_view(request):
 
 @login_required
 def school_view(request):
-    school = get_object_or_404(School, pk=request.user.school_id, is_active=True)
-    if not school.is_owned_by(request.user):
+    if request.user.role != User.Role.COORDINATOR or not request.user.school_id:
         raise Http404
+    school = get_object_or_404(School, pk=request.user.school_id, is_active=True)
+    is_owner = school.is_owned_by(request.user)
+    if not is_owner:
+        return render(request, "accounts/school.html", {"school": school, "read_only": True})
     form = SchoolForm(request.POST or None, instance=school)
     if request.method == "POST" and form.is_valid():
         form.save()
         log_event("school_updated", actor=request.user, object_type="school", object_id=school.pk)
         messages.success(request, "Os dados da escola foram atualizados.")
         return redirect("accounts:school")
-    return render(request, "accounts/school.html", {"form": form, "school": school})
+    return render(request, "accounts/school.html", {"form": form, "school": school, "read_only": False})
 
 
 @login_required
@@ -297,17 +319,42 @@ def _coordinator_school(request):
     return request.user.school
 
 
-def structure_context(school, classroom_form=None, subject_form=None, assignment_form=None):
+def structure_context(
+    school,
+    classroom_form=None,
+    subject_form=None,
+    assignment_form=None,
+    *,
+    open_modal="",
+    editing_classroom=None,
+    editing_subject=None,
+    editing_assignment=None,
+    include_inactive=False,
+):
+    classrooms = Classroom.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school)
+    if not include_inactive:
+        classrooms = classrooms.filter(is_active=True)
+        subjects = subjects.filter(is_active=True)
     return {
         "school": school,
-        "classrooms": Classroom.objects.filter(school=school, is_active=True).prefetch_related("enrollments"),
-        "subjects": Subject.objects.filter(school=school, is_active=True),
-        "assignments": TeachingAssignment.objects.filter(classroom__school=school).select_related("teacher", "classroom", "subject"),
-        "teachers": User.objects.filter(school=school, role=User.Role.TEACHER).order_by("last_name", "first_name"),
+        "classrooms": classrooms.prefetch_related("enrollments"),
+        "subjects": subjects,
+        "assignments": TeachingAssignment.objects.filter(classroom__school=school)
+        .select_related("teacher", "classroom", "subject")
+        .annotate(evaluation_count=Count("evaluations")),
+        "teachers": User.objects.filter(school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE).order_by("last_name", "first_name"),
         "students": User.objects.filter(school=school, role=User.Role.STUDENT).order_by("last_name", "first_name"),
-        "classroom_form": classroom_form or ClassroomForm(),
-        "subject_form": subject_form or SubjectForm(),
+        "classroom_form": classroom_form or ClassroomForm(school=school),
+        "subject_form": subject_form or SubjectForm(school=school),
         "assignment_form": assignment_form or TeachingAssignmentForm(school=school),
+        "open_modal": open_modal,
+        "editing_classroom": editing_classroom,
+        "editing_subject": editing_subject,
+        "editing_assignment": editing_assignment,
+        "include_inactive": include_inactive,
+        "inactive_classrooms": Classroom.objects.filter(school=school, is_active=False).count(),
+        "inactive_subjects": Subject.objects.filter(school=school, is_active=False).count(),
     }
 
 
@@ -320,13 +367,40 @@ def school_management_view(request):
 @login_required
 def structure_view(request):
     school = _coordinator_school(request)
-    return render(request, "accounts/structure.html", structure_context(school))
+    include_inactive = request.GET.get("inativos") == "1"
+    open_modal = request.GET.get("nova", "")
+    context = structure_context(school, open_modal=open_modal, include_inactive=include_inactive)
+    classroom_id = request.GET.get("editar-turma", "")
+    subject_id = request.GET.get("editar-disciplina", "")
+    assignment_id = request.GET.get("editar-vinculo", "")
+    if classroom_id.isdigit():
+        classroom = get_object_or_404(Classroom, pk=int(classroom_id), school=school)
+        context.update({
+            "open_modal": "turma-editar",
+            "editing_classroom": classroom,
+            "classroom_form": ClassroomForm(instance=classroom, school=school),
+        })
+    elif subject_id.isdigit():
+        subject = get_object_or_404(Subject, pk=int(subject_id), school=school)
+        context.update({
+            "open_modal": "disciplina-editar",
+            "editing_subject": subject,
+            "subject_form": SubjectForm(instance=subject, school=school),
+        })
+    elif assignment_id.isdigit():
+        assignment = get_object_or_404(TeachingAssignment, pk=int(assignment_id), classroom__school=school)
+        context.update({
+            "open_modal": "vinculo-editar",
+            "editing_assignment": assignment,
+            "assignment_form": TeachingAssignmentForm(instance=assignment, school=school),
+        })
+    return render(request, "accounts/structure.html", context)
 
 
 @login_required
 def create_classroom_view(request):
     school = _coordinator_school(request)
-    form = ClassroomForm(request.POST or None)
+    form = ClassroomForm(request.POST or None, school=school)
     if request.method == "POST" and form.is_valid():
         try:
             Classroom.objects.create(school=school, **form.cleaned_data)
@@ -336,13 +410,41 @@ def create_classroom_view(request):
             log_event("classroom_created", actor=request.user, object_type="classroom")
             messages.success(request, "Turma criada.")
             return redirect("accounts:structure")
-    return render(request, "accounts/structure.html", structure_context(school, classroom_form=form))
+    return render(request, "accounts/structure.html", structure_context(school, classroom_form=form, open_modal="turma"))
+
+
+@login_required
+def edit_classroom_view(request, classroom_id):
+    school = _coordinator_school(request)
+    classroom = get_object_or_404(Classroom, pk=classroom_id, school=school)
+    form = ClassroomForm(request.POST or None, instance=classroom, school=school)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        log_event("classroom_updated", actor=request.user, object_type="classroom", object_id=classroom.pk)
+        messages.success(request, "Turma atualizada.")
+        return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(
+        school, classroom_form=form, open_modal="turma-editar", editing_classroom=classroom
+    ))
+
+
+@login_required
+def toggle_classroom_view(request, classroom_id):
+    if request.method != "POST":
+        raise Http404
+    school = _coordinator_school(request)
+    classroom = get_object_or_404(Classroom, pk=classroom_id, school=school)
+    classroom.is_active = not classroom.is_active
+    classroom.save(update_fields=["is_active"])
+    log_event("classroom_status_changed", actor=request.user, object_type="classroom", object_id=classroom.pk, result="active" if classroom.is_active else "inactive")
+    messages.success(request, "Turma reativada." if classroom.is_active else "Turma desativada. O histórico de avaliações é preservado.")
+    return redirect("accounts:structure")
 
 
 @login_required
 def create_subject_view(request):
     school = _coordinator_school(request)
-    form = SubjectForm(request.POST or None)
+    form = SubjectForm(request.POST or None, school=school)
     if request.method == "POST" and form.is_valid():
         try:
             Subject.objects.create(school=school, **form.cleaned_data)
@@ -352,7 +454,35 @@ def create_subject_view(request):
             log_event("subject_created", actor=request.user, object_type="subject")
             messages.success(request, "Disciplina criada.")
             return redirect("accounts:structure")
-    return render(request, "accounts/structure.html", structure_context(school, subject_form=form))
+    return render(request, "accounts/structure.html", structure_context(school, subject_form=form, open_modal="disciplina"))
+
+
+@login_required
+def edit_subject_view(request, subject_id):
+    school = _coordinator_school(request)
+    subject = get_object_or_404(Subject, pk=subject_id, school=school)
+    form = SubjectForm(request.POST or None, instance=subject, school=school)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        log_event("subject_updated", actor=request.user, object_type="subject", object_id=subject.pk)
+        messages.success(request, "Disciplina atualizada.")
+        return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(
+        school, subject_form=form, open_modal="disciplina-editar", editing_subject=subject
+    ))
+
+
+@login_required
+def toggle_subject_view(request, subject_id):
+    if request.method != "POST":
+        raise Http404
+    school = _coordinator_school(request)
+    subject = get_object_or_404(Subject, pk=subject_id, school=school)
+    subject.is_active = not subject.is_active
+    subject.save(update_fields=["is_active"])
+    log_event("subject_status_changed", actor=request.user, object_type="subject", object_id=subject.pk, result="active" if subject.is_active else "inactive")
+    messages.success(request, "Disciplina reativada." if subject.is_active else "Disciplina desativada. O histórico de avaliações é preservado.")
+    return redirect("accounts:structure")
 
 
 @login_required
@@ -370,7 +500,44 @@ def create_teaching_assignment_view(request):
             log_event("teaching_assignment_created", actor=request.user, object_type="teaching_assignment")
             messages.success(request, "Vínculo de ensino criado.")
             return redirect("accounts:structure")
-    return render(request, "accounts/structure.html", structure_context(school, assignment_form=form))
+    return render(request, "accounts/structure.html", structure_context(school, assignment_form=form, open_modal="vinculo"))
+
+
+@login_required
+def edit_teaching_assignment_view(request, assignment_id):
+    school = _coordinator_school(request)
+    assignment = get_object_or_404(
+        TeachingAssignment.objects.select_related("teacher", "classroom", "subject"),
+        pk=assignment_id,
+        classroom__school=school,
+    )
+    if assignment.evaluations.exists():
+        messages.warning(request, "Este vínculo já possui avaliações e não pode ser alterado. Desative a turma ou crie um novo vínculo.")
+        return redirect("accounts:structure")
+    form = TeachingAssignmentForm(request.POST or None, instance=assignment, school=school)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        log_event("teaching_assignment_updated", actor=request.user, object_type="teaching_assignment", object_id=assignment.pk)
+        messages.success(request, "Vínculo de ensino atualizado.")
+        return redirect("accounts:structure")
+    return render(request, "accounts/structure.html", structure_context(
+        school, assignment_form=form, open_modal="vinculo-editar", editing_assignment=assignment
+    ))
+
+
+@login_required
+def delete_teaching_assignment_view(request, assignment_id):
+    if request.method != "POST":
+        raise Http404
+    school = _coordinator_school(request)
+    assignment = get_object_or_404(TeachingAssignment, pk=assignment_id, classroom__school=school)
+    if assignment.evaluations.exists():
+        messages.error(request, "Não é possível excluir um vínculo que já possui avaliações. O histórico de resultados é preservado.")
+        return redirect("accounts:structure")
+    assignment.delete()
+    log_event("teaching_assignment_deleted", actor=request.user, object_type="teaching_assignment", object_id=assignment_id)
+    messages.success(request, "Vínculo de ensino excluído.")
+    return redirect("accounts:structure")
 
 
 @login_required

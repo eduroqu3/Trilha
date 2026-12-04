@@ -10,7 +10,7 @@ def evaluation_csv(evaluation, metrics):
     writer.writerow(["Professor", assignment.teacher.get_full_name()])
     writer.writerow(["Disciplina", assignment.subject.name])
     writer.writerow(["Turma", assignment.classroom.name])
-    writer.writerow(["Período", evaluation.period.name])
+    writer.writerow(["Ciclo", evaluation.period.name])
     writer.writerow(["Datas", evaluation.period.starts_on.isoformat(), evaluation.period.ends_on.isoformat()])
     writer.writerow(["Respostas consideradas", metrics["response_count"]])
     writer.writerow([])
@@ -41,7 +41,7 @@ def evaluation_pdf(evaluation, metrics):
         f"BT /F1 10 Tf 50 760 Td <{_pdf_text('Resultados pedagógicos — consulta protegida por limiar de anonimato')}> Tj ET",
         f"BT /F1 11 Tf 50 728 Td <{_pdf_text('Professor: ' + assignment.teacher.get_full_name())}> Tj ET",
         f"BT /F1 11 Tf 50 708 Td <{_pdf_text('Disciplina: ' + assignment.subject.name + ' | Turma: ' + assignment.classroom.name)}> Tj ET",
-        f"BT /F1 10 Tf 50 688 Td <{_pdf_text('Período: ' + evaluation.period.name + ' (' + evaluation.period.starts_on.strftime('%d/%m/%Y') + ' a ' + evaluation.period.ends_on.strftime('%d/%m/%Y') + ')')}> Tj ET",
+        f"BT /F1 10 Tf 50 688 Td <{_pdf_text('Ciclo: ' + evaluation.period.name + ' (' + evaluation.period.starts_on.strftime('%d/%m/%Y') + ' a ' + evaluation.period.ends_on.strftime('%d/%m/%Y') + ')')}> Tj ET",
         f"BT /F1 10 Tf 50 668 Td <{_pdf_text(str(metrics['response_count']) + ' respostas consideradas neste recorte')}> Tj ET",
         "0.84 0.82 0.76 RG 50 650 m 545 650 l S",
     ]

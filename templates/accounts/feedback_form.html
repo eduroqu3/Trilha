@@ -5,9 +5,11 @@
 {% block intro %}Compartilhe uma devolutiva pedagógica com um professor em uma conversa privada.{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="feedback-start-title">
-  <div class="panel-card-heading">
-    <p class="result-kicker">ABRIR CONVERSA</p>
-    <h2 id="feedback-start-title">Comece pelo contexto</h2>
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">ABRIR CONVERSA</p>
+      <h2 id="feedback-start-title">Comece pelo contexto</h2>
+    </div>
   </div>
   <p class="threshold-note">Use somente referências agregadas. Não inclua nomes de estudantes nem conteúdo que permita identificar respostas individuais.</p>
   <form method="post" class="feedback-form">{% csrf_token %}

@@ -1,20 +1,20 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Painel — TRILHA{% endblock %}
-{% block eyebrow %}{% if profile.role == 'coordinator' %}COORDENAÇÃO · ESCUTA PUBLICADA{% elif profile.role == 'teacher' %}ESCUTA PUBLICADA{% else %}UMA ESCUTA COM CUIDADO{% endif %}{% endblock %}
+{% block eyebrow %}{% if profile.role == 'coordinator' %}COORDENAÇÃO · ESCUTA EM CICLOS{% elif profile.role == 'teacher' %}ESCUTA EM CICLOS{% else %}UMA ESCUTA COM CUIDADO{% endif %}{% endblock %}
 {% block heading %}Painel{% endblock %}
 {% block intro %}{% if profile.role == 'coordinator' %}Uma leitura agregada para apoiar conversas sobre aprendizagem, sem ranking e sem veredito.{% elif profile.role == 'teacher' %}Olá, {{ profile.get_full_name|default:profile.email }}. Veja os sinais das suas aulas e os próximos passos da conversa.{% else %}Olá, {{ profile.get_full_name|default:profile.email }}. Este é o seu espaço para compartilhar como aprende e acompanhar os avisos da escola.{% endif %}{% endblock %}
 {% block card %}
 <div class="dashboard-overview">
   <aside class="reading-note" aria-labelledby="como-ler-painel">
     <h2 id="como-ler-painel">Como ler estes dados</h2>
-    <p>Os resultados são sinais agregados de ciclos publicados. Limites de amostra protegem o anonimato; a avaliação é ponto de partida para conversa, não veredito.</p>
+    <p>Os resultados são sinais agregados dos ciclos da escola. Limites de amostra protegem o anonimato; a avaliação é ponto de partida para conversa, não veredito.</p>
   </aside>
 
   {% if profile.role == 'coordinator' %}
     <div class="metric-grid metric-grid-4">
       <article class="metric-card"><span>Turmas ativas</span><strong>{{ classrooms|length }}</strong><small>nesta escola</small></article>
       <article class="metric-card"><span>Pessoas</span><strong>{{ people_count }}</strong><small>com acesso</small></article>
-      <article class="metric-card"><span>Ciclos</span><strong>{{ periods_count }}</strong><small>períodos registrados</small></article>
+      <article class="metric-card"><span>Ciclos</span><strong>{{ periods_count }}</strong><small>ciclos registrados</small></article>
       <article class="metric-card metric-card-accent"><span>Coordenação</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>média dos últimos 12 meses</small></article>
     </div>
 
@@ -22,7 +22,7 @@
       <div class="card-head">
         <div class="card-head-copy">
           <p class="result-kicker">CICLOS RECENTES</p>
-          <h2 id="dashboard-evaluations-title">Períodos de escuta</h2>
+          <h2 id="dashboard-evaluations-title">Ciclos recentes</h2>
         </div>
         <a class="text-link" href="{% url 'accounts:cycles' %}">Ver todos os ciclos <span aria-hidden="true">→</span></a>
       </div>
@@ -46,9 +46,9 @@
           {% endfor %}
         </div>
       {% else %}
-        <p class="empty-state">Nenhum período cadastrado. Abra o primeiro ciclo para começar a escuta.</p>
+        <p class="empty-state">Nenhum ciclo cadastrado. Abra o primeiro ciclo para começar a escuta.</p>
       {% endif %}
-      <div class="card-footer"><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir período <span aria-hidden="true">↗</span></a></div>
+      <div class="card-footer"><a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir ciclo <span aria-hidden="true">↗</span></a></div>
     </section>
 
     <section class="panel-card" aria-labelledby="dashboard-shortcuts-title">
