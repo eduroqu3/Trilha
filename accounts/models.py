@@ -1,9 +1,19 @@
 import uuid
+from datetime import time
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.utils import timezone
+
+
+DEFAULT_REMINDER_TIMEZONE = "America/Sao_Paulo"
+DEFAULT_REMINDER_SEND_TIME = time(8, 0)
+DEFAULT_QUESTIONNAIRE_INSTRUCTIONS = (
+    "Leia cada afirmação pensando nas aulas deste ciclo. Escolha de 1 (discordo) "
+    "a 5 (concordo) ou “Não se aplica”. O comentário é opcional, anônimo e "
+    "revisado antes de qualquer exibição."
+)
 
 
 class School(models.Model):
@@ -23,6 +33,9 @@ class School(models.Model):
     review_note = models.CharField(max_length=300, blank=True)
     reminders_enabled = models.BooleanField(default=True)
     reminder_days_before = models.PositiveSmallIntegerField(default=3)
+    reminder_offsets = models.JSONField(default=list, blank=True)
+    reminder_send_time = models.TimeField(default=DEFAULT_REMINDER_SEND_TIME)
+    reminder_timezone = models.CharField(max_length=64, default=DEFAULT_REMINDER_TIMEZONE)
     last_reminder_run_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="owned_schools")
     deleted_at = models.DateTimeField(null=True, blank=True)
@@ -48,6 +61,21 @@ class School(models.Model):
     @property
     def is_rejected(self):
         return self.approval_status == self.ApprovalStatus.REJECTED
+
+    @property
+    def effective_reminder_offsets(self):
+        """Antecedências configuradas, com compatibilidade ao campo antigo."""
+        offsets = []
+        for value in self.reminder_offsets or []:
+            try:
+                offset = int(value)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= offset <= 30 and offset not in offsets:
+                offsets.append(offset)
+        if not offsets:
+            offsets = [self.reminder_days_before]
+        return sorted(offsets, reverse=True)
 
 
 class UserManager(BaseUserManager):
@@ -189,6 +217,8 @@ class EvaluationPeriod(models.Model):
     name = models.CharField(max_length=120)
     starts_on = models.DateField()
     ends_on = models.DateField()
+    is_published = models.BooleanField(default=True)
+    questionnaire_instructions = models.TextField(default=DEFAULT_QUESTIONNAIRE_INSTRUCTIONS)
     created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_evaluation_periods")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -206,11 +236,50 @@ class EvaluationPeriod(models.Model):
 
     @property
     def is_open(self):
+        if not self.is_published:
+            return False
         today = timezone.localdate()
         return self.starts_on <= today <= self.ends_on
 
+    @property
+    def is_scheduled(self):
+        return self.is_published and self.starts_on > timezone.localdate()
+
+    @property
+    def is_closed(self):
+        return self.is_published and self.ends_on < timezone.localdate()
+
+    @property
+    def has_started(self):
+        return self.starts_on <= timezone.localdate()
+
+    @property
+    def response_count(self):
+        return self.teacher_evaluations.filter(answer_sheets__isnull=False).distinct().count()
+
+    def questions(self):
+        return [selection.question for selection in self.question_selection.select_related("question")]
+
     def __str__(self):
         return self.name
+
+
+class EvaluationPeriodQuestion(models.Model):
+    """Perguntas escolhidas para um ciclo, preservando o histórico de cada questionário."""
+
+    period = models.ForeignKey(EvaluationPeriod, on_delete=models.CASCADE, related_name="question_selection")
+    question = models.ForeignKey("EvaluationQuestion", on_delete=models.PROTECT, related_name="period_selections")
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        db_table = "avaliacao_ciclo_perguntas"
+        constraints = [models.UniqueConstraint(fields=["period", "question"], name="unique_period_question_selection")]
+        verbose_name = "pergunta do ciclo"
+        verbose_name_plural = "perguntas do ciclo"
+
+    def __str__(self):
+        return f"{self.period} · {self.question}"
 
 
 class EvaluationQuestion(models.Model):
@@ -398,11 +467,19 @@ class AnnouncementRead(models.Model):
 
 
 class EmailDelivery(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        SENT = "sent", "Enviado"
+        FAILED = "failed", "Falhou"
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="email_deliveries")
     kind = models.CharField(max_length=40)
     target_type = models.CharField(max_length=40)
     target_id = models.CharField(max_length=80)
     sent_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    error_message = models.CharField(max_length=200, blank=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "comunicacao_entregas_email"

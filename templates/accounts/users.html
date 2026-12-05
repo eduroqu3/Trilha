@@ -5,7 +5,7 @@
 {% block eyebrow %}PESSOAS E ACESSOS{% endblock %}
 {% block heading %}Usuários{% endblock %}
 {% block intro %}Contas da escola e credenciais de acesso em um só lugar.{% endblock %}
-{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:invite' %}">Convidar pessoa <span aria-hidden="true">↗</span></a>{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:invite' %}">Convidar pessoa</a>{% endblock %}
 {% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong></p>{% endblock %}
 {% block card %}
 <section class="panel-card user-list-card" aria-labelledby="users-title" data-user-list>
@@ -22,23 +22,23 @@
     <span>Aparece uma única vez. Gere apenas com a pessoa presente e compartilhe por um canal seguro.</span>
   </div>
 
-  <div class="list-toolbar">
+  <div class="list-toolbar collection-list-controls" data-list-controls>
     <label class="search-field">
       <span class="sr-only">Pesquisar pessoa</span>
-      <input class="filter-input" type="search" maxlength="150" placeholder="Pesquisar por nome, e-mail ou papel" aria-label="Pesquisar por nome, e-mail ou papel" data-user-search>
+      <input class="filter-input" type="search" maxlength="150" placeholder="Pesquisar por nome, e-mail ou papel" aria-label="Pesquisar por nome, e-mail ou papel" data-list-search>
     </label>
-    <p class="list-count" data-user-count aria-live="polite"></p>
+    <label class="list-sort-control"><span>Ordenar pessoas</span><select data-list-sort aria-label="Ordenar pessoas"><option value="asc">Nome (A a Z)</option><option value="desc">Nome (Z a A)</option></select></label>
   </div>
 
-  <div class="table-wrap table-wrap-scroll">
+  <div class="table-wrap">
     <table class="data-table user-table">
       <caption class="sr-only">Pessoas vinculadas à escola {{ school.name }}</caption>
       <thead>
         <tr><th scope="col">Pessoa</th><th scope="col">E-mail</th><th scope="col">Papel</th><th scope="col">Status</th><th scope="col">Ações</th></tr>
       </thead>
-      <tbody data-user-rows>
+      <tbody data-user-rows data-paginated-list data-page-size="10" data-empty-text="Nenhuma pessoa corresponde à pesquisa." id="users-table-list" data-item-label="pessoas" data-item-label-one="pessoa">
         {% for person in coordinators %}
-          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} coordenação">
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} coordenação" data-list-item data-sort-value="{{ person.get_full_name|default:person.email }}" data-filter-value="{{ person.get_full_name|default:person.email }} {{ person.email }} coordenação {{ person.get_status_display }}">
             <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}{% if person.pk == request.user.pk %} <span class="status-pill is-open">Você</span>{% endif %}</span></td>
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-coordination">Coordenação</span></td>
@@ -52,7 +52,7 @@
           </tr>
         {% endfor %}
         {% for person in teachers %}
-          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} professor">
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} professor" data-list-item data-sort-value="{{ person.get_full_name|default:person.email }}" data-filter-value="{{ person.get_full_name|default:person.email }} {{ person.email }} professor {{ person.get_status_display }}">
             <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-teacher">Professor</span></td>
@@ -61,7 +61,7 @@
           </tr>
         {% endfor %}
         {% for person in students %}
-          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} aluno">
+          <tr data-user-row data-user-search-value="{{ person.get_full_name|default:person.email|lower }} {{ person.email|lower }} aluno" data-list-item data-sort-value="{{ person.get_full_name|default:person.email }}" data-filter-value="{{ person.get_full_name|default:person.email }} {{ person.email }} aluno {{ person.get_status_display }}">
             <td data-label="Pessoa"><span class="person-name">{{ person.get_full_name|default:person.email }}</span></td>
             <td data-label="E-mail"><span class="person-email">{{ person.email }}</span></td>
             <td data-label="Papel"><span class="role-tag is-student">Aluno</span></td>
@@ -75,6 +75,7 @@
       </tbody>
     </table>
   </div>
+  <nav class="list-pagination" data-list-pagination aria-label="Paginação de pessoas" aria-controls="users-table-list" hidden><button type="button" data-page-previous aria-label="Página anterior de pessoas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de pessoas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
 </section>
 
 <section class="panel-card" aria-labelledby="invitations-title">
@@ -87,17 +88,20 @@
     <a class="button button-secondary button-compact" href="{% url 'accounts:invite' %}">Novo convite</a>
   </div>
   {% if pending_invitations %}
-    <div class="scroll-list">
-      <ul class="data-list">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar convites</span><input class="filter-input" type="search" placeholder="Pesquisar email, papel ou turma" aria-label="Pesquisar convites pendentes" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar convites</span><select data-list-sort aria-label="Ordenar convites"><option value="desc">Mais recentes</option><option value="asc">Mais antigos</option></select></label>
+    </div>
+    <ul class="data-list" data-paginated-list data-page-size="5" data-empty-text="Nenhum convite corresponde à pesquisa." id="pending-invitations-list" data-item-label="convites" data-item-label-one="convite">
         {% for invitation in pending_invitations %}
-          <li>
+          <li data-list-item data-sort-value="{{ invitation.created_at|date:'U' }}" data-filter-value="{{ invitation.email }} {{ invitation.get_role_display }} {{ invitation.classroom.name }} {{ invitation.invited_by.get_full_name|default:invitation.invited_by.email }}">
             <span class="data-main"><strong>{{ invitation.email }}</strong><small>{{ invitation.get_role_display }}{% if invitation.classroom %} · {{ invitation.classroom.name }}{% endif %} · enviado por {{ invitation.invited_by.get_full_name|default:invitation.invited_by.email }} em {{ invitation.created_at|date:"d/m/Y" }}</small></span>
             <span class="data-meta"><span class="status-pill status-scheduled">Pendente</span></span>
             <span class="data-actions"><form method="post" action="{% url 'accounts:invitation_cancel' invitation.pk %}" data-confirm="Cancelar o convite para {{ invitation.email }}?">{% csrf_token %}<button class="text-button danger-button" type="submit">Cancelar convite</button></form></span>
           </li>
         {% endfor %}
-      </ul>
-    </div>
+    </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de convites pendentes" aria-controls="pending-invitations-list" hidden><button type="button" data-page-previous aria-label="Página anterior de convites"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de convites"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <p class="empty-state">Nenhum convite pendente. Novos convites aparecem aqui até a ativação.</p>
   {% endif %}

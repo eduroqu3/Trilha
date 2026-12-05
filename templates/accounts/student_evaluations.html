@@ -1,0 +1,49 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Minhas avaliações — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:dashboard' %}">Painel</a><span aria-hidden="true">/</span><span aria-current="page">Minhas avaliações</span></nav>{% endblock %}
+{% block eyebrow %}MINHA PARTICIPAÇÃO{% endblock %}
+{% block heading %}Minhas avaliações{% endblock %}
+{% block intro %}Acompanhe os ciclos abertos para as suas turmas. Suas respostas não ficam associadas ao seu nome.{% endblock %}
+{% block page_actions %}{% if can_rate %}<a class="button button-primary" href="{% url 'accounts:coordinator_rating' %}">Avaliar coordenação</a>{% elif next_available_at %}<span class="status-pill is-waiting">Coordenação disponível em {{ next_available_at|date:"d/m/Y" }}</span>{% endif %}{% endblock %}
+{% block card %}
+<div class="metric-grid metric-grid-4">
+  <article class="metric-card"><span>A responder</span><strong>{{ open_count }}</strong><small>avaliações abertas para você</small></article>
+  <article class="metric-card"><span>Respondidas</span><strong>{{ answered_count }}</strong><small>neste histórico</small></article>
+  <article class="metric-card"><span>Média da escola</span><strong>{% if school_metrics.released %}{{ school_metrics.average }}{% else %}—{% endif %}</strong><small>{% if school_metrics.released %}{{ school_metrics.count }} respostas liberadas{% else %}aguardando amostra mínima{% endif %}</small></article>
+  <article class="metric-card"><span>Coordenação</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>últimos 12 meses</small></article>
+</div>
+
+<section class="panel-card" aria-labelledby="student-evaluations-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CICLOS PUBLICADOS</p>
+      <h2 id="student-evaluations-title">Avaliações das suas turmas</h2>
+      <p class="card-sub">Cada avaliação é anônima e só pode ser enviada uma vez por ciclo.</p>
+    </div>
+    <span class="list-count">{{ enrollment_count }} matrícula{{ enrollment_count|pluralize }}</span>
+  </div>
+  {% if rows %}
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar avaliações</span><input class="filter-input" type="search" placeholder="Pesquisar turma, disciplina ou ciclo" aria-label="Pesquisar avaliações das suas turmas" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar avaliações</span><select data-list-sort aria-label="Ordenar avaliações"><option value="asc">Encerramento mais próximo</option><option value="desc">Encerramento mais distante</option></select></label>
+    </div>
+    <div class="data-list" data-paginated-list data-page-size="6" data-empty-text="Nenhuma avaliação corresponde à pesquisa." id="student-evaluations-list" role="list" data-item-label="avaliações" data-item-label-one="avaliação">
+      {% for row in rows %}
+        <div class="data-row" data-list-item data-sort-value="{{ row.evaluation.period.ends_on|date:'Y-m-d' }}" data-filter-value="{{ row.evaluation.teaching_assignment.subject.name }} {{ row.evaluation.teaching_assignment.classroom.name }} {{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }} {{ row.evaluation.period.name }} {{ row.status_label }}" role="listitem">
+          <div class="data-main">
+            <strong>{{ row.evaluation.teaching_assignment.subject.name }} · {{ row.evaluation.teaching_assignment.classroom.name }}</strong>
+            <small>{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }} · {{ row.evaluation.period.name }} · até {{ row.evaluation.period.ends_on|date:"d/m/Y" }}</small>
+          </div>
+          <div class="data-meta"><span class="status-pill {% if row.status_key == 'open' %}is-open{% elif row.status_key == 'answered' %}is-private{% else %}is-waiting{% endif %}">{{ row.status_label }}</span></div>
+          <div class="data-actions">
+            {% if row.can_answer %}<a class="button button-primary button-compact" href="{% url 'accounts:student_evaluation' row.evaluation.pk %}">Responder</a>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação das avaliações" aria-controls="student-evaluations-list" hidden><button type="button" data-page-previous aria-label="Página anterior de avaliações"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de avaliações"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+  {% else %}
+    <p class="empty-state">Nenhuma avaliação publicada para as suas turmas até agora.</p>
+  {% endif %}
+</section>
+{% endblock %}

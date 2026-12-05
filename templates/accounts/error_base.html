@@ -12,7 +12,7 @@
     <h1>{% block heading %}Esta trilha ainda não chega aqui.{% endblock %}</h1>
     <p class="error-lede">{% block lede %}O endereço que você buscou não foi encontrado ou mudou de lugar.{% endblock %}</p>
     <div class="error-actions">
-      {% if request.user.is_authenticated %}<a class="button button-primary" href="{% url 'accounts:dashboard' %}">Ir para o painel <span aria-hidden="true">↗</span></a>{% else %}<a class="button button-primary" href="{% url 'accounts:login' %}">Entrar <span aria-hidden="true">↗</span></a>{% endif %}
+      {% if request.user.is_authenticated %}<a class="button button-primary" href="{% url 'accounts:dashboard' %}">Ir para o painel</a>{% else %}<a class="button button-primary" href="{% url 'accounts:login' %}">Entrar</a>{% endif %}
       <a class="button button-secondary" href="{% url 'home' %}">Página inicial</a>
     </div>
     <div class="error-note">

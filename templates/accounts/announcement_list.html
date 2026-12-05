@@ -1,5 +1,7 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
 {% block title %}Avisos — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}{% endblock %}
 {% block eyebrow %}COMUNICAÇÃO{% endblock %}
 {% block heading %}Avisos da escola{% endblock %}
 {% block intro %}Comunicados destinados a você e às suas turmas.{% endblock %}
@@ -13,9 +15,13 @@
     </div>
   </div>
   {% if announcements %}
-    <ul class="notice-list">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar avisos</span><input class="filter-input" type="search" placeholder="Pesquisar título ou conteúdo" aria-label="Pesquisar avisos" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar avisos</span><select data-list-sort aria-label="Ordenar avisos"><option value="desc">Mais recentes</option><option value="asc">Mais antigos</option></select></label>
+    </div>
+    <ul class="notice-list" data-paginated-list data-page-size="5" data-empty-text="Nenhum aviso corresponde à pesquisa." id="notice-list" data-item-label="avisos" data-item-label-one="aviso">
       {% for announcement in announcements %}
-        <li class="notice-row{% if not announcement.viewer_reads %} is-new{% endif %}">
+        <li class="notice-row{% if not announcement.viewer_reads %} is-new{% endif %}" data-list-item data-sort-value="{{ announcement.published_at|date:'U' }}" data-filter-value="{{ announcement.title }} {{ announcement.body }}">
           <div class="notice-main">
             <div class="notice-top">
               <time datetime="{{ announcement.published_at|date:'c' }}">{{ announcement.published_at|date:"d/m/Y" }}</time>
@@ -27,12 +33,13 @@
           {% if not announcement.viewer_reads %}
             <form class="notice-action" method="post" action="{% url 'accounts:announcement_read' announcement.pk %}">
               {% csrf_token %}
-              <button class="text-button" type="submit">Marcar como lido <span aria-hidden="true">→</span></button>
+              <button class="text-button" type="submit">Marcar como lido</button>
             </form>
           {% endif %}
         </li>
       {% endfor %}
     </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de avisos" aria-controls="notice-list" hidden><button type="button" data-page-previous aria-label="Página anterior de avisos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de avisos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <p class="empty-state">Não há avisos publicados para você neste momento.</p>
   {% endif %}

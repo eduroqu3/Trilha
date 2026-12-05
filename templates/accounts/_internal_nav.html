@@ -9,7 +9,7 @@
         <span>Painel</span>
       </a></li>
       {% if request.user.role == 'teacher' %}
-        <li><a href="{% url 'accounts:dashboard' %}#avaliacoes"{% if current == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>
+        <li><a href="{% url 'accounts:teacher_results' %}"{% if current == 'teacher_results' or current == 'evaluation_results' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
           <span>Meus resultados</span>
         </a></li>
@@ -30,6 +30,10 @@
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M3 21h18"/></svg></span>
           <span>Escolas</span>
         </a></li>
+        <li><a href="{% url 'accounts:admin_demo_accounts' %}"{% if current == 'admin_demo_accounts' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M4 21a8 8 0 0 1 16 0M18 5l3 3-3 3"/></svg></span>
+          <span>Modo demonstrativo</span>
+        </a></li>
         <li><a href="{% url 'accounts:admin_registrations' %}"{% if current == 'admin_registrations' or current == 'admin_school_approve' or current == 'admin_school_reject' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.5 4.5h13l2.5 8.5v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4l2.5-8.5Z"/></svg></span>
           <span>Cadastros</span>
@@ -49,11 +53,7 @@
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8 21 7l-9 4.2L3 7l9-4.2Z"/><path d="m3 12 9 4.2L21 12"/><path d="m3 17 9 4.2L21 17"/></svg></span>
           <span>Estrutura</span>
         </a></li>
-        <li><a href="{% url 'accounts:questionnaire' %}"{% if current == 'questionnaire' or current == 'question_create' or current == 'question_edit' or current == 'question_toggle' %} class="is-current" aria-current="page"{% endif %}>
-          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4h6v3H9z"/><path d="M15 4h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M8 12h8M8 16h5"/></svg></span>
-          <span>Questionário</span>
-        </a></li>
-        <li><a href="{% url 'accounts:cycles' %}"{% if current == 'cycles' or current == 'cycle_detail' or current == 'evaluation_period_create' or current == 'cycle_edit' or current == 'cycle_delete' %} class="is-current" aria-current="page"{% endif %}>
+        <li><a href="{% url 'accounts:cycles' %}"{% if current == 'cycles' or current == 'cycle_detail' or current == 'evaluation_period_create' or current == 'evaluation_period_create_legacy' or current == 'cycle_wizard' or current == 'cycle_questionnaire_preview' or current == 'cycle_edit' or current == 'cycle_delete' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
           <span>Ciclos</span>
         </a></li>
@@ -103,6 +103,10 @@
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M17 8.5h4M19 6.5v4"/></svg></span>
           <span>Incluir aluno</span>
         </a></li>
+        <li><a href="{% url 'accounts:teacher_classes' %}"{% if current == 'teacher_classes' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2.8 21 7l-9 4.2L3 7l9-4.2Z"/><path d="m3 12 9 4.2L21 12"/><path d="m3 17 9 4.2L21 17"/></svg></span>
+          <span>Turmas e alunos</span>
+        </a></li>
       </ul>
     </div>
 
@@ -110,9 +114,9 @@
     <div class="nav-group">
       <p class="nav-group-label" id="nav-escuta">Escuta</p>
       <ul aria-labelledby="nav-escuta">
-        <li><a href="{% url 'accounts:coordinator_rating' %}"{% if current == 'coordinator_rating' %} class="is-current" aria-current="page"{% endif %}>
-          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg></span>
-          <span>Avaliar coordenação</span>
+        <li><a href="{% url 'accounts:student_evaluations' %}"{% if current == 'student_evaluations' or current == 'student_evaluation' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4h6v3H9z"/><path d="M15 4h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M8 12h8M8 16h5"/></svg></span>
+          <span>Minhas avaliações</span>
         </a></li>
         <li><a href="{% url 'accounts:announcement_list' %}"{% if current == 'announcement_list' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11v3a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1Z"/><path d="M16 8a5 5 0 0 1 0 8"/></svg></span>

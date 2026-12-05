@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=12"><script src="{% static 'js/demo-banner.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=18"><script src="{% static 'js/demo-banner.js' %}?v=2" defer></script><script src="{% static 'js/help-popover.js' %}?v=1" defer></script><script src="{% static 'js/list-navigation.js' %}?v=3" defer></script>{% endblock %}
 {% block content %}
 <div class="internal-app{% if request.session.trilha_demo_account_selection %} is-demo-account-selection{% endif %}">
   <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
@@ -11,7 +11,7 @@
       <span class="demo-badge">Modo demonstrativo</span>
       <span class="demo-copy">Você está como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong> · {{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</span>
       <span class="demo-actions">
-        {% if request.user.school_id %}<a class="demo-link" href="{% url 'accounts:admin_school_demo' request.user.school_id %}">Trocar conta</a>{% else %}<a class="demo-link" href="{% url 'accounts:admin_schools' %}">Trocar conta</a>{% endif %}
+        <a class="demo-link" href="{% url 'accounts:admin_demo_accounts' %}">Trocar conta</a>
         <form method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="demo-link demo-link-quiet" type="submit">Encerrar modo</button></form>
       </span>
     </div>
@@ -62,7 +62,10 @@
       <div class="page-heading-row">
         <div class="page-heading-copy">
           <p class="eyebrow"><span aria-hidden="true"></span>{% block eyebrow %}ÁREA INTERNA{% endblock %}</p>
-          <h1>{% block heading %}Painel{% endblock %}</h1>
+          <div class="page-heading-line">
+            <h1>{% block heading %}Painel{% endblock %}</h1>
+            {% block heading_help %}{% endblock %}
+          </div>
           <p class="page-lede">{% block intro %}{% endblock %}</p>
         </div>
         <div class="page-actions">{% block page_actions %}{% endblock %}</div>

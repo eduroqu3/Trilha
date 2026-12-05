@@ -31,11 +31,11 @@
       <p class="card-sub">Sua sessão continua ativa depois da troca.</p>
     </div>
   </div>
-  <div class="profile-links"><a class="button button-secondary" href="{% url 'accounts:password_change' %}">Trocar minha senha <span aria-hidden="true">→</span></a></div>
+  <div class="profile-links"><a class="button button-secondary" href="{% url 'accounts:password_change' %}">Trocar minha senha</a></div>
 </section>
 {% if can_edit_email %}<section class="panel-card" aria-labelledby="profile-email-title">
   <div class="card-head"><div class="card-head-copy"><p class="result-kicker">DADOS DE ACESSO</p><h2 id="profile-email-title">Email</h2><p class="card-sub">Confirme sua senha atual antes de alterar o endereço de acesso.</p></div></div>
-  <div class="profile-links"><a class="button button-secondary" href="{% url 'accounts:email_change' %}">Trocar email <span aria-hidden="true">→</span></a></div>
+  <div class="profile-links"><a class="button button-secondary" href="{% url 'accounts:email_change' %}">Trocar email</a></div>
 </section>{% endif %}
 </div>
 {% endblock %}

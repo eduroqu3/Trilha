@@ -12,13 +12,17 @@
     <div class="card-head-copy">
       <p class="result-kicker">ESCOLAS APROVADAS</p>
       <h2 id="admin-schools-title">Lista de escolas <span class="count-badge">{{ schools|length }}</span></h2>
-      <p class="card-sub">{% if pending_count %}Há {{ pending_count }} cadastro{% if pending_count != 1 %}s{% endif %} aguardando análise em <a class="text-link" href="{% url 'accounts:admin_registrations' %}">Cadastros</a>.{% else %}Nenhum cadastro aguardando análise no momento.{% endif %}</p>
+      {% if pending_count %}<p class="card-sub">Há {{ pending_count }} cadastro{% if pending_count != 1 %}s{% endif %} aguardando análise em <a class="text-link" href="{% url 'accounts:admin_registrations' %}">Cadastros</a>.</p>{% endif %}
     </div>
   </div>
   {% if schools %}
-    <ul class="data-list school-list">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar escolas</span><input class="filter-input" type="search" placeholder="Nome da escola ou coordenação" aria-label="Pesquisar escolas" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar escolas</span><select data-list-sort aria-label="Ordenar escolas"><option value="asc">Nome (A a Z)</option><option value="desc">Nome (Z a A)</option></select></label>
+    </div>
+    <ul class="data-list school-list" data-paginated-list data-page-size="10" data-empty-text="Nenhuma escola corresponde à pesquisa." id="admin-school-list" data-item-label="escolas" data-item-label-one="escola">
       {% for school in schools %}
-        <li>
+        <li data-list-item data-sort-value="{{ school.name }}" data-filter-value="{{ school.name }} {{ school.created_by.get_full_name|default:school.created_by.email }} {{ school.created_by.email }}">
           <span class="data-main">
             <strong>{{ school.name }}</strong>
             <small>{% if school.created_by %}Coordenação criadora: {{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Coordenação criadora não informada{% endif %} · criada em {{ school.created_at|date:"d/m/Y" }} · {{ school.people_count }} conta{% if school.people_count != 1 %}s{% endif %}</small>
@@ -33,6 +37,7 @@
         </li>
       {% endfor %}
     </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de escolas" aria-controls="admin-school-list" hidden><button type="button" data-page-previous aria-label="Página anterior de escolas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de escolas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <p class="empty-state">Nenhuma escola aprovada ainda. Analise os cadastros pendentes para liberar o primeiro acesso.</p>
   {% endif %}

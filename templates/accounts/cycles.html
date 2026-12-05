@@ -1,41 +1,61 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
 {% block title %}Ciclos — TRILHA{% endblock %}
 {% block eyebrow %}CICLOS DE ESCUTA{% endblock %}
 {% block heading %}Ciclos{% endblock %}
-{% block intro %}Ciclos de avaliação abertos pela coordenação, com datas e participação.{% endblock %}
-{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Abrir ciclo <span aria-hidden="true">↗</span></a>{% endblock %}
+{% block intro %}Ciclos de avaliação abertos pela coordenação, com datas, questionário e participação.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:evaluation_period_create' %}">Novo ciclo</a>{% endblock %}
 {% block card %}
+<div class="metric-grid metric-grid-3">
+  <article class="metric-card"><span>Ativos e agendados</span><strong>{{ published_count }}</strong><small>visíveis para os alunos no período</small></article>
+  <article class="metric-card"><span>Rascunhos</span><strong>{{ draft_count }}</strong><small>em configuração, ainda não visíveis</small></article>
+  <article class="metric-card"><span>Todos os ciclos</span><strong>{{ periods|length }}</strong><small>ativos, rascunhos e encerrados</small></article>
+</div>
+
 <section class="panel-card" aria-labelledby="cycles-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">CICLOS DE AVALIAÇÃO</p>
-      <h2 id="cycles-title">Histórico de ciclos <span class="count-badge">{{ periods|length }}</span></h2>
+      <h2 id="cycles-title">Todos os ciclos <span class="count-badge">{{ periods|length }}</span></h2>
       <p class="card-sub">Um ciclo reúne as avaliações de professores de um intervalo de datas. As respostas permanecem anônimas.</p>
     </div>
   </div>
   {% if periods %}
-    <div class="cycle-list list-scroll">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar ciclo</span><input class="filter-input" type="search" placeholder="Pesquisar por nome ou data" aria-label="Pesquisar ciclos" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar ciclos</span><select data-list-sort aria-label="Ordenar ciclos"><option value="desc">Mais recentes</option><option value="asc">Mais antigos</option></select></label>
+    </div>
+    <ul class="cycle-list" data-cycle-list data-paginated-list data-page-size="5" data-item-label="ciclos" data-item-label-one="ciclo" data-empty-text="Nenhum ciclo corresponde à pesquisa." id="cycle-list">
       {% for period in periods %}
-        <article class="cycle-row">
+        <li class="cycle-row" data-list-item data-sort-value="{{ period.starts_on|date:'Y-m-d' }}" data-filter-value="{{ period.name }} {{ period.starts_on|date:'d/m/Y' }} {{ period.ends_on|date:'d/m/Y' }} {{ period.status.label }}">
           <div class="cycle-main">
             <div class="cycle-title">
-              <h3>{{ period.name }}</h3>
+              <h3><a href="{% url 'accounts:cycle_detail' period.pk %}">{{ period.name }}</a></h3>
               <span class="status-pill status-{{ period.status.key }}">{{ period.status.label }}</span>
             </div>
             <p class="cycle-dates">{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</p>
+            <ul class="cycle-meta" aria-label="Resumo do ciclo">
+              <li><strong>{{ period.evaluation_count }}</strong> {% if period.evaluation_count == 1 %}vínculo{% else %}vínculos{% endif %}</li>
+              <li><strong>{{ period.question_count }}</strong> {% if period.question_count == 1 %}pergunta{% else %}perguntas{% endif %}</li>
+              <li><strong>{{ period.answers_count }}</strong> {% if period.answers_count == 1 %}resposta{% else %}respostas{% endif %}</li>
+            </ul>
           </div>
-          <div class="cycle-stats">
-            <span><strong>{{ period.evaluation_count }}</strong> {% if period.evaluation_count == 1 %}avaliação{% else %}avaliações{% endif %}</span>
-            <span><strong>{{ period.response_count }}</strong> {% if period.response_count == 1 %}resposta{% else %}respostas{% endif %}</span>
+          <div class="cycle-actions">
+            {% if period.is_published %}
+              <a class="button button-secondary button-compact" href="{% url 'accounts:cycle_detail' period.pk %}">Abrir ciclo<svg class="icon-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a>
+            {% else %}
+              <a class="button button-primary button-compact" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">Continuar configuração<svg class="icon-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a>
+              <a class="text-button" href="{% url 'accounts:cycle_detail' period.pk %}">Ver detalhes</a>
+            {% endif %}
           </div>
-          <a class="button button-secondary button-compact" href="{% url 'accounts:cycle_detail' period.pk %}">Abrir ciclo <span aria-hidden="true">→</span></a>
-        </article>
+        </li>
       {% endfor %}
-    </div>
+    </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de ciclos" aria-controls="cycle-list" hidden><button type="button" data-page-previous aria-label="Página anterior de ciclos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de ciclos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <div class="empty-state empty-state-action">
-      <p>Nenhum ciclo aberto ainda. Defina as datas e os vínculos participantes do primeiro ciclo.</p>
-      <a class="button button-primary button-compact" href="{% url 'accounts:evaluation_period_create' %}">Abrir primeiro ciclo</a>
+      <p>Nenhum ciclo criado ainda. Defina as datas, o questionário e os participantes do primeiro ciclo.</p>
+      <a class="button button-primary button-compact" href="{% url 'accounts:evaluation_period_create' %}">Criar primeiro ciclo</a>
     </div>
   {% endif %}
 </section>

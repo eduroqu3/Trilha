@@ -1,7 +1,6 @@
 {% extends "accounts/internal_base.html" %}
 {% load static %}
 {% block title %}Estrutura — TRILHA{% endblock %}
-{% block extra_head %}{{ block.super }}<script src="{% static 'js/user-filter.js' %}" defer></script>{% endblock %}
 {% block eyebrow %}ORGANIZAÇÃO DA ESCOLA{% endblock %}
 {% block heading %}Estrutura{% endblock %}
 {% block intro %}Turmas, disciplinas e vínculos de ensino que sustentam os ciclos de escuta.{% endblock %}
@@ -17,16 +16,17 @@
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-turma">Adicionar turma <span aria-hidden="true">+</span></button>{% endif %}
     </div>
-    <div class="list-toolbar">
+    <div class="list-toolbar structure-list-controls" data-list-controls>
       <label class="search-field">
         <span class="sr-only">Pesquisar turma</span>
-        <input class="filter-input" type="search" placeholder="Pesquisar por nome ou ano letivo" aria-label="Pesquisar turmas" data-filter-input data-filter-target="[data-classroom-list] [data-filter-value]">
+        <input class="filter-input" type="search" placeholder="Pesquisar por nome ou ano letivo" aria-label="Pesquisar turmas" data-list-search>
       </label>
+      <label class="list-sort-control"><span>Ordenar turmas</span><select data-list-sort aria-label="Ordenar turmas"><option value="asc">Nome (A a Z)</option><option value="desc">Nome (Z a A)</option></select></label>
     </div>
     {% if classrooms %}
-      <ul class="data-list list-scroll" data-classroom-list data-empty-text="Nenhuma turma corresponde à pesquisa.">
+      <ul class="data-list" data-classroom-list data-paginated-list data-page-size="4" data-empty-text="Nenhuma turma corresponde à pesquisa." id="classroom-list" data-item-label="turmas" data-item-label-one="turma">
         {% for classroom in classrooms %}
-          <li data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}">
+          <li data-list-item data-sort-value="{{ classroom.name|lower }}" data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}">
             <span class="data-main">
               <strong>{{ classroom.name }}{% if not classroom.is_active %} <span class="status-pill status-closed">Inativa</span>{% endif %}</strong>
               <small>Ano letivo {{ classroom.academic_year }}</small>
@@ -39,6 +39,7 @@
           </li>
         {% endfor %}
       </ul>
+      <nav class="list-pagination" data-list-pagination aria-label="Paginação de turmas" aria-controls="classroom-list" hidden><button type="button" data-page-previous aria-label="Página anterior de turmas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de turmas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
     {% else %}
       <p class="empty-state">Nenhuma turma cadastrada. Comece pela primeira turma da escola.</p>
     {% endif %}
@@ -53,16 +54,17 @@
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-disciplina">Adicionar disciplina <span aria-hidden="true">+</span></button>{% endif %}
     </div>
-    <div class="list-toolbar">
+    <div class="list-toolbar structure-list-controls" data-list-controls>
       <label class="search-field">
         <span class="sr-only">Pesquisar disciplina</span>
-        <input class="filter-input" type="search" placeholder="Pesquisar pelo nome da disciplina" aria-label="Pesquisar disciplinas" data-filter-input data-filter-target="[data-subject-list] [data-filter-value]">
+        <input class="filter-input" type="search" placeholder="Pesquisar pelo nome da disciplina" aria-label="Pesquisar disciplinas" data-list-search>
       </label>
+      <label class="list-sort-control"><span>Ordenar disciplinas</span><select data-list-sort aria-label="Ordenar disciplinas"><option value="asc">Nome (A a Z)</option><option value="desc">Nome (Z a A)</option></select></label>
     </div>
     {% if subjects %}
-      <ul class="data-list list-scroll" data-subject-list data-empty-text="Nenhuma disciplina corresponde à pesquisa.">
+      <ul class="data-list" data-subject-list data-paginated-list data-page-size="4" data-empty-text="Nenhuma disciplina corresponde à pesquisa." id="subject-list" data-item-label="disciplinas" data-item-label-one="disciplina">
         {% for subject in subjects %}
-          <li data-filter-value="{{ subject.name|lower }}">
+          <li data-list-item data-sort-value="{{ subject.name|lower }}" data-filter-value="{{ subject.name|lower }}">
             <span class="data-main"><strong>{{ subject.name }}{% if not subject.is_active %} <span class="status-pill status-closed">Inativa</span>{% endif %}</strong></span>
             <span class="data-meta"></span>
             <span class="data-actions">
@@ -72,6 +74,7 @@
           </li>
         {% endfor %}
       </ul>
+      <nav class="list-pagination" data-list-pagination aria-label="Paginação de disciplinas" aria-controls="subject-list" hidden><button type="button" data-page-previous aria-label="Página anterior de disciplinas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de disciplinas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
     {% else %}
       <p class="empty-state">Nenhuma disciplina cadastrada.</p>
     {% endif %}
@@ -86,16 +89,17 @@
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-vinculo">Adicionar vínculo <span aria-hidden="true">+</span></button>{% endif %}
     </div>
-    <div class="list-toolbar">
+    <div class="list-toolbar structure-list-controls" data-list-controls>
       <label class="search-field">
         <span class="sr-only">Pesquisar vínculo</span>
-        <input class="filter-input" type="search" placeholder="Pesquisar por professor, turma ou disciplina" aria-label="Pesquisar vínculos" data-filter-input data-filter-target="[data-assignment-list] [data-filter-value]">
+        <input class="filter-input" type="search" placeholder="Pesquisar por professor, turma ou disciplina" aria-label="Pesquisar vínculos" data-list-search>
       </label>
+      <label class="list-sort-control"><span>Ordenar vínculos</span><select data-list-sort aria-label="Ordenar vínculos"><option value="asc">Professor (A a Z)</option><option value="desc">Professor (Z a A)</option></select></label>
     </div>
     {% if assignments %}
-      <ul class="data-list list-scroll" data-assignment-list data-empty-text="Nenhum vínculo corresponde à pesquisa.">
+      <ul class="data-list" data-assignment-list data-paginated-list data-page-size="4" data-empty-text="Nenhum vínculo corresponde à pesquisa." id="assignment-list" data-item-label="vínculos" data-item-label-one="vínculo">
         {% for assignment in assignments %}
-          <li data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}">
+          <li data-list-item data-sort-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }}" data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}">
             <span class="data-main"><strong>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }}</strong><small>{{ assignment.classroom.name }} · {{ assignment.subject.name }}{% if not assignment.classroom.is_active %} · turma inativa{% endif %}{% if not assignment.subject.is_active %} · disciplina inativa{% endif %}</small></span>
             <span class="data-meta"><span class="response-count">{{ assignment.evaluation_count }} {% if assignment.evaluation_count == 1 %}avaliação{% else %}avaliações{% endif %}</span></span>
             <span class="data-actions">
@@ -109,6 +113,7 @@
           </li>
         {% endfor %}
       </ul>
+      <nav class="list-pagination" data-list-pagination aria-label="Paginação de vínculos" aria-controls="assignment-list" hidden><button type="button" data-page-previous aria-label="Página anterior de vínculos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de vínculos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
     {% else %}
       <p class="empty-state">Nenhum vínculo cadastrado. Associe professores, turmas e disciplinas para abrir ciclos.</p>
     {% endif %}

@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
@@ -9,6 +10,8 @@ from accounts.email_notifications import send_once
 from accounts.models import (
     AnonymousComment,
     CoordinatorEvaluationControl,
+    EmailDelivery,
+    EvaluationParticipation,
     FeedbackMessage,
     FeedbackThread,
     School,
@@ -17,41 +20,75 @@ from accounts.models import (
 
 User = get_user_model()
 
-REMINDER_KINDS = (
-    "evaluation_open",
-    "evaluation_closing",
-    "evaluation_coordinator",
-    "feedback",
-    "moderation",
-    "coordinator_rating",
-)
+
+def _school_now(school):
+    try:
+        zone = ZoneInfo(school.reminder_timezone or "America/Sao_Paulo")
+    except ZoneInfoNotFoundError:
+        zone = ZoneInfo("America/Sao_Paulo")
+    return timezone.now().astimezone(zone)
 
 
-def _pending_students(evaluation):
-    return User.objects.filter(
-        school=evaluation.period.school,
+def _pending_students(period, evaluations):
+    """Alunos com ao menos uma avaliação pendente no ciclo, sem revelar quem."""
+    classroom_ids = {evaluation.teaching_assignment.classroom_id for evaluation in evaluations}
+    students = User.objects.filter(
+        school=period.school,
         role=User.Role.STUDENT,
         status=User.Status.ACTIVE,
         is_active=True,
         email_verified=True,
-        enrollments__classroom=evaluation.teaching_assignment.classroom,
-    ).exclude(evaluation_participations__evaluation=evaluation).distinct()
+        enrollments__classroom_id__in=classroom_ids,
+    ).distinct()
+    evaluations_by_classroom = {}
+    for evaluation in evaluations:
+        evaluations_by_classroom.setdefault(evaluation.teaching_assignment.classroom_id, set()).add(evaluation.pk)
+    participated = set(
+        EvaluationParticipation.objects.filter(
+            student__in=students,
+            evaluation__in=evaluations,
+        ).values_list("student_id", "evaluation_id")
+    )
+    pending = []
+    for student in students:
+        student_classrooms = set(
+            student.enrollments.filter(classroom_id__in=classroom_ids).values_list("classroom_id", flat=True)
+        )
+        evaluation_ids = set()
+        for classroom_id in student_classrooms:
+            evaluation_ids |= evaluations_by_classroom.get(classroom_id, set())
+        if any((student.pk, evaluation_id) not in participated for evaluation_id in evaluation_ids):
+            pending.append(student)
+    return pending
 
 
-def _eligible_schools():
-    return School.objects.filter(
+def _eligible_schools(force):
+    schools = School.objects.filter(
         is_active=True,
         approval_status=School.ApprovalStatus.APPROVED,
-        reminders_enabled=True,
     )
+    if not force:
+        schools = schools.filter(reminders_enabled=True)
+    return schools
+
+
+def _failed_delivery(user, kind, target_type, target_id):
+    return EmailDelivery.objects.filter(
+        user=user,
+        kind=kind,
+        target_type=target_type,
+        target_id=str(target_id),
+        status=EmailDelivery.Status.FAILED,
+    ).exists()
 
 
 class Command(BaseCommand):
-    help = "Envia lembretes TRILHA pendentes, sem repetir o mesmo evento."
+    help = "Envia lembretes TRILHA pendentes, respeitando o horário e o fuso da escola."
 
     def add_arguments(self, parser):
-        parser.add_argument("--days-before", type=int, default=None, help="Sobrescreve os dias antes do encerramento configurados por escola.")
+        parser.add_argument("--days-before", type=int, default=None, help="Usa uma única antecedência, sobrescrevendo a configuração da escola.")
         parser.add_argument("--school-id", type=int, default=None, help="Processa somente a escola indicada.")
+        parser.add_argument("--force", action="store_true", help="Antecipa o envio para agora, ignorando horário e lembretes desligados.")
         parser.add_argument("--dry-run", action="store_true", help="Conta destinatários sem enviar emails nem registrar entregas.")
 
     def handle(self, *args, **options):
@@ -59,20 +96,22 @@ class Command(BaseCommand):
         if days_before_override is not None and (days_before_override < 0 or days_before_override > 30):
             raise CommandError("--days-before precisa estar entre 0 e 30.")
         dry_run = options["dry_run"]
+        force = options["force"]
         today = timezone.localdate()
-        schools = _eligible_schools()
+        schools = _eligible_schools(force)
         if options["school_id"]:
             schools = schools.filter(pk=options["school_id"])
             if not schools.exists():
-                raise CommandError("Escola não encontrada, inativa ou com lembretes desativados.")
-        school_ids = list(schools.values_list("pk", flat=True))
-        if not school_ids:
+                raise CommandError("Escola não encontrada, inativa ou sem lembretes configurados.")
+        schools = list(schools)
+        if not schools:
             self.stdout.write("Nenhuma escola ativa com lembretes habilitados.")
             return
-        school_settings = {school.pk: school for school in schools}
 
-        sent = {key: 0 for key in REMINDER_KINDS}
-        considered = {key: 0 for key in REMINDER_KINDS}
+        considered = 0
+        sent = 0
+        failures = 0
+        skipped_schedule = 0
         coordinators_by_school = {}
 
         def coordinators(school):
@@ -86,66 +125,98 @@ class Command(BaseCommand):
                 ))
             return coordinators_by_school[school.pk]
 
-        def days_for(school):
-            return days_before_override if days_before_override is not None else school.reminder_days_before
+        def notify(user, kind, target_type, target_id, subject, route_name, heading, detail):
+            nonlocal considered, sent, failures
+            considered += 1
+            if dry_run:
+                return
+            delivered = send_once(
+                user=user,
+                kind=kind,
+                target_type=target_type,
+                target_id=target_id,
+                subject=subject,
+                route_name=route_name,
+                heading=heading,
+                detail=detail,
+            )
+            if delivered:
+                sent += 1
+            elif _failed_delivery(user, kind, target_type, target_id):
+                failures += 1
 
-        opening_evaluations = TeacherEvaluation.objects.filter(
-            period__starts_on__gte=today - timedelta(days=3),
-            period__starts_on__lte=today,
-            period__ends_on__gte=today,
-            period__school_id__in=school_ids,
-        ).select_related("period", "period__school", "teaching_assignment__classroom")
-        for evaluation in opening_evaluations.iterator(chunk_size=100):
-            for student in _pending_students(evaluation).iterator(chunk_size=200):
-                considered["evaluation_open"] += 1
-                if not dry_run and send_once(
-                    user=student,
-                    kind="evaluation_opened",
-                    target_type="teacher_evaluation",
-                    target_id=evaluation.pk,
-                    subject="Uma avaliação está aberta na TRILHA",
-                    route_name="accounts:dashboard",
-                    heading="Há uma nova avaliação aberta para você.",
-                    detail=f"O ciclo “{evaluation.period.name}” está em andamento e você ainda pode contribuir com sua percepção sobre as aulas.",
-                ):
-                    sent["evaluation_open"] += 1
-
-        evaluations = TeacherEvaluation.objects.filter(
-            period__starts_on__lte=today,
-            period__ends_on__gte=today,
-            period__school_id__in=school_ids,
-        ).select_related("period", "period__school", "teaching_assignment__classroom")
-        for evaluation in evaluations.iterator(chunk_size=100):
-            school = evaluation.period.school
-            end_date = today + timedelta(days=days_for(school))
-            if evaluation.period.ends_on > end_date:
+        for school in schools:
+            local_now = _school_now(school)
+            send_time = school.reminder_send_time or time(8, 0)
+            if not force and local_now.time() < send_time:
+                skipped_schedule += 1
                 continue
-            for student in _pending_students(evaluation).iterator(chunk_size=200):
-                considered["evaluation_closing"] += 1
-                if not dry_run and send_once(
-                    user=student,
-                    kind="evaluation_closing",
-                    target_type="teacher_evaluation",
-                    target_id=evaluation.pk,
-                    subject="Lembrete: avaliação próxima do encerramento na TRILHA",
-                    route_name="accounts:dashboard",
-                    heading="O ciclo está perto de encerrar.",
-                    detail=f"O ciclo “{evaluation.period.name}” termina em {evaluation.period.ends_on.strftime('%d/%m/%Y')}. Sua participação continua anônima.",
-                ):
-                    sent["evaluation_closing"] += 1
-            for coordinator in coordinators(school):
-                considered["evaluation_coordinator"] += 1
-                if not dry_run and send_once(
-                    user=coordinator,
-                    kind="evaluation_closing_coordinator",
-                    target_type="teacher_evaluation",
-                    target_id=evaluation.pk,
-                    subject="Um ciclo de avaliação está próximo do encerramento na TRILHA",
-                    route_name="accounts:dashboard",
-                    heading="Um ciclo de escuta está perto de encerrar.",
-                    detail=f"O ciclo “{evaluation.period.name}” termina em {evaluation.period.ends_on.strftime('%d/%m/%Y')}. Consulte a participação na área interna.",
-                ):
-                    sent["evaluation_coordinator"] += 1
+            offsets = [days_before_override] if days_before_override is not None else school.effective_reminder_offsets
+            periods = list(
+                TeacherEvaluation.objects.filter(
+                    period__school=school,
+                    period__is_published=True,
+                    period__starts_on__lte=today,
+                    period__ends_on__gte=today,
+                )
+                .values_list("period_id", flat=True)
+                .distinct()
+            )
+            for period_id in periods:
+                evaluations = list(
+                    TeacherEvaluation.objects.filter(period_id=period_id)
+                    .select_related("period", "teaching_assignment__classroom")
+                )
+                if not evaluations:
+                    continue
+                period = evaluations[0].period
+                students = _pending_students(period, evaluations)
+                end_date = period.ends_on
+
+                if period.starts_on >= today - timedelta(days=3):
+                    for student in students:
+                        notify(
+                            student,
+                            "evaluation_opened",
+                            "evaluation_period",
+                            period.pk,
+                            "Uma avaliação está aberta na TRILHA",
+                            "accounts:dashboard",
+                            "Há uma nova avaliação aberta para você.",
+                            f"O ciclo “{period.name}” está em andamento. Sua participação é anônima e ajuda a escola a escutar os estudantes.",
+                        )
+
+                if force:
+                    applicable = [offset for offset in offsets if end_date - timedelta(days=offset) <= today]
+                    due_offsets = [max(applicable)] if applicable else []
+                else:
+                    due_offsets = [offset for offset in offsets if end_date - timedelta(days=offset) == today]
+
+                for offset in due_offsets:
+                    target = f"{period.pk}:{offset}:{end_date.isoformat()}"
+                    when = "hoje" if offset == 0 else f"em {offset} dia(s)"
+                    for student in students:
+                        notify(
+                            student,
+                            "evaluation_closing",
+                            "evaluation_period",
+                            target,
+                            "Lembrete: avaliação próxima do encerramento na TRILHA",
+                            "accounts:dashboard",
+                            "O ciclo está perto de encerrar.",
+                            f"O ciclo “{period.name}” termina {when} ({end_date.strftime('%d/%m/%Y')}). Se você ainda não participou, este é um bom momento. Sua resposta continua anônima.",
+                        )
+                    for coordinator in coordinators(school):
+                        notify(
+                            coordinator,
+                            "evaluation_closing_coordinator",
+                            "evaluation_period",
+                            target,
+                            "Um ciclo de avaliação está próximo do encerramento na TRILHA",
+                            "accounts:results",
+                            "Um ciclo de escuta está perto de encerrar.",
+                            f"O ciclo “{period.name}” termina {when} ({end_date.strftime('%d/%m/%Y')}). Acompanhe a participação em Resultados.",
+                        )
 
         latest_message = FeedbackMessage.objects.filter(thread=OuterRef("pk")).order_by("-created_at", "-id")
         pending_threads = FeedbackThread.objects.annotate(
@@ -155,69 +226,64 @@ class Command(BaseCommand):
         ).filter(
             latest_author=F("coordinator_id"),
             latest_message_at__lte=timezone.now() - timedelta(days=7),
-            school_id__in=school_ids,
+            school__in=schools,
         )
-        for thread in pending_threads.select_related("teacher").iterator(chunk_size=100):
-            considered["feedback"] += 1
-            if not dry_run and send_once(
-                user=thread.teacher,
-                kind="feedback_reply_reminder",
-                target_type="feedback_message",
-                target_id=thread.latest_message_id,
-                subject="Lembrete: há uma devolutiva aguardando resposta na TRILHA",
-                route_name="accounts:feedback_list",
-                heading="Há uma devolutiva aguardando você.",
-                detail=f"A conversa “{thread.title}” está aberta para a sua resposta na área interna.",
-            ):
-                sent["feedback"] += 1
+        for thread in pending_threads.select_related("teacher"):
+            notify(
+                thread.teacher,
+                "feedback_reply_reminder",
+                "feedback_message",
+                thread.latest_message_id,
+                "Lembrete: há uma devolutiva aguardando resposta na TRILHA",
+                "accounts:feedback_list",
+                "Há uma devolutiva aguardando você.",
+                f"A conversa “{thread.title}” está aberta para a sua resposta na área interna.",
+            )
 
         pending_comments = AnonymousComment.objects.filter(
             status=AnonymousComment.Status.PENDING,
-            evaluation__period__school_id__in=school_ids,
-        ).select_related("evaluation__period__school").iterator(chunk_size=200)
+            evaluation__period__school__in=schools,
+        ).select_related("evaluation__period__school")
         for comment in pending_comments:
             for coordinator in coordinators(comment.evaluation.period.school):
-                considered["moderation"] += 1
-                if not dry_run and send_once(
-                    user=coordinator,
-                    kind="moderation_pending",
-                    target_type="anonymous_comment",
-                    target_id=comment.pk,
-                    subject="Há um comentário aguardando moderação na TRILHA",
-                    route_name="accounts:moderation",
-                    heading="Um comentário aguarda revisão.",
-                    detail="A moderação protege estudantes e professores antes de qualquer exibição na área interna.",
-                ):
-                    sent["moderation"] += 1
+                notify(
+                    coordinator,
+                    "moderation_pending",
+                    "anonymous_comment",
+                    comment.pk,
+                    "Há um comentário aguardando moderação na TRILHA",
+                    "accounts:moderation",
+                    "Um comentário aguarda revisão.",
+                    "A moderação protege estudantes e professores antes de qualquer exibição na área interna.",
+                )
 
         controls = CoordinatorEvaluationControl.objects.filter(
             next_available_at__date=today,
-            school_id__in=school_ids,
+            school__in=schools,
             student__role=User.Role.STUDENT,
             student__status=User.Status.ACTIVE,
             student__is_active=True,
             student__email_verified=True,
-        ).select_related("student", "school").iterator(chunk_size=200)
+        ).select_related("student", "school")
         for control in controls:
-            considered["coordinator_rating"] += 1
-            target = f"{control.pk}:{control.next_available_at.isoformat()}"
-            if not dry_run and send_once(
-                user=control.student,
-                kind="coordinator_rating_available",
-                target_type="coordinator_control",
-                target_id=target,
-                subject="Sua avaliação da coordenação está disponível na TRILHA",
-                route_name="accounts:coordinator_rating",
-                heading="Você já pode avaliar a coordenação.",
-                detail="A resposta é anônima, sem texto e disponível novamente após o intervalo de 90 dias.",
-            ):
-                sent["coordinator_rating"] += 1
+            notify(
+                control.student,
+                "coordinator_rating_available",
+                "coordinator_control",
+                f"{control.pk}:{control.next_available_at.isoformat()}",
+                "Sua avaliação da coordenação está disponível na TRILHA",
+                "accounts:coordinator_rating",
+                "Você já pode avaliar a coordenação.",
+                "A resposta é anônima, sem texto e disponível novamente após o intervalo de 90 dias.",
+            )
 
         if not dry_run:
-            schools.update(last_reminder_run_at=timezone.now())
+            for school in schools:
+                school.last_reminder_run_at = timezone.now()
+                school.save(update_fields=["last_reminder_run_at"])
 
-        summary = ", ".join(
-            f"{name}: {considered[name]} verificados, {sent[name]} emails enviados"
-            for name in sent
+        prefix = "Simulação" if dry_run else "Concluído"
+        self.stdout.write(
+            f"{prefix}: {len(schools)} escola(s), {considered} verificação(ões), "
+            f"{sent} enviado(s), {failures} falha(s), {skipped_schedule} fora do horário."
         )
-        self.stdout.write(("Simulação — " if dry_run else "Concluído — ") + summary)

@@ -1,4 +1,4 @@
-from django.contrib import messages
+﻿from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -26,7 +26,7 @@ def _coordinator_school(request):
     return user.school
 
 
-def _student_announcements(user):
+def student_announcements(user):
     classroom_ids = Enrollment.objects.filter(student=user).values_list("classroom_id", flat=True)
     return Announcement.objects.filter(school=user.school, published_at__lte=timezone.now()).filter(
         Q(scope=Announcement.Scope.ALL)
@@ -233,7 +233,7 @@ def announcement_list_view(request):
     if user.role != User.Role.STUDENT or not user.school_id:
         raise Http404
     reads = AnnouncementRead.objects.filter(student=user)
-    announcements = _student_announcements(user).prefetch_related(
+    announcements = student_announcements(user).prefetch_related(
         Prefetch("reads", queryset=reads, to_attr="viewer_reads"),
     )
     return render(request, "accounts/announcement_list.html", {"announcements": announcements})
@@ -245,6 +245,6 @@ def announcement_read_view(request, announcement_id):
     _ensure_active_account(user)
     if request.method != "POST" or user.role != User.Role.STUDENT:
         raise Http404
-    announcement = get_object_or_404(_student_announcements(user), pk=announcement_id)
+    announcement = get_object_or_404(student_announcements(user), pk=announcement_id)
     AnnouncementRead.objects.get_or_create(announcement=announcement, student=user)
     return redirect("accounts:announcement_list")

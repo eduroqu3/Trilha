@@ -19,9 +19,12 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .forms import ActivationForm, AdminEmailChangeForm, ClassroomForm, CoordinatorRatingForm, EvaluationPeriodForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
-from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
+from .forms import ActivationForm, AdminEmailChangeForm, ClassroomForm, CoordinatorRatingForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
+from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Announcement, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
 from .evaluation_metrics import coordinator_metrics, ensure_default_questions, evaluation_metrics, school_general_metrics
+from .email_notifications import send_once
+from .communication_views import student_announcements
+from .cycle_config import period_status
 from .utils import create_invitation, log_event, send_invitation_email
 
 User = get_user_model()
@@ -112,6 +115,26 @@ def register_view(request):
             user = form.save()
             log_event("account_created", actor=user, object_type="user", object_id=user.pk)
             school = user.school
+        for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True).select_related("school"):
+            send_once(
+                user=admin,
+                kind="admin_school_registration",
+                target_type="school",
+                target_id=school.pk,
+                subject="Novo cadastro de escola para revisar",
+                route_name="accounts:admin_registrations",
+                heading="Novo cadastro de escola",
+                detail=(
+                    f"{user.get_full_name() or user.email} cadastrou a escola {school.name}. "
+                    "Revise os dados e aprove ou recuse o acesso."
+                ),
+                cta_label="Revisar cadastro",
+                eyebrow="NOVO CADASTRO",
+                footer="Este aviso é enviado aos administradores da TRILHA quando uma escola se cadastra.",
+                require_verified=False,
+                require_school=False,
+                email_type="school-registration-admin",
+            )
         return render(request, "accounts/registration_pending.html", {
             "school": school,
             "email": user.email,
@@ -135,17 +158,13 @@ def dashboard_view(request):
             EvaluationPeriod.objects.filter(school=school)
             .annotate(
                 evaluation_count=Count("teacher_evaluations", distinct=True),
-                response_count=Count("teacher_evaluations__answer_sheets", distinct=True),
+                answers_count=Count("teacher_evaluations__answer_sheets", distinct=True),
             )
             .order_by("-starts_on", "-pk")[:4]
         )
         for period in periods:
-            if period.starts_on > today:
-                period.status_key, period.status_label = "scheduled", "Agendado"
-            elif period.ends_on < today:
-                period.status_key, period.status_label = "closed", "Encerrado"
-            else:
-                period.status_key, period.status_label = "open", "Em andamento"
+            status = period_status(period, today)
+            period.status_key, period.status_label = status["key"], status["label"]
         context["evaluation_periods"] = periods
         context["periods_count"] = EvaluationPeriod.objects.filter(school=school).count()
         context["people_count"] = User.objects.filter(school=school).count()
@@ -154,13 +173,24 @@ def dashboard_view(request):
             status=AnonymousComment.Status.PENDING,
         ).count()
         context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
+        context["school_general_metrics"] = school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=school)
+            .select_related("period"),
+            today,
+        )
     elif request.user.role == User.Role.TEACHER:
         context["teaching_assignments"] = TeachingAssignment.objects.filter(
             teacher=request.user, classroom__is_active=True
         ).select_related("classroom", "subject").prefetch_related("classroom__enrollments")
         context["teacher_evaluations"] = TeacherEvaluation.objects.filter(
             teaching_assignment__teacher=request.user
-        ).select_related("period", "teaching_assignment__classroom", "teaching_assignment__subject").order_by("-period__starts_on")[:12]
+        ).select_related("period", "teaching_assignment__classroom", "teaching_assignment__subject").order_by("-period__starts_on")
+        context["teacher_evaluations_count"] = context["teacher_evaluations"].count()
+        context["school_general_metrics"] = school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=request.user.school)
+            .select_related("period"),
+            timezone.localdate(),
+        )
     elif request.user.role == User.Role.STUDENT:
         context["enrollments"] = Enrollment.objects.filter(student=request.user).select_related("classroom")
         today = timezone.localdate()
@@ -179,6 +209,8 @@ def dashboard_view(request):
             TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=request.user.school).select_related("period")
             , today
         )
+        context["announcements"] = student_announcements(request.user).select_related("author")[:6]
+        context["announcements_count"] = student_announcements(request.user).count()
     return render(request, "accounts/dashboard.html", context)
 
 
@@ -600,6 +632,79 @@ def temporary_credential_view(request, user_id):
             log_event("temporary_credential_issued", actor=request.user, object_type="user", object_id=target.pk)
         messages.success(request, "Credencial provisória gerada. Ela aparece uma única vez nesta tela.")
     return render(request, "accounts/temporary_credential.html", {"target": target, "temporary_password": temporary_password})
+
+
+@login_required
+def teacher_classes_view(request):
+    user = request.user
+    if user.role != User.Role.TEACHER or not user.school_id:
+        raise Http404
+    assignments = list(
+        TeachingAssignment.objects.filter(teacher=user, classroom__is_active=True)
+        .select_related("classroom", "subject")
+        .order_by("classroom__name", "subject__name")
+    )
+    classroom_ids = {assignment.classroom_id for assignment in assignments}
+    enrollments = (
+        Enrollment.objects.filter(classroom_id__in=classroom_ids)
+        .select_related("student", "classroom")
+        .order_by("classroom__name", "student__first_name", "student__last_name")
+    )
+    students = []
+    for enrollment in enrollments:
+        student = enrollment.student
+        if not student.is_active or student.status != User.Status.ACTIVE:
+            status_key, status_label = "inactive", "Acesso inativo"
+        elif not student.email_verified:
+            status_key, status_label = "pending", "Convite pendente"
+        else:
+            status_key, status_label = "active", "Ativo"
+        students.append({
+            "student": student,
+            "classroom": enrollment.classroom,
+            "status_key": status_key,
+            "status_label": status_label,
+        })
+    now = timezone.now()
+    invitations = list(
+        Invitation.objects.filter(school=user.school, classroom_id__in=classroom_ids)
+        .select_related("classroom", "invited_by")
+        .order_by("-created_at")[:60]
+    )
+    for invitation in invitations:
+        if invitation.accepted_at:
+            invitation.status_key, invitation.status_label = "accepted", "Aceito"
+        elif invitation.expires_at < now:
+            invitation.status_key, invitation.status_label = "expired", "Expirado"
+        else:
+            invitation.status_key, invitation.status_label = "pending", "Aguardando aceite"
+    pending_invitations = [
+        invitation for invitation in invitations if invitation.status_key == "pending"
+    ]
+    students_by_classroom = {}
+    for row in students:
+        students_by_classroom.setdefault(row["classroom"].pk, []).append(row)
+    classes = []
+    for assignment in assignments:
+        if classes and classes[-1]["classroom"].pk == assignment.classroom_id:
+            classes[-1]["subjects"].append(assignment.subject)
+        else:
+            classes.append({
+                "classroom": assignment.classroom,
+                "subjects": [assignment.subject],
+                "students": students_by_classroom.get(assignment.classroom_id, []),
+            })
+    return render(request, "accounts/teacher_classes.html", {
+        "classes": classes,
+        "students": students,
+        "student_count": len(students),
+        "invitations": invitations,
+        "pending_invitations": pending_invitations,
+        "coordinator_metrics": coordinator_metrics(user.school, timezone.localdate()),
+        "school_metrics": school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
+        ),
+    })
 
 
 class SafePasswordResetView(PasswordResetView):

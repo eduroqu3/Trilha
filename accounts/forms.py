@@ -200,39 +200,58 @@ class TeachingAssignmentForm(forms.ModelForm):
         self.fields["subject"].queryset = Subject.objects.filter(school=school, is_active=True)
 
 
-class EvaluationPeriodForm(forms.Form):
-    name = forms.CharField(label="Nome do ciclo", max_length=120)
-    starts_on = forms.DateField(label="Início", widget=forms.DateInput(attrs={"type": "date"}))
-    ends_on = forms.DateField(label="Encerramento", widget=forms.DateInput(attrs={"type": "date"}))
-    teaching_assignments = forms.ModelMultipleChoiceField(
-        label="Turmas, disciplinas e professores",
-        queryset=TeachingAssignment.objects.none(),
-        widget=forms.CheckboxSelectMultiple,
-        required=False,
-    )
+class CycleDataForm(forms.ModelForm):
+    class Meta:
+        model = EvaluationPeriod
+        fields = ["name", "starts_on", "ends_on", "questionnaire_instructions"]
+        labels = {
+            "name": "Nome do ciclo",
+            "starts_on": "Início",
+            "ends_on": "Encerramento",
+            "questionnaire_instructions": "Instruções para os alunos",
+        }
+        widgets = {
+            "starts_on": forms.DateInput(attrs={"type": "date"}),
+            "ends_on": forms.DateInput(attrs={"type": "date"}),
+            "questionnaire_instructions": forms.Textarea(attrs={"rows": 4}),
+        }
+        help_texts = {
+            "questionnaire_instructions": "Aparecem no topo do questionário apresentado aos alunos.",
+        }
 
-    def __init__(self, *args, school=None, instance=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.instance = instance
-        self.fields["teaching_assignments"].queryset = TeachingAssignment.objects.filter(
-            classroom__school=school, classroom__is_active=True,
-            subject__school=school, subject__is_active=True,
-            teacher__school=school, teacher__status=User.Status.ACTIVE, teacher__is_active=True,
-        ).select_related("teacher", "classroom", "subject")
-        if instance is not None:
-            self.fields["teaching_assignments"].required = False
-            self.initial.setdefault("name", instance.name)
-            self.initial.setdefault("starts_on", instance.starts_on)
-            self.initial.setdefault("ends_on", instance.ends_on)
-            self.initial.setdefault("teaching_assignments", list(instance.teacher_evaluations.values_list("teaching_assignment_id", flat=True)))
+        self.fields["questionnaire_instructions"].required = False
 
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("starts_on") and cleaned.get("ends_on") and cleaned["ends_on"] < cleaned["starts_on"]:
             self.add_error("ends_on", "A data final deve ser igual ou posterior à inicial.")
-        if self.instance is None and not cleaned.get("teaching_assignments"):
-            self.add_error("teaching_assignments", "Selecione ao menos um vínculo para abrir o ciclo.")
         return cleaned
+
+
+class CycleQuestionnaireForm(forms.Form):
+    questions = forms.ModelMultipleChoiceField(
+        label="Perguntas do catálogo",
+        queryset=EvaluationQuestion.objects.none(),
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["questions"].queryset = EvaluationQuestion.objects.order_by("position", "id")
+        self.fields["questions"].label_from_instance = lambda question: question.text
+
+    def clean_questions(self):
+        questions = list(self.cleaned_data["questions"])
+        if not questions:
+            raise ValidationError("Selecione ao menos uma pergunta para o ciclo.")
+        if len(questions) < 3:
+            raise ValidationError("Selecione ao menos três perguntas para compor o questionário.")
+        if not any(question.is_general for question in questions):
+            raise ValidationError("Inclua a pergunta geral que compõe o indicador da escola.")
+        return questions
 
 
 class TeacherEvaluationForm(forms.Form):
@@ -388,20 +407,88 @@ class EvaluationQuestionForm(forms.ModelForm):
         }
 
 
+REMINDER_OFFSET_CHOICES = (
+    (14, "Duas semanas antes"),
+    (7, "Uma semana antes"),
+    (3, "Três dias antes"),
+    (0, "No dia do encerramento"),
+)
+
+REMINDER_TIMEZONE_CHOICES = (
+    ("America/Sao_Paulo", "Brasília / São Paulo (GMT-3)"),
+    ("America/Manaus", "Manaus (GMT-4)"),
+    ("America/Belem", "Belém (GMT-3)"),
+    ("America/Fortaleza", "Fortaleza (GMT-3)"),
+    ("America/Recife", "Recife (GMT-3)"),
+    ("America/Cuiaba", "Cuiabá (GMT-4)"),
+    ("America/Porto_Velho", "Porto Velho (GMT-4)"),
+    ("America/Rio_Branco", "Rio Branco (GMT-5)"),
+    ("America/Noronha", "Fernando de Noronha (GMT-2)"),
+)
+
+
 class SchoolReminderForm(forms.ModelForm):
+    reminder_offsets = forms.MultipleChoiceField(
+        label="Momentos de envio",
+        choices=REMINDER_OFFSET_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+    )
+    reminder_send_time = forms.TimeField(
+        label="Horário de envio",
+        widget=forms.TimeInput(
+            format="%H:%M",
+            attrs={
+                "type": "text",
+                "inputmode": "numeric",
+                "pattern": "[0-2][0-9]:[0-5][0-9]",
+                "placeholder": "08:00",
+                "maxlength": "5",
+                "autocomplete": "off",
+            },
+        ),
+        help_text="Use o formato 24 horas, como 08:00 ou 18:30.",
+    )
+    reminder_timezone = forms.ChoiceField(
+        label="Fuso horário da escola",
+        choices=REMINDER_TIMEZONE_CHOICES,
+    )
+
     class Meta:
         model = School
-        fields = ["reminders_enabled", "reminder_days_before"]
-        labels = {
-            "reminders_enabled": "Enviar lembretes automáticos por email",
-            "reminder_days_before": "Avisar quantos dias antes do encerramento do ciclo",
-        }
+        fields = [
+            "reminders_enabled",
+            "reminder_offsets",
+            "reminder_send_time",
+            "reminder_timezone",
+        ]
+        labels = {"reminders_enabled": "Enviar lembretes automáticos por email"}
 
-    def clean_reminder_days_before(self):
-        days = self.cleaned_data["reminder_days_before"]
-        if days < 0 or days > 30:
-            raise ValidationError("Escolha um intervalo entre 0 e 30 dias.")
-        return days
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and not self.initial.get("reminder_offsets"):
+            self.initial["reminder_offsets"] = [
+                str(offset) for offset in self.instance.effective_reminder_offsets
+            ]
+        if self.instance and self.instance.pk and not self.instance.reminder_offsets:
+            self.initial["reminder_offsets"] = [
+                str(offset) for offset in self.instance.effective_reminder_offsets
+            ]
+
+    def clean_reminder_offsets(self):
+        offsets = sorted({int(value) for value in self.cleaned_data["reminder_offsets"]}, reverse=True)
+        if self.cleaned_data.get("reminders_enabled") and not offsets:
+            raise ValidationError("Escolha ao menos um momento de envio.")
+        return offsets
+
+    def save(self, commit=True):
+        school = super().save(commit=False)
+        school.reminder_offsets = self.cleaned_data["reminder_offsets"]
+        if school.reminder_offsets:
+            school.reminder_days_before = max(school.reminder_offsets)
+        if commit:
+            school.save()
+        return school
 
 
 class SchoolReviewForm(forms.Form):

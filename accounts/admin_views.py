@@ -3,16 +3,15 @@ from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core import signing
-from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
 from .evaluation_metrics import coordinator_metrics, school_general_metrics
+from .email_notifications import send_once
 from .forms import SchoolDeleteForm, SchoolReviewForm
 from .models import EvaluationPeriod, School, Subject, TeacherEvaluation
 from .utils import log_event
@@ -161,6 +160,37 @@ def admin_school_demo_view(request, school_id):
 
 
 @login_required
+def admin_demo_accounts_view(request):
+    admin = _require_admin(request)
+    if request.session.get(DEMO_ADMIN_KEY) and request.user.pk != admin.pk:
+        login(request, admin)
+        request.session[DEMO_ADMIN_KEY] = admin.pk
+        request.session.pop(DEMO_USER_KEY, None)
+        request.session[DEMO_SELECTION_KEY] = True
+
+    schools = list(School.objects.filter(deleted_at__isnull=True).order_by("name"))
+    members = list(
+        User.objects.filter(
+            school__deleted_at__isnull=True,
+            role__in=[role for role, _label in DEMO_ROLE_GROUPS],
+        )
+        .select_related("school")
+        .order_by("school__name", "role", "first_name", "last_name", "email")
+    )
+    groups = [
+        {"role": role, "label": label, "members": [person for person in members if person.role == role]}
+        for role, label in DEMO_ROLE_GROUPS
+    ]
+    return render(request, "accounts/admin_demo_accounts.html", {
+        "groups": groups,
+        "school_count": len(schools),
+        "member_count": len(members),
+        "demo_account_selection": request.session.get(DEMO_SELECTION_KEY, False),
+        **_demo_state(request),
+    })
+
+
+@login_required
 def admin_registrations_view(request):
     _require_admin(request)
     pending_schools = list(
@@ -220,21 +250,29 @@ def admin_school_approve_view(request, school_id):
         path = reverse("accounts:confirm_school_email", args=[token])
         base = getattr(settings, "PUBLIC_BASE_URL", "").rstrip("/")
         link = f"{base}{path}" if base else request.build_absolute_uri(path)
-        subject = "Escola aprovada: confirme seu email na TRILHA"
-        body = (f"Olá {creator.first_name},\n\nA escola {school.name} foi aprovada. Para confirmar seu email e liberar o primeiro acesso à TRILHA, abra este link:\n{link}\n\nO link expira em 3 dias. Se não solicitou este cadastro, ignore esta mensagem.")
-        message = EmailMultiAlternatives(subject, body, settings.DEFAULT_FROM_EMAIL, [creator.email], headers={"X-Trilha-Email-Type": "school-approval-confirmation"})
-        message.attach_alternative(
-            render_to_string("accounts/email_school_approval_confirmation.html", {
-                "first_name": creator.first_name,
-                "school_name": school.name,
-                "link": link,
-            }),
-            "text/html",
+        delivered = send_once(
+            user=creator,
+            kind="school_approved",
+            target_type="school",
+            target_id=school.pk,
+            subject="Escola aprovada: confirme seu email na TRILHA",
+            heading="Confirme seu email",
+            detail=(
+                f"A escola {school.name} foi aprovada. Confirme que este endereço pertence a você "
+                "para liberar o primeiro acesso à TRILHA. O link expira em 3 dias."
+            ),
+            link=link,
+            cta_label="Confirmar meu email",
+            eyebrow="ESCOLA APROVADA",
+            footer=(
+                "Se você não solicitou este cadastro, ignore esta mensagem. "
+                "Nenhuma senha será pedida por email."
+            ),
+            require_verified=False,
+            require_school=False,
+            force=was_approved,
+            email_type="school-approval-confirmation",
         )
-        try:
-            delivered = bool(message.send(fail_silently=False))
-        except Exception:
-            delivered = False
         log_event("school_approval_email_sent", actor=admin, object_type="user", object_id=creator.pk, result="success" if delivered else "failed")
     if delivered:
         messages.success(request, f"A escola {school.name} foi aprovada. Enviamos à coordenação criadora o link para confirmar o email.")
@@ -258,10 +296,36 @@ def admin_school_reject_view(request, school_id):
         school.is_active = False
         school.review_note = note
         school.save(update_fields=["approval_status", "is_active", "review_note"])
+        creators = list(
+            User.objects.filter(school=school, role=User.Role.COORDINATOR)
+            .select_related("school")
+        )
         User.objects.filter(
             school=school, role=User.Role.COORDINATOR, status=User.Status.PENDING
         ).update(status=User.Status.DISABLED, is_active=False)
         log_event("school_rejected", actor=admin, object_type="school", object_id=school.pk)
+    for creator in creators:
+        detail = f"O cadastro da escola {school.name} não foi aprovado nesta análise."
+        if note:
+            detail += f" Observação da administração: {note}"
+        send_once(
+            user=creator,
+            kind="school_rejected",
+            target_type="school",
+            target_id=school.pk,
+            subject="Cadastro de escola não aprovado na TRILHA",
+            heading="Cadastro não aprovado",
+            detail=detail,
+            route_name="home",
+            cta_label="Conhecer a TRILHA",
+            eyebrow="CADASTRO RECUSADO",
+            footer=(
+                "Este é um aviso automático sobre a análise do cadastro. "
+                "Se precisar de mais informações, responda à administração da TRILHA."
+            ),
+            allow_inactive=True,
+            email_type="school-rejection",
+        )
     messages.success(request, f"O cadastro de {school.name} foi recusado. A observação fica registrada.")
     return redirect("accounts:admin_registrations")
 

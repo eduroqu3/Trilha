@@ -12,25 +12,55 @@ from .models import EmailDelivery
 logger = logging.getLogger("accounts.email")
 
 
-def _eligible(user):
-    return bool(
-        user and user.is_active and user.status == user.Status.ACTIVE
-        and user.email_verified and user.school_id and user.school.is_active
-    )
-
-
-def send_once(*, user, kind, target_type, target_id, subject, route_name, heading=None, detail=None):
-    """Send one short, non-sensitive notification per user and event."""
-    if not _eligible(user):
+def _can_receive(user, *, require_verified, require_school, allow_inactive):
+    if not user or not user.email:
         return False
-    base_url = getattr(settings, "PUBLIC_BASE_URL", "").rstrip("/")
-    path = reverse(route_name)
-    link = f"{base_url}{path}" if base_url else path
+    if allow_inactive:
+        return True
+    if not user.is_active or user.status != user.Status.ACTIVE:
+        return False
+    if require_verified and not user.email_verified:
+        return False
+    if require_school and (not user.school_id or not user.school.is_active):
+        return False
+    return True
+
+
+def send_once(
+    *, user, kind, target_type, target_id, subject, route_name=None, heading=None,
+    detail=None, link=None, cta_label=None, eyebrow=None, footer=None,
+    require_verified=True, require_school=True, allow_inactive=False, force=False,
+    email_type="notification",
+):
+    """Envia uma notificação curta por pessoa e evento, registrando o estado.
+
+    Entregas já enviadas não são repetidas. Entregas que falharam ficam
+    registradas e podem ser tentadas novamente na próxima execução.
+
+    Cadastros e revisões de escola usam as exceções de elegibilidade para
+    alcançar a coordenação antes da confirmação de email ou depois de uma
+    recusa, sempre com uma entrega registrada por evento.
+    """
+    if not _can_receive(
+        user, require_verified=require_verified, require_school=require_school,
+        allow_inactive=allow_inactive,
+    ):
+        return False
+    if not link:
+        base_url = getattr(settings, "PUBLIC_BASE_URL", "").rstrip("/")
+        path = reverse(route_name)
+        link = f"{base_url}{path}" if base_url else path
     context = {
         "subject": subject,
         "heading": heading or subject,
         "detail": detail or "Há uma nova atualização disponível na sua área interna.",
         "link": link,
+        "cta_label": cta_label or "Abrir a TRILHA",
+        "eyebrow": eyebrow or "LEMBRETE",
+        "footer": footer or (
+            "Você recebeu este lembrete porque participa da TRILHA. "
+            "Nenhuma ação é necessária se o assunto já estiver resolvido."
+        ),
         "first_name": user.first_name or "",
         "school_name": user.school.name if user.school_id else "",
         "kind": kind,
@@ -40,7 +70,7 @@ def send_once(*, user, kind, target_type, target_id, subject, route_name, headin
         body=render_to_string("accounts/email_notification.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[user.email],
-        headers={"X-Trilha-Email-Type": "notification"},
+        headers={"X-Trilha-Email-Type": email_type},
     )
     message.attach_alternative(
         render_to_string("accounts/email_notification.html", context), "text/html"
@@ -53,21 +83,33 @@ def send_once(*, user, kind, target_type, target_id, subject, route_name, headin
                 target_type=target_type,
                 target_id=str(target_id),
             )
+            if not force and not created and delivery.status == EmailDelivery.Status.SENT:
+                return False
+            delivery.status = EmailDelivery.Status.PENDING
+            delivery.last_attempt_at = timezone.now()
+            delivery.save(update_fields=["status", "last_attempt_at"])
     except IntegrityError:
-        return False
-    if not created:
         return False
 
     try:
         sent = message.send(fail_silently=False)
-    except Exception:
-        delivery.delete()
+    except Exception as error:
+        delivery.status = EmailDelivery.Status.FAILED
+        delivery.error_message = str(error)[:200]
+        delivery.last_attempt_at = timezone.now()
+        delivery.save(update_fields=["status", "error_message", "last_attempt_at"])
         logger.exception("email_delivery type=%s result=failed", kind)
         return False
     if not sent:
-        delivery.delete()
+        delivery.status = EmailDelivery.Status.FAILED
+        delivery.error_message = "O serviço de email não confirmou o envio."
+        delivery.last_attempt_at = timezone.now()
+        delivery.save(update_fields=["status", "error_message", "last_attempt_at"])
         return False
+    delivery.status = EmailDelivery.Status.SENT
+    delivery.error_message = ""
     delivery.sent_at = timezone.now()
-    delivery.save(update_fields=["sent_at"])
+    delivery.last_attempt_at = delivery.sent_at
+    delivery.save(update_fields=["status", "error_message", "sent_at", "last_attempt_at"])
     logger.info("email_delivery type=%s result=success", kind)
     return True

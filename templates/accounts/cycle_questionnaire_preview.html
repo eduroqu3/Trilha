@@ -1,0 +1,40 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Prévia do questionário — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:cycles' %}">Ciclos</a><span aria-hidden="true">/</span><a href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">{{ period.name }}</a><span aria-hidden="true">/</span><span aria-current="page">Prévia do questionário</span></nav>{% endblock %}
+{% block eyebrow %}PRÉVIA DO QUESTIONÁRIO{% endblock %}
+{% block heading %}Como o aluno verá{% endblock %}
+{% block intro %}{{ period.name }} · {{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}{% endblock %}
+{% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">Voltar ao assistente</a>{% endblock %}
+{% block page_context %}<p class="page-context">Esta prévia não registra respostas. A escala e as instruções são as mesmas exibidas ao aluno.</p>{% endblock %}
+{% block card %}
+<section class="panel-card questionnaire-card" aria-labelledby="preview-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">QUESTIONÁRIO DO CICLO</p>
+      <h2 id="preview-title">Sua experiência nas aulas</h2>
+      <p class="card-sub">{{ period.questionnaire_instructions }}</p>
+    </div>
+  </div>
+  <div class="questionnaire-form">
+    {% for question in questions %}
+      <fieldset class="evaluation-field">
+        <legend>{{ question.text }}</legend>
+        <div class="scale-options">
+          <label class="scale-option"><input type="radio" disabled><span>1 — Discordo</span></label>
+          <label class="scale-option"><input type="radio" disabled><span>2</span></label>
+          <label class="scale-option"><input type="radio" disabled><span>3</span></label>
+          <label class="scale-option"><input type="radio" disabled><span>4</span></label>
+          <label class="scale-option"><input type="radio" disabled><span>5 — Concordo</span></label>
+          <label class="scale-option scale-option-na"><input type="radio" disabled><span>Não se aplica</span></label>
+        </div>
+      </fieldset>
+    {% endfor %}
+    <div class="text-question">
+      <label>Comentário opcional</label>
+      <p class="form-help">Até 1.200 caracteres, revisado antes de qualquer exibição.</p>
+      <textarea rows="4" disabled placeholder="O aluno pode escrever um comentário anônimo."></textarea>
+    </div>
+    <p class="threshold-note">Resultados só são divulgados com cinco respostas ou mais por recorte. Nenhuma resposta individual é identificável.</p>
+  </div>
+</section>
+{% endblock %}

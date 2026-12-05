@@ -14,9 +14,13 @@
     </div>
   </div>
   {% if pending_schools %}
-    <ul class="data-list">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar cadastros pendentes</span><input class="filter-input" type="search" placeholder="Escola, coordenação ou email" aria-label="Pesquisar cadastros pendentes" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar cadastros</span><select data-list-sort aria-label="Ordenar cadastros pendentes"><option value="asc">Escola (A a Z)</option><option value="desc">Escola (Z a A)</option></select></label>
+    </div>
+    <ul class="data-list" data-paginated-list data-page-size="8" data-empty-text="Nenhum cadastro corresponde à pesquisa." id="pending-school-list" data-item-label="cadastros" data-item-label-one="cadastro">
       {% for school in pending_schools %}
-        <li>
+        <li data-list-item data-sort-value="{{ school.name }}" data-filter-value="{{ school.name }} {{ school.created_by.get_full_name|default:school.created_by.email }} {{ school.created_by.email }}">
           <span class="data-main">
             <strong>{{ school.name }}</strong>
             <small>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }} · {{ school.created_by.email }}{% else %}Sem responsável{% endif %} · criada em {{ school.created_at|date:"d/m/Y" }} · {{ school.coordinator_count }} coordenação</small>
@@ -29,6 +33,7 @@
         </li>
       {% endfor %}
     </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de cadastros pendentes" aria-controls="pending-school-list" hidden><button type="button" data-page-previous aria-label="Página anterior de cadastros"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de cadastros"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <p class="empty-state">Nenhum cadastro aguardando análise.</p>
   {% endif %}

@@ -16,7 +16,7 @@
   <form method="post" novalidate class="form-narrow">{% csrf_token %}
     {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}{% if field.name == 'role' and request.user.role == 'teacher' %}<input type="hidden" name="role" value="student">{% else %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endif %}{% endfor %}
-    <button class="button button-primary" type="submit">Enviar convite <span aria-hidden="true">↗</span></button>
+    <button class="button button-primary" type="submit">Enviar convite</button>
   </form>
 </section>
 {% endblock %}

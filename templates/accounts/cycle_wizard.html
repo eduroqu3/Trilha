@@ -1,0 +1,258 @@
+{% extends "accounts/internal_base.html" %}
+{% load static %}
+{% block title %}{% if is_new %}Novo ciclo{% else %}{{ period.name }}{% endif %} — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/user-filter.js' %}" defer></script>{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:cycles' %}">Ciclos</a><span aria-hidden="true">/</span><span aria-current="page">{% if is_new %}Novo ciclo{% else %}{{ period.name }}{% endif %}</span></nav>{% endblock %}
+{% block eyebrow %}CICLO DE ESCUTA{% endblock %}
+{% block heading %}{% if is_new %}Novo ciclo{% else %}{{ period.name }}{% endif %}{% endblock %}
+{% block intro %}Configure o ciclo em quatro etapas. Ele só aparece para os alunos depois de ativado.{% endblock %}
+{% block page_context %}
+<div class="context-row">
+  <span class="context-chip"><span>Situação</span>{{ period_status.label }}</span>
+  {% if period %}<span class="context-chip"><span>Período</span>{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</span>{% endif %}
+</div>
+{% endblock %}
+{% block page_actions %}{% if period %}<a class="button button-secondary" href="{% url 'accounts:cycle_detail' period.pk %}">Ver ciclo</a>{% endif %}{% endblock %}
+{% block card %}
+<div class="wizard-layout">
+  <nav class="wizard-steps" aria-label="Etapas do ciclo">
+    <p class="wizard-steps-title">Etapas do ciclo</p>
+    <ol>
+      {% for state in step_state %}
+        <li class="wizard-step{% if state.current %} is-current{% endif %}{% if state.complete %} is-complete{% endif %}">
+          {% if period and not is_new %}
+            <a href="{% url 'accounts:cycle_wizard' period.pk state.key %}"{% if state.current %} aria-current="step"{% endif %}>
+              <span class="wizard-step-number">{{ forloop.counter }}</span>
+              <span class="wizard-step-copy">
+                <span class="wizard-step-label">{{ state.label }}{% if state.complete and not state.current %}<svg class="wizard-step-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7"/></svg>{% endif %}</span>
+                <small>{{ state.detail }}</small>
+              </span>
+            </a>
+          {% else %}
+            <span class="wizard-step-static">
+              <span class="wizard-step-number">{{ forloop.counter }}</span>
+              <span class="wizard-step-copy"><span class="wizard-step-label">{{ state.label }}</span><small>{{ state.detail }}</small></span>
+            </span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </nav>
+
+  <div class="wizard-content">
+    {% if validation.errors and step == "revisao" %}
+      <div class="inline-note notice-warning" role="alert">
+        <strong>O ciclo ainda não pode ser ativado.</strong>
+        <ul>{% for error in validation.errors %}<li>{{ error }}</li>{% endfor %}{% if not participants %}<li>Inclua ao menos um vínculo participante.</li>{% endif %}</ul>
+      </div>
+    {% endif %}
+
+    {% if step == "dados" %}
+      <section class="panel-card" aria-labelledby="wizard-data-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ETAPA 1 DE 4</p>
+            <h2 id="wizard-data-title">Dados e período</h2>
+            <p class="card-sub">Dê um nome reconhecível ao ciclo e defina quando os alunos poderão responder.</p>
+          </div>
+        </div>
+        <form method="post" novalidate class="form-narrow">{% csrf_token %}
+          {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+          {% for field in form %}
+            <div class="form-field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<p class="form-help">{{ field.help_text }}</p>{% endif %}
+              {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+          {% endfor %}
+          <div class="wizard-form-actions">
+            <button class="button button-primary" type="submit">Salvar e continuar</button>
+            <a class="button button-secondary" href="{% if period %}{% url 'accounts:cycle_detail' period.pk %}{% else %}{% url 'accounts:cycles' %}{% endif %}">Cancelar</a>
+          </div>
+        </form>
+      </section>
+
+    {% elif step == "questionario" %}
+      <section class="panel-card" aria-labelledby="wizard-questionnaire-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ETAPA 2 DE 4</p>
+            <h2 id="wizard-questionnaire-title">Questionário deste ciclo</h2>
+            <p class="card-sub">Escolha entre três e oito perguntas do catálogo curado da TRILHA. A pergunta geral compõe o indicador da escola.</p>
+          </div>
+          <a class="button button-secondary button-compact" href="{% url 'accounts:cycle_questionnaire_preview' period.pk %}" target="_blank" rel="noopener">Pré-visualizar<svg class="icon-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a>
+        </div>
+        {% if questionnaire_locked %}
+          <div class="inline-note" role="status"><strong>Questionário preservado.</strong> Este ciclo já foi aplicado ou está em andamento. As perguntas permanecem como foram respondidas para manter o histórico comparável.</div>
+        {% endif %}
+        <div class="wizard-summary" aria-label="Resumo do questionário">
+          <div class="wizard-summary-item"><span>Perguntas selecionadas</span><strong>{{ validation.count }} de {{ catalog_rows|length }}</strong></div>
+          <div class="wizard-summary-item"><span>Situação do questionário</span><strong class="{% if validation.valid %}is-ok{% else %}is-pending{% endif %}">{% if validation.valid %}Válido para ativar{% else %}Ajustes pendentes{% endif %}</strong></div>
+          <p class="wizard-summary-note">A sequência abaixo segue a posição informada em cada pergunta. Use a prévia para conferir exatamente o que o aluno verá.</p>
+        </div>
+        <form method="post" novalidate>{% csrf_token %}
+          {% if form.questions.errors %}<div class="form-errors" role="alert">{{ form.questions.errors }}</div>{% endif %}
+          <fieldset class="catalog-fieldset"{% if questionnaire_locked %} disabled{% endif %}>
+            <legend class="sr-only">Perguntas do catálogo</legend>
+            <div class="list-toolbar collection-list-controls" data-list-controls>
+              <label class="search-field"><span class="sr-only">Pesquisar pergunta</span><input class="filter-input" type="search" placeholder="Pesquisar pergunta" aria-label="Pesquisar perguntas do catálogo" data-list-search></label>
+              <span class="list-count">{{ validation.count }} de {{ catalog_rows|length }} selecionadas</span>
+            </div>
+            <ul class="catalog-list" data-question-list data-paginated-list data-page-size="8" data-item-label="perguntas" data-empty-text="Nenhuma pergunta corresponde à pesquisa." id="cycle-question-list">
+              {% for row in catalog_rows %}
+                <li class="catalog-row" data-list-item data-sort-value="{{ row.order|stringformat:'04d' }}" data-filter-value="{{ row.question.text }} {{ row.question.key }}">
+                  <label class="check-line">
+                    <input type="checkbox" name="questions" value="{{ row.question.pk }}"{% if row.selected %} checked{% endif %}>
+                    <span>{{ row.question.text }}</span>
+                  </label>
+                  <div class="catalog-meta">
+                    {% if row.question.is_general %}<span class="status-pill is-open">Indicador geral</span>{% endif %}
+                    {% if not row.question.is_active %}<span class="status-pill status-closed">Inativa no catálogo</span>{% endif %}
+                    <label class="order-field">Posição <input type="number" min="1" max="99" name="ordem_{{ row.question.pk }}" value="{{ row.rank|default:row.position }}" inputmode="numeric" aria-label="Posição de {{ row.question.text }} no questionário"></label>
+                  </div>
+                </li>
+              {% empty %}
+                <li class="empty-state">O catálogo ainda não tem perguntas. Fale com a administração da TRILHA.</li>
+              {% endfor %}
+            </ul>
+            <nav class="list-pagination" data-list-pagination aria-label="Paginação de perguntas do catálogo" aria-controls="cycle-question-list" hidden><button type="button" data-page-previous aria-label="Página anterior de perguntas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de perguntas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+          </fieldset>
+          <p class="threshold-note">Mínimo de 3 perguntas, incluindo a pergunta geral. Alterações só são permitidas antes de o ciclo começar a receber respostas.</p>
+          <div class="wizard-form-actions">
+            <button class="button button-primary" type="submit"{% if questionnaire_locked %} disabled{% endif %}>Salvar e continuar</button>
+            <a class="button button-secondary" href="{% url 'accounts:cycle_wizard' period.pk 'dados' %}">Voltar</a>
+          </div>
+        </form>
+      </section>
+
+    {% elif step == "vinculos" %}
+      <section class="panel-card" aria-labelledby="wizard-participants-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ETAPA 3 DE 4</p>
+            <h2 id="wizard-participants-title">Vínculos participantes</h2>
+            <p class="card-sub">Cada vínculo é uma combinação de professor, disciplina e turma. Inclusões não duplicam vínculos já presentes.</p>
+          </div>
+          <span class="status-pill is-open">{{ participant_count }} {% if participant_count == 1 %}vínculo{% else %}vínculos{% endif %}</span>
+        </div>
+        {% if participants_locked %}
+          <div class="inline-note" role="status"><strong>Participantes preservados.</strong> O ciclo já começou ou recebeu respostas; para manter o histórico, os vínculos não podem mais ser alterados.</div>
+        {% else %}
+          <div class="wizard-actions">
+            <button class="button button-primary button-compact" type="button" data-modal-open="modal-manual">Escolher vínculos</button>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add_school"><button class="button button-secondary button-compact" type="submit" data-confirm="Incluir todos os vínculos elegíveis da escola neste ciclo?">Escola toda</button></form>
+            <button class="button button-secondary button-compact" type="button" data-modal-open="modal-professor">Por professor</button>
+            <button class="button button-secondary button-compact" type="button" data-modal-open="modal-disciplina">Por disciplina</button>
+            <button class="button button-secondary button-compact" type="button" data-modal-open="modal-turma">Por turma</button>
+          </div>
+        {% endif %}
+
+        <div class="participant-summary">
+          {% for group in participants %}
+            <article class="participant-group">
+              <div class="participant-group-head">
+                <h3>{{ group.classroom.name }}</h3>
+                <span class="response-count">{{ group.evaluation_count }} {% if group.evaluation_count == 1 %}vínculo{% else %}vínculos{% endif %}</span>
+              </div>
+              <ul class="data-list">
+                {% for evaluation in group.items %}
+                  <li class="data-row">
+                    <div class="data-main">
+                      <strong>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</strong>
+                      <small>{{ evaluation.teaching_assignment.subject.name }}</small>
+                    </div>
+                    <div class="data-meta"><span class="response-count">{{ evaluation.answer_sheets.count }} {% if evaluation.answer_sheets.count == 1 %}resposta{% else %}respostas{% endif %}</span></div>
+                    {% if not participants_locked %}
+                      <div class="data-actions">
+                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="evaluation_id" value="{{ evaluation.pk }}"><button class="text-button danger-button" type="submit"{% if evaluation.answer_sheets.exists %} disabled title="Vínculo com respostas é preservado"{% endif %}>Remover</button></form>
+                      </div>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </article>
+          {% empty %}
+            <p class="empty-state">Nenhum participante ainda. Use uma das opções acima para montar o ciclo.</p>
+          {% endfor %}
+        </div>
+        <div class="wizard-form-actions">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="continue"><button class="button button-primary" type="submit">Continuar para revisão</button></form>
+          <a class="button button-secondary" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">Voltar</a>
+        </div>
+      </section>
+
+      {% if not participants_locked %}
+        <dialog class="app-dialog" id="modal-manual" aria-labelledby="manual-title">
+          <div class="dialog-head"><p class="result-kicker">INCLUIR VÍNCULOS</p><h2 id="manual-title">Escolher vínculos</h2><p class="card-sub">{{ new_assignments|length }} {% if new_assignments|length == 1 %}vínculo elegível fora{% else %}vínculos elegíveis fora{% endif %} do ciclo.</p></div>
+          <form method="post">
+            {% csrf_token %}<input type="hidden" name="action" value="add_manual">
+            <div class="list-toolbar"><label class="search-field"><span class="sr-only">Pesquisar vínculo</span><input class="filter-input" type="search" placeholder="Pesquisar professor, turma ou disciplina" data-filter-input data-filter-target="[data-assignment-list] [data-filter-value]"></label></div>
+            <ul class="assignment-picker" data-assignment-list>
+              {% for assignment in new_assignments %}
+                <li data-filter-value="{{ assignment.teacher.get_full_name }} {{ assignment.teacher.email }} {{ assignment.classroom.name }} {{ assignment.subject.name }}">
+                  <label class="check-line"><input type="checkbox" name="assignments" value="{{ assignment.pk }}"><span>{{ assignment.classroom.name }} · {{ assignment.subject.name }}<small>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }}</small></span></label>
+                </li>
+              {% empty %}
+                <li class="empty-state">Todos os vínculos elegíveis já participam deste ciclo.</li>
+              {% endfor %}
+            </ul>
+            <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Incluir selecionados</button></div>
+          </form>
+        </dialog>
+
+        {% include "accounts/_participant_group_dialog.html" with modal_id="modal-professor" mode="professor" title="Incluir por professor" groups=teacher_groups %}
+        {% include "accounts/_participant_group_dialog.html" with modal_id="modal-disciplina" mode="disciplina" title="Incluir por disciplina" groups=subject_groups %}
+        {% include "accounts/_participant_group_dialog.html" with modal_id="modal-turma" mode="turma" title="Incluir por turma" groups=classroom_groups %}
+      {% endif %}
+
+    {% else %}
+      <section class="panel-card" aria-labelledby="wizard-review-title">
+        <div class="card-head">
+          <div class="card-head-copy">
+            <p class="result-kicker">ETAPA 4 DE 4</p>
+            <h2 id="wizard-review-title">Revisão final</h2>
+            <p class="card-sub">Confira o que será aplicado. Ativar torna o ciclo visível para os alunos das turmas participantes.</p>
+          </div>
+        </div>
+        <div class="review-grid">
+          <article class="review-card">
+            <span class="result-kicker">DADOS</span>
+            <h3>{{ period.name }}</h3>
+            <p>{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}</p>
+            <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'dados' %}">Editar dados</a>
+          </article>
+          <article class="review-card">
+            <span class="result-kicker">QUESTIONÁRIO</span>
+            <h3>{{ validation.count }} {% if validation.count == 1 %}pergunta{% else %}perguntas{% endif %}</h3>
+            <p>{% if validation.valid %}Questionário válido, com pergunta geral.{% else %}Ajustes necessários antes de ativar.{% endif %}</p>
+            <ol class="review-question-list">
+              {% for item in selection %}<li><span>{{ item.question.text }}</span>{% if item.question.is_general %}<span class="status-pill is-open">Geral</span>{% endif %}</li>{% endfor %}
+            </ol>
+            <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">Revisar questionário</a>
+          </article>
+          <article class="review-card">
+            <span class="result-kicker">PARTICIPANTES</span>
+            <h3>{{ participants|length }} {% if participants|length == 1 %}turma{% else %}turmas{% endif %}</h3>
+            <p>{% if participant_count %}{{ participant_count }} {% if participant_count == 1 %}vínculo de ensino{% else %}vínculos de ensino{% endif %}. Os alunos dessas turmas poderão responder.{% else %}Nenhum vínculo incluído.{% endif %}</p>
+            <ul class="review-classroom-list">
+              {% for group in participants %}<li><span>{{ group.classroom.name }}</span><small>{{ group.evaluation_count }} {% if group.evaluation_count == 1 %}vínculo{% else %}vínculos{% endif %}</small></li>{% endfor %}
+            </ul>
+            <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'vinculos' %}">Revisar participantes</a>
+          </article>
+        </div>
+        {% if validation.warnings %}<div class="inline-note" role="status">{% for warning in validation.warnings %}<p>{{ warning }}</p>{% endfor %}</div>{% endif %}
+        <div class="wizard-form-actions">
+          {% if period.is_published %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft"><button class="button button-secondary" type="submit"{% if period.has_started %} disabled title="Ciclo já iniciado"{% endif %}>Voltar a rascunho</button></form>
+            <a class="button button-primary" href="{% url 'accounts:cycle_detail' period.pk %}">Ver ciclo ativo<svg class="icon-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a>
+          {% else %}
+            <form method="post" data-confirm="Ativar o ciclo {{ period.name }}? Ele passará a aparecer para os alunos das turmas participantes.">{% csrf_token %}<input type="hidden" name="action" value="activate"><button class="button button-primary" type="submit">Ativar ciclo</button></form>
+            <a class="button button-secondary" href="{% url 'accounts:cycles' %}">Voltar aos ciclos</a>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

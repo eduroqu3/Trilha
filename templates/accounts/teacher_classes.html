@@ -1,0 +1,118 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Turmas e alunos — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:dashboard' %}">Painel</a><span aria-hidden="true">/</span><span aria-current="page">Turmas e alunos</span></nav>{% endblock %}
+{% block eyebrow %}MINHAS TURMAS{% endblock %}
+{% block heading %}Turmas e alunos{% endblock %}
+{% block intro %}Acompanhe as turmas sob sua responsabilidade e a situação de acesso de cada aluno.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:invite' %}">Incluir aluno</a>{% endblock %}
+{% block card %}
+<div class="metric-grid metric-grid-3">
+  <article class="metric-card"><span>Turmas</span><strong>{{ classes|length }}</strong><small>com vínculo de ensino ativo</small></article>
+  <article class="metric-card"><span>Alunos</span><strong>{{ student_count }}</strong><small>matrículas nas suas turmas</small></article>
+  <article class="metric-card"><span>Convites pendentes</span><strong>{{ pending_invitations|length }}</strong><small>aguardando aceite</small></article>
+</div>
+
+<section class="panel-card" aria-labelledby="teacher-classes-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">TURMAS E DISCIPLINAS</p>
+      <h2 id="teacher-classes-title">Suas turmas</h2>
+      <p class="card-sub">Cada turma pode reunir mais de uma disciplina sob sua responsabilidade. Abra a lista para ver os alunos e a situação de acesso.</p>
+    </div>
+  </div>
+  {% if classes %}
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar turmas</span><input class="filter-input" type="search" placeholder="Turma, ano letivo ou disciplina" aria-label="Pesquisar turmas" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar turmas</span><select data-list-sort aria-label="Ordenar turmas"><option value="asc">Turma (A a Z)</option><option value="desc">Turma (Z a A)</option></select></label>
+    </div>
+    <div class="class-card-grid" data-paginated-list data-page-size="6" data-empty-text="Nenhuma turma corresponde à pesquisa." id="teacher-class-list" data-item-label="turmas" data-item-label-one="turma">
+      {% for item in classes %}
+        <article class="class-card" data-list-item data-sort-value="{{ item.classroom.name }}" data-filter-value="{{ item.classroom.name }} {{ item.classroom.academic_year }} {% for subject in item.subjects %}{{ subject.name }} {% endfor %}">
+          <div class="class-card-head">
+            <div>
+              <h3>{{ item.classroom.name }}</h3>
+              <p>{{ item.classroom.academic_year }} · {% for subject in item.subjects %}{{ subject.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+            </div>
+            <span class="count-badge">{{ item.students|length }} aluno{{ item.students|length|pluralize }}</span>
+          </div>
+          <div class="workspace-actions">
+            <button class="button button-secondary button-compact" type="button" data-modal-open="class-{{ item.classroom.pk }}">Ver alunos</button>
+            <a class="button button-secondary button-compact" href="{% url 'accounts:invite' %}">Incluir aluno</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de turmas" aria-controls="teacher-class-list" hidden><button type="button" data-page-previous aria-label="Página anterior de turmas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de turmas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+  {% else %}
+    <p class="empty-state">Nenhuma turma ativa sob sua responsabilidade.</p>
+  {% endif %}
+</section>
+
+<section class="panel-card" aria-labelledby="teacher-invitations-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CONVITES</p>
+      <h2 id="teacher-invitations-title">Situação dos convites</h2>
+      <p class="card-sub">Os convites abaixo pertencem às suas turmas. Nenhuma resposta individual de avaliação aparece aqui.</p>
+    </div>
+  </div>
+  {% if invitations %}
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar convites recebidos</span><input class="filter-input" type="search" placeholder="Email, turma ou situação" aria-label="Pesquisar convites recebidos" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar convites</span><select data-list-sort aria-label="Ordenar convites recebidos"><option value="desc">Mais recentes</option><option value="asc">Mais antigos</option></select></label>
+    </div>
+    <div class="table-wrap table-wrap-scroll">
+      <table class="data-table is-stacked">
+        <caption class="sr-only">Convites das suas turmas e situação de aceite</caption>
+        <thead><tr><th scope="col">Pessoa</th><th scope="col">Turma</th><th scope="col">Enviado em</th><th scope="col">Situação</th></tr></thead>
+        <tbody data-paginated-list data-page-size="10" data-empty-text="Nenhum convite corresponde à pesquisa." id="teacher-invitation-list" data-item-label="convites" data-item-label-one="convite">
+          {% for invitation in invitations %}
+            <tr data-list-item data-sort-value="{{ invitation.created_at|date:'U' }}" data-filter-value="{{ invitation.email }} {{ invitation.classroom.name }} {{ invitation.status_label }}">
+              <td data-label="Pessoa"><strong>{{ invitation.email }}</strong></td>
+              <td data-label="Turma">{{ invitation.classroom.name|default:"Sem turma definida" }}</td>
+              <td data-label="Enviado em">{{ invitation.created_at|date:"d/m/Y" }}</td>
+              <td data-label="Situação"><span class="status-pill {% if invitation.status_key == 'accepted' %}is-open{% elif invitation.status_key == 'expired' %}is-expired{% else %}is-waiting{% endif %}">{{ invitation.status_label }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de convites recebidos" aria-controls="teacher-invitation-list" hidden><button type="button" data-page-previous aria-label="Página anterior de convites"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de convites"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+  {% else %}
+    <p class="empty-state">Nenhum convite enviado para suas turmas até agora.</p>
+  {% endif %}
+</section>
+
+{% for item in classes %}
+  <dialog class="app-dialog" id="class-{{ item.classroom.pk }}" aria-labelledby="class-dialog-{{ item.classroom.pk }}-title">
+    <div class="dialog-head">
+      <h2 id="class-dialog-{{ item.classroom.pk }}-title">{{ item.classroom.name }}</h2>
+      <p class="card-sub">{{ item.classroom.academic_year }} · {{ item.students|length }} aluno{{ item.students|length|pluralize }} matriculado{{ item.students|length|pluralize }}.</p>
+    </div>
+    <div class="dialog-body">
+      {% if item.students %}
+        <div class="table-wrap table-wrap-scroll">
+          <table class="data-table is-stacked">
+            <caption class="sr-only">Alunos da turma {{ item.classroom.name }}</caption>
+            <thead><tr><th scope="col">Aluno</th><th scope="col">Situação</th></tr></thead>
+            <tbody>
+              {% for row in item.students %}
+                <tr>
+                  <td data-label="Aluno"><strong>{{ row.student.get_full_name|default:row.student.email }}</strong><br><small>{{ row.student.email }}</small></td>
+                  <td data-label="Situação"><span class="status-pill {% if row.status_key == 'active' %}is-open{% elif row.status_key == 'pending' %}is-waiting{% else %}status-closed{% endif %}">{{ row.status_label }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-state">Nenhum aluno matriculado nesta turma.</p>
+      {% endif %}
+      <div class="dialog-actions">
+        <a class="button button-primary" href="{% url 'accounts:invite' %}">Incluir aluno</a>
+        <button class="button button-secondary" type="button" data-modal-close>Fechar</button>
+      </div>
+    </div>
+  </dialog>
+{% endfor %}
+{% endblock %}

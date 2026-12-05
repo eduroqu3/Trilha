@@ -1,15 +1,15 @@
 /* TRILHA — telas de autenticação (entrar, cadastro, senha) */
 :root {
-  --cream: #faf6ee;
-  --sand: #f0e9da;
-  --deep: #216b58;
-  --dark: #243a31;
-  --pale: #dce8d4;
-  --sage: #9dbba1;
-  --mustard: #e6a447;
-  --muted: #59685f;
-  --line: #d7d2c7;
-  --white: #fffdf8;
+  --cream: #F6EEDF;
+  --sand: #EDE2D0;
+  --deep: #1F6B56;
+  --dark: #1E3A30;
+  --pale: #DCE8D4;
+  --sage: #9DBBA1;
+  --mustard: #C99A3E;
+  --muted: #5A675E;
+  --line: #E0D9CC;
+  --white: #FFFFFF;
   --serif: "Fraunces", Georgia, serif;
   --sans: "Manrope", Arial, sans-serif;
 }
@@ -239,7 +239,7 @@
   height: clamp(42px, 5.4vh, 46px);
   padding: 0 12px;
   color: var(--dark);
-  background: var(--cream);
+  background: var(--white);
   border: 1px solid var(--line);
   border-radius: 4px;
   font: 500 13px/1.4 var(--sans);

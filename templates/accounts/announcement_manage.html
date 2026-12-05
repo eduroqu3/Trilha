@@ -1,5 +1,7 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
 {% block title %}Avisos — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}{% endblock %}
 {% block eyebrow %}COMUNICAÇÃO{% endblock %}
 {% block heading %}Avisos{% endblock %}
 {% block intro %}Publique comunicados para estudantes, turmas específicas ou pessoas selecionadas.{% endblock %}
@@ -14,10 +16,13 @@
     </div>
   </div>
   {% if announcements %}
-    <div class="scroll-list">
-      <ul class="data-list">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar avisos publicados</span><input class="filter-input" type="search" placeholder="Pesquisar por título ou público" aria-label="Pesquisar avisos publicados" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar publicações</span><select data-list-sort aria-label="Ordenar publicações"><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></select></label>
+    </div>
+      <ul class="data-list" data-paginated-list data-page-size="5" data-empty-text="Nenhum aviso corresponde à pesquisa." id="managed-announcements-list" data-item-label="avisos" data-item-label-one="aviso">
         {% for announcement in announcements %}
-          <li>
+          <li data-list-item data-sort-value="{{ announcement.published_at|date:'U' }}" data-filter-value="{{ announcement.title }} {{ announcement.get_scope_display }}">
             <span class="data-main"><strong>{{ announcement.title }}</strong><small>{{ announcement.get_scope_display }} · {{ announcement.published_at|date:"d/m/Y H:i" }}</small></span>
             <span class="data-meta"><span class="response-count">{{ announcement.read_count }} {% if announcement.read_count == 1 %}leitura{% else %}leituras{% endif %}</span></span>
             <span class="data-actions">
@@ -27,7 +32,7 @@
           </li>
         {% endfor %}
       </ul>
-    </div>
+      <nav class="list-pagination" data-list-pagination aria-label="Paginação de avisos publicados" aria-controls="managed-announcements-list" hidden><button type="button" data-page-previous aria-label="Página anterior de avisos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de avisos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <div class="empty-state empty-state-action">
       <p>Ainda não há avisos publicados. Crie o primeiro comunicado para a escola.</p>
@@ -59,7 +64,7 @@
           <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
         {% endif %}
       {% endfor %}
-      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Publicar aviso <span aria-hidden="true">↗</span></button></div>
+      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Publicar aviso</button></div>
     </form>
   </dialog>
   <script>

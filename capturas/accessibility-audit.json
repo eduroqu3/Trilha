@@ -1,0 +1,462 @@
+[
+  {
+    "page": "coordenacao-painel",
+    "kind": "estrutura",
+    "title": "Painel — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 2,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Painel"
+      },
+      {
+        "level": 2,
+        "text": "Ciclos recentes"
+      },
+      {
+        "level": 3,
+        "text": "Semestre 1"
+      },
+      {
+        "level": 3,
+        "text": "Ciclo sintético"
+      },
+      {
+        "level": 2,
+        "text": "Por onde continuar"
+      }
+    ]
+  },
+  {
+    "page": "coordenacao-painel",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 67,
+      "StaticText": 67,
+      "link": 22,
+      "strong": 14,
+      "generic": 12,
+      "listitem": 9,
+      "paragraph": 8,
+      "article": 7,
+      "heading": 5,
+      "list": 3,
+      "region": 3,
+      "DisclosureTriangle": 1
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "coordenacao-resultados",
+    "kind": "estrutura",
+    "title": "Resultados — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 3,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Resultados"
+      },
+      {
+        "level": 2,
+        "text": "Escolha o ciclo e os filtros"
+      },
+      {
+        "level": 2,
+        "text": "Média e distribuição"
+      },
+      {
+        "level": 3,
+        "text": "As explicações foram claras."
+      },
+      {
+        "level": 3,
+        "text": "As aulas foram bem organizadas."
+      },
+      {
+        "level": 3,
+        "text": "As atividades apoiaram minha aprendizagem."
+      },
+      {
+        "level": 3,
+        "text": "A comunicação sobre as atividades foi compreensível."
+      },
+      {
+        "level": 3,
+        "text": "De modo geral, minha experiência com as aulas foi positiva."
+      },
+      {
+        "level": 2,
+        "text": "Comparação com o ciclo anterior"
+      },
+      {
+        "level": 2,
+        "text": "Últimos 12 meses"
+      }
+    ]
+  },
+  {
+    "page": "coordenacao-resultados",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 111,
+      "StaticText": 107,
+      "generic": 34,
+      "option": 22,
+      "link": 19,
+      "paragraph": 17,
+      "strong": 11,
+      "heading": 10,
+      "article": 9,
+      "listitem": 9,
+      "image": 5,
+      "region": 5
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "coordenacao-lembretes",
+    "kind": "estrutura",
+    "title": "Lembretes — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 3,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [
+      {
+        "caption": "Resumo de envios de lembrete nos últimos sete dias",
+        "headers": [
+          "TIPO DE AVISO",
+          "SITUAÇÃO",
+          "TOTAL"
+        ]
+      }
+    ],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Lembretes"
+      },
+      {
+        "level": 2,
+        "text": "Momentos e horário"
+      },
+      {
+        "level": 2,
+        "text": "Datas previstas"
+      },
+      {
+        "level": 2,
+        "text": "Envios e falhas"
+      }
+    ]
+  },
+  {
+    "page": "coordenacao-lembretes",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 67,
+      "StaticText": 61,
+      "link": 14,
+      "paragraph": 14,
+      "generic": 11,
+      "option": 11,
+      "listitem": 10,
+      "LabelText": 5,
+      "checkbox": 5,
+      "heading": 4,
+      "list": 4,
+      "region": 4
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "coordenacao-usuarios",
+    "kind": "estrutura",
+    "title": "Usuários — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 4,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [
+      {
+        "caption": "Pessoas vinculadas à escola Escola Sintética",
+        "headers": [
+          "PESSOA",
+          "E-MAIL",
+          "PAPEL",
+          "STATUS",
+          "AÇÕES"
+        ]
+      }
+    ],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Usuários"
+      },
+      {
+        "level": 2,
+        "text": "Quem tem acesso\n14"
+      },
+      {
+        "level": 2,
+        "text": "Aguardando ativação\n6"
+      }
+    ]
+  },
+  {
+    "page": "coordenacao-usuarios",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 140,
+      "StaticText": 138,
+      "cell": 50,
+      "generic": 33,
+      "link": 33,
+      "button": 19,
+      "form": 15,
+      "listitem": 14,
+      "row": 11,
+      "paragraph": 9,
+      "strong": 8,
+      "columnheader": 5
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "coordenacao-painel",
+    "kind": "teclado",
+    "helpOpenedWithEnter": true,
+    "helpClosedWithEscape": true,
+    "helpFocusReturned": true
+  },
+  {
+    "page": "coordenacao-painel",
+    "kind": "teclado",
+    "firstTab": {
+      "tag": "A",
+      "cls": "skip-link",
+      "text": "Ir para o conteúdo"
+    }
+  },
+  {
+    "page": "professor-meus-resultados",
+    "kind": "estrutura",
+    "title": "Meus resultados — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 3,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [
+      {
+        "caption": "Tabela alternativa do gráfico de tendência",
+        "headers": [
+          "CICLO",
+          "MÉDIA GERAL",
+          "RESPOSTAS"
+        ]
+      }
+    ],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Meus resultados"
+      },
+      {
+        "level": 2,
+        "text": "Ciclo, turma e disciplina"
+      },
+      {
+        "level": 2,
+        "text": "Média geral e por pergunta"
+      },
+      {
+        "level": 3,
+        "text": "Turma 1 · Disciplina 1"
+      },
+      {
+        "level": 2,
+        "text": "Comparação entre ciclos"
+      }
+    ]
+  },
+  {
+    "page": "professor-meus-resultados",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 69,
+      "StaticText": 68,
+      "paragraph": 13,
+      "strong": 12,
+      "listitem": 10,
+      "generic": 9,
+      "link": 9,
+      "article": 5,
+      "heading": 5,
+      "option": 5,
+      "list": 4,
+      "region": 4
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "professor-meus-resultados",
+    "kind": "grafico",
+    "chartVisible": false,
+    "svgRole": null,
+    "svgLabel": null,
+    "hasTableAlternative": true,
+    "tableCaption": "Tabela alternativa do gráfico de tendência"
+  },
+  {
+    "page": "aluno-painel",
+    "kind": "estrutura",
+    "title": "Painel — TRILHA",
+    "lang": "pt-BR",
+    "h1Count": 1,
+    "landmarks": {
+      "header": 2,
+      "nav": 2,
+      "main": 1,
+      "footer": 0
+    },
+    "controlsWithoutName": [],
+    "inputsWithoutLabel": [],
+    "imagesWithoutAlt": [],
+    "tables": [],
+    "headings": [
+      {
+        "level": 1,
+        "text": "Painel"
+      },
+      {
+        "level": 2,
+        "text": "Avaliações abertas"
+      },
+      {
+        "level": 2,
+        "text": "Minhas turmas"
+      },
+      {
+        "level": 2,
+        "text": "Avisos da escola"
+      },
+      {
+        "level": 3,
+        "text": "sdaadsdas"
+      },
+      {
+        "level": 3,
+        "text": "dsa"
+      },
+      {
+        "level": 3,
+        "text": "adsadas"
+      },
+      {
+        "level": 2,
+        "text": "Avaliar e acompanhar"
+      }
+    ]
+  },
+  {
+    "page": "aluno-painel",
+    "kind": "arvore-acessibilidade",
+    "roles": {
+      "InlineTextBox": 78,
+      "StaticText": 78,
+      "paragraph": 19,
+      "generic": 15,
+      "link": 14,
+      "listitem": 13,
+      "strong": 12,
+      "heading": 8,
+      "list": 5,
+      "region": 5,
+      "article": 4,
+      "button": 3
+    },
+    "landmarks": [
+      "main",
+      "navigation"
+    ],
+    "controlesSemNome": []
+  },
+  {
+    "page": "aluno-painel",
+    "kind": "modal",
+    "opened": {
+      "open": true,
+      "focusInside": true,
+      "bodyLocked": true,
+      "label": "student-classes-dialog-title"
+    },
+    "afterEscape": {
+      "open": false,
+      "focusReturned": true
+    }
+  }
+]

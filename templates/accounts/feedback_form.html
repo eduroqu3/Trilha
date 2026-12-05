@@ -15,8 +15,8 @@
   <form method="post" class="feedback-form">{% csrf_token %}
     {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
     {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-    <button class="button button-primary" type="submit">Enviar devolutiva <span aria-hidden="true">↗</span></button>
+    <button class="button button-primary" type="submit">Enviar devolutiva</button>
   </form>
 </section>
-<a class="auth-link" href="{% url 'accounts:feedback_list' %}">← Cancelar e voltar</a>
+<a class="auth-link" href="{% url 'accounts:feedback_list' %}"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 3 5 8l5 5"/></svg>Cancelar e voltar</a>
 {% endblock %}

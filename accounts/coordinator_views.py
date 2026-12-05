@@ -1,4 +1,6 @@
+from datetime import datetime, time
 from io import StringIO
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -12,11 +14,47 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from .forms import EvaluationPeriodForm, EvaluationQuestionForm, SchoolReminderForm, UserEditForm
+from .cycle_config import (
+    WIZARD_STEPS,
+    WIZARD_STEP_KEYS,
+    active_catalog_questions,
+    add_assignments,
+    catalog_questions,
+    default_selection,
+    eligible_assignments,
+    group_assignments,
+    next_step,
+    participant_groups,
+    participants_are_locked,
+    participants_summary,
+    period_status,
+    period_evaluations,
+    questionnaire_is_locked,
+    questionnaire_validation,
+    questions_for_period,
+    remove_evaluation,
+    save_selection,
+    selection_queryset,
+    step_state,
+)
+from .evaluation_metrics import (
+    MINIMUM_DISCLOSURE_COUNT,
+    comparable_periods,
+    comparison_metrics,
+    coordinator_metrics,
+    equivalence_key,
+    evaluation_metrics,
+    group_metrics,
+    line_chart_series,
+    participation_metrics,
+    previous_comparable_period,
+    svg_line_chart,
+)
+from .forms import CycleDataForm, CycleQuestionnaireForm, SchoolReminderForm, UserEditForm
 from .models import (
-    AnonymousAnswer,
     AnonymousComment,
     Classroom,
+    EmailDelivery,
     EvaluationPeriod,
     EvaluationQuestion,
     Invitation,
@@ -28,7 +66,25 @@ from .utils import log_event
 
 User = get_user_model()
 
-MINIMUM_DISCLOSURE_COUNT = 5
+MINIMUM_DISCLOSURE_COUNT = MINIMUM_DISCLOSURE_COUNT
+
+RESULTS_TABS = (
+    ("visao-geral", "Visão geral"),
+    ("vinculo", "Por vínculo"),
+    ("professor", "Por professor"),
+    ("disciplina", "Por disciplina"),
+    ("turma", "Por turma"),
+    ("comparar", "Comparar ciclos"),
+)
+
+REMINDER_KIND_LABELS = {
+    "evaluation_opened": "Abertura de avaliação",
+    "evaluation_closing": "Encerramento próximo",
+    "evaluation_closing_coordinator": "Encerramento (coordenação)",
+    "feedback_reply_reminder": "Devolutiva aguardando resposta",
+    "moderation_pending": "Comentário aguardando revisão",
+    "coordinator_rating_available": "Avaliação da coordenação disponível",
+}
 
 
 def _coordinator_school(request):
@@ -40,6 +96,10 @@ def _coordinator_school(request):
 
 def _school_people(school):
     return User.objects.filter(school=school).order_by("role", "last_name", "first_name")
+
+
+def _period_status(period, today):
+    return period_status(period, today)
 
 
 @login_required
@@ -140,87 +200,6 @@ def invitation_cancel_view(request, invitation_id):
 
 
 @login_required
-def questionnaire_view(request):
-    school = _coordinator_school(request)
-    questions = EvaluationQuestion.objects.annotate(
-        answer_count=Count("answers", distinct=True)
-    ).order_by("position", "id")
-    context = {
-        "school": school,
-        "questions": questions,
-        "question_form": EvaluationQuestionForm(initial={"position": (questions.count() + 1)}),
-        "open_modal": "pergunta" if request.GET.get("nova") == "1" else "",
-    }
-    edit_id = request.GET.get("editar", "")
-    if edit_id.isdigit():
-        question = get_object_or_404(EvaluationQuestion, pk=int(edit_id))
-        context.update({
-            "open_modal": "pergunta-editar",
-            "editing_question": question,
-            "question_form": EvaluationQuestionForm(instance=question),
-        })
-    return render(request, "accounts/questionnaire.html", context)
-
-
-def _questionnaire_context(school, question_form, open_modal="", editing_question=None):
-    return {
-        "school": school,
-        "questions": EvaluationQuestion.objects.annotate(
-            answer_count=Count("answers", distinct=True)
-        ).order_by("position", "id"),
-        "question_form": question_form,
-        "open_modal": open_modal,
-        "editing_question": editing_question,
-    }
-
-
-@login_required
-def question_create_view(request):
-    school = _coordinator_school(request)
-    form = EvaluationQuestionForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        question = form.save()
-        log_event("evaluation_question_created", actor=request.user, object_type="evaluation_question", object_id=question.pk)
-        messages.success(request, "Pergunta criada.")
-        return redirect("accounts:questionnaire")
-    return render(request, "accounts/questionnaire.html", _questionnaire_context(school, form, "pergunta"))
-
-
-@login_required
-def question_edit_view(request, question_id):
-    school = _coordinator_school(request)
-    question = get_object_or_404(EvaluationQuestion, pk=question_id)
-    form = EvaluationQuestionForm(request.POST or None, instance=question)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        log_event("evaluation_question_updated", actor=request.user, object_type="evaluation_question", object_id=question.pk)
-        messages.success(request, "Pergunta atualizada.")
-        return redirect("accounts:questionnaire")
-    return render(request, "accounts/questionnaire.html", _questionnaire_context(school, form, "pergunta-editar", question))
-
-
-@login_required
-def question_toggle_view(request, question_id):
-    if request.method != "POST":
-        raise Http404
-    school = _coordinator_school(request)
-    question = get_object_or_404(EvaluationQuestion, pk=question_id)
-    question.is_active = not question.is_active
-    question.save(update_fields=["is_active"])
-    log_event("evaluation_question_status_changed", actor=request.user, object_type="evaluation_question", object_id=question.pk, result="active" if question.is_active else "inactive")
-    messages.success(request, "Pergunta reativada." if question.is_active else "Pergunta desativada. O histórico de respostas é preservado.")
-    return redirect("accounts:questionnaire")
-
-
-def _period_status(period, today):
-    if period.starts_on > today:
-        return {"key": "scheduled", "label": "Agendado"}
-    if period.ends_on < today:
-        return {"key": "closed", "label": "Encerrado"}
-    return {"key": "open", "label": "Em andamento"}
-
-
-@login_required
 def cycles_view(request):
     school = _coordinator_school(request)
     today = timezone.localdate()
@@ -228,7 +207,8 @@ def cycles_view(request):
         EvaluationPeriod.objects.filter(school=school)
         .annotate(
             evaluation_count=Count("teacher_evaluations", distinct=True),
-            response_count=Count("teacher_evaluations__answer_sheets", distinct=True),
+            answers_count=Count("teacher_evaluations__answer_sheets", distinct=True),
+            question_count=Count("question_selection", distinct=True),
         )
         .order_by("-starts_on", "-pk")
     )
@@ -238,7 +218,218 @@ def cycles_view(request):
         "school": school,
         "periods": periods,
         "today": today,
+        "published_count": sum(1 for period in periods if period.is_published),
+        "draft_count": sum(1 for period in periods if not period.is_published),
     })
+
+
+def _wizard_url(period, step):
+    return reverse("accounts:cycle_wizard", args=[period.pk, step])
+
+
+def _wizard_context(request, period, step, form=None):
+    validation = questionnaire_validation(period)
+    evaluations = period_evaluations(period)
+    selected_ids = set(evaluations.values_list("teaching_assignment_id", flat=True))
+    eligible = eligible_assignments(period.school)
+    selection = list(selection_queryset(period))
+    selected_questions = {item.question_id: item for item in selection}
+    catalog_rows = [
+        {
+            "question": question,
+            "selected": question.pk in selected_questions,
+            "position": selected_questions[question.pk].position if question.pk in selected_questions else "",
+        }
+        for question in catalog_questions()
+    ]
+    catalog_rows.sort(key=lambda row: (
+        0 if row["selected"] else 1,
+        row["position"] if row["selected"] else 0,
+        row["question"].position,
+        row["question"].pk,
+    ))
+    selected_rank = 0
+    for index, row in enumerate(catalog_rows, start=1):
+        if row["selected"]:
+            selected_rank += 1
+            row["rank"] = selected_rank
+            row["order"] = selected_rank
+        else:
+            row["rank"] = ""
+            row["order"] = len(catalog_rows) + index
+    context = {
+        "period": period,
+        "step": step,
+        "steps": WIZARD_STEPS,
+        "step_state": step_state(period, step),
+        "validation": validation,
+        "evaluations": evaluations,
+        "participants": participants_summary(period),
+        "participant_count": len(evaluations),
+        "selected_assignment_ids": selected_ids,
+        "eligible_assignments": eligible,
+        "eligible_count": eligible.count(),
+        "new_assignments": [assignment for assignment in eligible if assignment.pk not in selected_ids],
+        "selection": selection,
+        "catalog_rows": catalog_rows,
+        "catalog": catalog_questions(),
+        "active_catalog": active_catalog_questions(),
+        "questionnaire_locked": questionnaire_is_locked(period),
+        "participants_locked": participants_are_locked(period),
+        "is_draft": not period.is_published,
+        "has_responses": period.teacher_evaluations.filter(answer_sheets__isnull=False).exists(),
+        "period_status": _period_status(period, timezone.localdate()),
+        "teacher_groups": participant_groups(period.school, "professor"),
+        "subject_groups": participant_groups(period.school, "disciplina"),
+        "classroom_groups": participant_groups(period.school, "turma"),
+    }
+    if form is not None:
+        context["form"] = form
+    elif step == "dados":
+        context["form"] = CycleDataForm(instance=period)
+    elif step == "questionario":
+        context["form"] = CycleQuestionnaireForm(initial={
+            "questions": [selection.question_id for selection in context["selection"]]
+        })
+    return context
+
+
+@login_required
+def cycle_wizard_view(request, period_id=None, step="dados"):
+    school = _coordinator_school(request)
+    if step not in WIZARD_STEP_KEYS:
+        raise Http404
+    period = None
+    if period_id is not None:
+        period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
+    elif step != "dados":
+        raise Http404
+
+    if period is None:
+        form = CycleDataForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            with transaction.atomic():
+                period = form.save(commit=False)
+                period.school = school
+                period.created_by = request.user
+                period.is_published = False
+                period.save()
+                default_selection(period)
+                log_event("evaluation_period_created", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            messages.success(request, "Ciclo salvo como rascunho. Agora modele o questionário e defina os participantes.")
+            return redirect(_wizard_url(period, "questionario"))
+        return render(request, "accounts/cycle_wizard.html", {
+            "period": None,
+            "step": "dados",
+            "steps": WIZARD_STEPS,
+            "step_state": [
+                {
+                    "key": key,
+                    "label": label,
+                    "complete": False,
+                    "detail": "Aguardando o cadastro do ciclo." if key == "dados" else "Disponível após salvar os dados.",
+                    "current": key == "dados",
+                }
+                for key, label in WIZARD_STEPS
+            ],
+            "form": form,
+            "is_new": True,
+            "period_status": {"key": "draft", "label": "Rascunho"},
+            "validation": {"valid": False, "errors": [], "count": 0},
+        })
+
+    if step == "dados":
+        form = CycleDataForm(request.POST or None, instance=period)
+        if request.method == "POST" and form.is_valid():
+            form.save()
+            log_event("evaluation_period_updated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            messages.success(request, "Dados e período do ciclo atualizados.")
+            return redirect(_wizard_url(period, "questionario"))
+        return render(request, "accounts/cycle_wizard.html", _wizard_context(request, period, step, form))
+
+    if step == "questionario":
+        if request.method == "POST" and questionnaire_is_locked(period):
+            messages.error(request, "O questionário deste ciclo já foi aplicado. Para preservar o histórico, ele não pode mais ser alterado.")
+            return redirect(_wizard_url(period, "questionario"))
+        form = CycleQuestionnaireForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            order = {}
+            for question in form.cleaned_data["questions"]:
+                raw = request.POST.get(f"ordem_{question.pk}", "").strip()
+                if raw.isdigit():
+                    order[question.pk] = int(raw)
+            save_selection(period, [question.pk for question in form.cleaned_data["questions"]], order)
+            log_event("evaluation_period_questionnaire_updated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            messages.success(request, "Questionário do ciclo salvo.")
+            return redirect(_wizard_url(period, next_step(step)))
+        return render(request, "accounts/cycle_wizard.html", _wizard_context(request, period, step, form))
+
+    if step == "vinculos":
+        if request.method == "POST":
+            action = request.POST.get("action", "")
+            if action == "continue":
+                return redirect(_wizard_url(period, "revisao"))
+            if participants_are_locked(period):
+                messages.error(request, "Este ciclo já está em andamento ou possui respostas. Os participantes permanecem preservados.")
+                return redirect(_wizard_url(period, "vinculos"))
+            try:
+                if action == "add_manual":
+                    created = add_assignments(period, [int(value) for value in request.POST.getlist("assignments") if value.isdigit()])
+                elif action == "add_school":
+                    created = add_assignments(period, list(eligible_assignments(school).values_list("pk", flat=True)))
+                elif action == "add_group":
+                    mode = request.POST.get("mode", "")
+                    ids = [int(value) for value in request.POST.getlist("group_ids") if value.isdigit()]
+                    created = add_assignments(period, [assignment.pk for assignment in group_assignments(school, mode, ids)])
+                elif action == "remove":
+                    evaluation_id = request.POST.get("evaluation_id", "")
+                    if not evaluation_id.isdigit():
+                        raise ValueError("Vínculo inválido.")
+                    remove_evaluation(period, int(evaluation_id))
+                    created = 0
+                else:
+                    raise ValueError("Ação desconhecida.")
+            except ValueError as error:
+                messages.error(request, str(error))
+                return redirect(_wizard_url(period, "vinculos"))
+            if action == "remove":
+                messages.success(request, "Vínculo removido do ciclo.")
+            else:
+                messages.success(
+                    request,
+                    f"{created} vínculo(s) incluído(s)." if created else "Os vínculos escolhidos já participavam do ciclo.",
+                )
+            log_event("evaluation_period_participants_updated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            return redirect(_wizard_url(period, next_step(step) if request.POST.get("continue") else step))
+        return render(request, "accounts/cycle_wizard.html", _wizard_context(request, period, step))
+
+    # revisão final
+    validation = questionnaire_validation(period)
+    evaluation_count = period.teacher_evaluations.count()
+    if request.method == "POST":
+        action = request.POST.get("action", "activate")
+        if action == "activate":
+            errors = list(validation["errors"])
+            if not evaluation_count:
+                errors.append("Inclua ao menos um vínculo participante antes de ativar o ciclo.")
+            if errors:
+                for error in errors:
+                    messages.error(request, error)
+                return redirect(_wizard_url(period, "revisao"))
+            period.is_published = True
+            period.save(update_fields=["is_published"])
+            log_event("evaluation_period_activated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            messages.success(request, "Ciclo ativado. Ele já aparece para os alunos das turmas participantes.")
+            return redirect("accounts:cycle_detail", period_id=period.pk)
+        if action == "draft":
+            if period.teacher_evaluations.filter(answer_sheets__isnull=False).exists():
+                messages.error(request, "Um ciclo com respostas não pode voltar a rascunho.")
+            else:
+                period.is_published = False
+                period.save(update_fields=["is_published"])
+                messages.info(request, "Ciclo voltou a ser rascunho e não aparece para os alunos.")
+            return redirect(_wizard_url(period, "revisao"))
+    return render(request, "accounts/cycle_wizard.html", _wizard_context(request, period, step))
 
 
 @login_required
@@ -246,10 +437,8 @@ def cycle_detail_view(request, period_id):
     school = _coordinator_school(request)
     period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
     evaluations = (
-        TeacherEvaluation.objects.filter(period=period)
-        .select_related("teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject")
+        period_evaluations(period)
         .annotate(response_count=Count("answer_sheets"))
-        .order_by("teaching_assignment__classroom__name", "teaching_assignment__subject__name")
     )
     rows = [
         {
@@ -271,32 +460,19 @@ def cycle_detail_view(request, period_id):
         "released_count": sum(1 for row in rows if row["released"]),
         "total_responses": sum(row["response_count"] for row in rows),
         "pending_comments": pending_comments,
+        "validation": questionnaire_validation(period),
+        "selection": list(selection_queryset(period)),
+        "participants": participants_summary(period),
+        "is_draft": not period.is_published,
+        "participants_locked": participants_are_locked(period),
+        "questionnaire_locked": questionnaire_is_locked(period),
     })
 
 
 @login_required
 def cycle_edit_view(request, period_id):
-    school = _coordinator_school(request)
-    period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
-    form = EvaluationPeriodForm(request.POST or None, school=school, instance=period)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            period.name = form.cleaned_data["name"]
-            period.starts_on = form.cleaned_data["starts_on"]
-            period.ends_on = form.cleaned_data["ends_on"]
-            period.save(update_fields=["name", "starts_on", "ends_on"])
-            existing = set(period.teacher_evaluations.values_list("teaching_assignment_id", flat=True))
-            for assignment in form.cleaned_data["teaching_assignments"]:
-                if assignment.pk not in existing:
-                    TeacherEvaluation.objects.create(teaching_assignment=assignment, period=period)
-        log_event("evaluation_period_updated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
-        messages.success(request, "Ciclo atualizado. Vínculos já avaliados foram preservados.")
-        return redirect("accounts:cycle_detail", period_id=period.pk)
-    return render(request, "accounts/evaluation_period_form.html", {
-        "form": form,
-        "period": period,
-        "is_edit": True,
-    })
+    _coordinator_school(request)
+    return redirect("accounts:cycle_wizard", period_id=period_id, step="dados")
 
 
 @login_required
@@ -319,53 +495,185 @@ def cycle_delete_view(request, period_id):
 
 
 @login_required
-def results_view(request):
+def cycle_questionnaire_preview_view(request, period_id):
     school = _coordinator_school(request)
-    period_id = request.GET.get("ciclo", "") or request.GET.get("periodo", "")
-    classroom_id = request.GET.get("turma", "")
-    subject_id = request.GET.get("disciplina", "")
+    period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
+    questions = questions_for_period(period)
+    if not questions:
+        messages.warning(request, "Selecione perguntas no questionário antes de pré-visualizar.")
+        return redirect("accounts:cycle_wizard", period_id=period.pk, step="questionario")
+    return render(request, "accounts/cycle_questionnaire_preview.html", {
+        "period": period,
+        "questions": questions,
+        "selection": list(selection_queryset(period)),
+        "preview": True,
+    })
 
-    evaluations = TeacherEvaluation.objects.filter(period__school=school).select_related(
-        "period", "teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject"
-    )
-    if period_id.isdigit():
-        evaluations = evaluations.filter(period_id=int(period_id))
-    if classroom_id.isdigit():
-        evaluations = evaluations.filter(teaching_assignment__classroom_id=int(classroom_id))
-    if subject_id.isdigit():
-        evaluations = evaluations.filter(teaching_assignment__subject_id=int(subject_id))
 
-    evaluations = evaluations.annotate(response_count=Count("answer_sheets")).order_by(
-        "-period__starts_on", "teaching_assignment__classroom__name"
-    )
-    rows = [
-        {
-            "evaluation": evaluation,
-            "response_count": evaluation.response_count,
-            "released": evaluation.response_count >= MINIMUM_DISCLOSURE_COUNT,
+def _filtered_evaluations(period, filters):
+    evaluations = period_evaluations(period)
+    if filters.get("professor"):
+        evaluations = evaluations.filter(teaching_assignment__teacher_id=filters["professor"])
+    if filters.get("disciplina"):
+        evaluations = evaluations.filter(teaching_assignment__subject_id=filters["disciplina"])
+    if filters.get("turma"):
+        evaluations = evaluations.filter(teaching_assignment__classroom_id=filters["turma"])
+    return evaluations
+
+
+def _filtered_comparison(current, previous, filters):
+    if not previous:
+        return comparison_metrics(current, previous)
+    if equivalence_key(current) != equivalence_key(previous):
+        return comparison_metrics(current, previous)
+    current_metrics = group_metrics(_filtered_evaluations(current, filters))
+    previous_metrics = group_metrics(_filtered_evaluations(previous, filters))
+    if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
+        return {
+            "valid": False,
+            "reason": "Com estes filtros, um dos ciclos não reúne o mínimo de cinco respostas para divulgação segura.",
         }
-        for evaluation in evaluations
-    ]
-    released_count = sum(1 for row in rows if row["released"])
+    current_average = current_metrics["general"]["average"]
+    previous_average = previous_metrics["general"]["average"]
+    delta = round(current_average - previous_average, 2)
+    from .evaluation_metrics import change_signal
+
+    return {
+        "valid": True,
+        "current": {"period": current, "average": current_average, "count": current_metrics["general"]["count"]},
+        "previous": {"period": previous, "average": previous_average, "count": previous_metrics["general"]["count"]},
+        "delta": delta,
+        "signal": change_signal(delta),
+    }
+
+
+def _dimension_rows(evaluations, key, label):
+    groups = {}
+    for evaluation in evaluations:
+        assignment = evaluation.teaching_assignment
+        if key == "teacher":
+            group_id, group_label = assignment.teacher_id, assignment.teacher.get_full_name() or assignment.teacher.email
+        elif key == "subject":
+            group_id, group_label = assignment.subject_id, assignment.subject.name
+        else:
+            group_id, group_label = assignment.classroom_id, assignment.classroom.name
+        groups.setdefault(group_id, {"id": group_id, "label": group_label, "evaluations": []})
+        groups[group_id]["evaluations"].append(evaluation)
+    rows = []
+    for group in groups.values():
+        metrics = group_metrics(group["evaluations"])
+        rows.append({
+            **group,
+            "metrics": metrics,
+            "participation": participation_metrics(group["evaluations"]),
+            "evaluation_count": len(group["evaluations"]),
+        })
+    rows.sort(key=lambda row: row["label"].lower())
+    return rows
+
+
+def _results_context(request, school):
+    periods = list(
+        EvaluationPeriod.objects.filter(school=school, is_published=True).order_by("-starts_on", "-pk")
+    )
+    if not periods:
+        return {"periods": [], "tab": "visao-geral", "tabs": RESULTS_TABS}
+    period_id = request.GET.get("ciclo", "")
+    period = next((item for item in periods if str(item.pk) == period_id), None)
+    if period is None:
+        period = next((item for item in periods if item.is_open), periods[0])
+    tab = request.GET.get("aba", "visao-geral")
+    if tab not in dict(RESULTS_TABS):
+        tab = "visao-geral"
+    filters = {
+        "professor": request.GET.get("professor", "") if request.GET.get("professor", "").isdigit() else "",
+        "disciplina": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
+        "turma": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
+    }
+    base = _filtered_evaluations(period, filters)
+    base_list = list(base)
+    previous = previous_comparable_period(period)
+    comparison = _filtered_comparison(period, previous, filters)
+    metrics = group_metrics(base_list)
+    participation = participation_metrics(base_list)
+    selected_periods = comparable_periods(period, limit=5)
+    chart_periods = list(reversed(selected_periods)) + [period]
+    series = []
+    for chart_period in chart_periods:
+        period_metrics = group_metrics(_filtered_evaluations(chart_period, filters))
+        general = period_metrics["general"]
+        if general["released"]:
+            series.append({"period": chart_period, "value": general["average"], "count": general["count"]})
+    chart = svg_line_chart(series)
+    compare_id = request.GET.get("comparar", "")
+    compare_period = next((item for item in selected_periods if str(item.pk) == compare_id), previous)
+    compare_result = _filtered_comparison(period, compare_period, filters) if compare_period else comparison
+    compare_series = []
+    for chart_period in list(reversed(comparable_periods(period, limit=5))) + [period]:
+        period_metrics = group_metrics(_filtered_evaluations(chart_period, filters))
+        general = period_metrics["general"]
+        if general["released"]:
+            compare_series.append({"period": chart_period, "value": general["average"], "count": general["count"]})
+    compare_chart = svg_line_chart(compare_series)
+    teachers = User.objects.filter(
+        teaching_assignments__evaluations__period=period,
+        role=User.Role.TEACHER,
+    ).distinct().order_by("first_name", "last_name")
+    classrooms = Classroom.objects.filter(
+        teaching_assignments__evaluations__period=period
+    ).distinct().order_by("name")
+    subjects = Subject.objects.filter(
+        teaching_assignments__evaluations__period=period
+    ).distinct().order_by("name")
     pending_comments = AnonymousComment.objects.filter(
-        evaluation__period__school=school,
+        evaluation__period=period,
         status=AnonymousComment.Status.PENDING,
     ).count()
-
-    return render(request, "accounts/results.html", {
+    return {
         "school": school,
-        "rows": rows,
-        "released_count": released_count,
-        "waiting_count": len(rows) - released_count,
+        "periods": periods,
+        "period": period,
+        "status": _period_status(period, timezone.localdate()),
+        "tab": tab,
+        "tabs": RESULTS_TABS,
+        "filters": filters,
+        "has_filters": any(filters.values()),
+        "teachers": teachers,
+        "classrooms": classrooms,
+        "subjects": subjects,
+        "base_evaluations": base_list,
+        "metrics": metrics,
+        "participation": participation,
+        "previous_period": previous,
+        "comparison": comparison,
+        "chart": chart,
+        "series": series,
+        "compare_periods": selected_periods,
+        "compare_period": compare_period,
+        "compare_result": compare_result,
+        "compare_chart": compare_chart,
+        "compare_series": compare_series,
+        "evaluation_rows": [
+            {
+                "evaluation": evaluation,
+                "metrics": evaluation_metrics(evaluation),
+            }
+            for evaluation in base_list
+        ],
+        "teacher_rows": _dimension_rows(base_list, "teacher", "Professor"),
+        "subject_rows": _dimension_rows(base_list, "subject", "Disciplina"),
+        "classroom_rows": _dimension_rows(base_list, "classroom", "Turma"),
         "pending_comments": pending_comments,
-        "periods": EvaluationPeriod.objects.filter(school=school).order_by("-starts_on"),
-        "classrooms": Classroom.objects.filter(school=school, is_active=True),
-        "subjects": Subject.objects.filter(school=school, is_active=True),
-        "selected_period": period_id,
-        "selected_classroom": classroom_id,
-        "selected_subject": subject_id,
-        "has_filters": bool(period_id or classroom_id or subject_id),
-    })
+        "provisional": period.is_open,
+        "coordinator_metrics": coordinator_metrics(school, timezone.localdate()),
+        "minimum": MINIMUM_DISCLOSURE_COUNT,
+    }
+
+
+@login_required
+def results_view(request):
+    school = _coordinator_school(request)
+    return render(request, "accounts/results.html", _results_context(request, school))
 
 
 @login_required
@@ -398,6 +706,55 @@ def moderation_view(request):
     })
 
 
+def _local_now(school):
+    try:
+        zone = ZoneInfo(school.reminder_timezone)
+    except ZoneInfoNotFoundError:
+        zone = ZoneInfo("America/Sao_Paulo")
+    return timezone.now().astimezone(zone)
+
+
+REMINDER_TIMEZONE_LABELS = {
+    "America/Sao_Paulo": "Brasília / São Paulo",
+    "America/Manaus": "Manaus",
+    "America/Belem": "Belém",
+    "America/Fortaleza": "Fortaleza",
+    "America/Recife": "Recife",
+    "America/Cuiaba": "Cuiabá",
+    "America/Porto_Velho": "Porto Velho",
+    "America/Rio_Branco": "Rio Branco",
+    "America/Noronha": "Fernando de Noronha",
+}
+
+
+def _timezone_label(value):
+    return REMINDER_TIMEZONE_LABELS.get(value, "horário local da escola")
+
+
+def _reminder_rule_summary(school, periods):
+    offsets = school.effective_reminder_offsets
+    offset_labels = {0: "no dia do encerramento", 7: "uma semana antes", 14: "duas semanas antes", 3: "três dias antes"}
+    moments = ", ".join(offset_labels.get(offset, f"{offset} dias antes") for offset in offsets)
+    local_now = _local_now(school)
+    send_time = school.reminder_send_time or time(8, 0)
+    lines = []
+    for period in periods:
+        dates = []
+        for offset in offsets:
+            target = period.ends_on - timezone.timedelta(days=offset)
+            dates.append(f"{offset_labels.get(offset, f'{offset} dias antes')} ({target.strftime('%d/%m/%Y')})")
+        lines.append({"period": period, "moments": dates})
+    return {
+        "offsets": offsets,
+        "moments": moments,
+        "time": send_time.strftime("%H:%M"),
+        "timezone": _timezone_label(school.reminder_timezone),
+        "local_now": local_now,
+        "periods": lines,
+        "active": school.reminders_enabled,
+    }
+
+
 @login_required
 def reminders_view(request):
     school = _coordinator_school(request)
@@ -405,14 +762,33 @@ def reminders_view(request):
     if request.method == "POST" and form.is_valid():
         form.save()
         log_event("reminder_settings_updated", actor=request.user, object_type="school", object_id=school.pk)
-        messages.success(request, "Configuração de lembretes atualizada.")
+        messages.success(request, "Preferências de lembrete salvas.")
         return redirect("accounts:reminders")
+    next_cycles = list(
+        EvaluationPeriod.objects.filter(
+            school=school, is_published=True, ends_on__gte=timezone.localdate()
+        ).order_by("ends_on")[:5]
+    )
+    since = timezone.now() - timezone.timedelta(days=7)
+    deliveries = list(
+        EmailDelivery.objects.filter(user__school=school, last_attempt_at__gte=since)
+        .exclude(kind="demo")
+        .values("kind", "status")
+        .annotate(total=Count("id"))
+        .order_by("kind")
+    )
+    for row in deliveries:
+        row["label"] = REMINDER_KIND_LABELS.get(row["kind"], "Notificação")
+    failures = sum(row["total"] for row in deliveries if row["status"] == EmailDelivery.Status.FAILED)
+    sent = sum(row["total"] for row in deliveries if row["status"] == EmailDelivery.Status.SENT)
     return render(request, "accounts/reminders.html", {
         "school": school,
         "form": form,
-        "next_cycles": EvaluationPeriod.objects.filter(
-            school=school, ends_on__gte=timezone.localdate()
-        ).order_by("ends_on")[:5],
+        "next_cycles": next_cycles,
+        "rule": _reminder_rule_summary(school, next_cycles),
+        "deliveries": deliveries,
+        "sent_count": sent,
+        "failed_count": failures,
     })
 
 
@@ -422,15 +798,14 @@ def reminders_send_view(request):
         raise Http404
     school = _coordinator_school(request)
     output = StringIO()
-    call_command(
-        "send_trilha_reminders",
-        school_id=school.pk,
-        stdout=output,
-    )
+    call_command("send_trilha_reminders", school_id=school.pk, force=True, stdout=output)
     summary = output.getvalue().strip()
     school.refresh_from_db()
     log_event("reminders_sent_manually", actor=request.user, object_type="school", object_id=school.pk)
-    messages.success(request, f"Lembretes processados. {summary}")
+    if "falha" in summary.lower() and "0 falha" not in summary.lower():
+        messages.warning(request, summary)
+    else:
+        messages.success(request, summary)
     return redirect("accounts:reminders")
 
 
@@ -438,18 +813,37 @@ def reminders_send_view(request):
 def reminder_preview_view(request):
     school = _coordinator_school(request)
     next_cycle = EvaluationPeriod.objects.filter(
-        school=school, ends_on__gte=timezone.localdate()
+        school=school, is_published=True, ends_on__gte=timezone.localdate()
     ).order_by("ends_on").first()
     cycle_name = next_cycle.name if next_cycle else "Exemplo de ciclo"
     end_date = next_cycle.ends_on.strftime("%d/%m/%Y") if next_cycle else "15/12/2026"
+    offsets = school.effective_reminder_offsets
+    first_offset = offsets[-1] if offsets else 0
+    send_date = next_cycle.ends_on - timezone.timedelta(days=first_offset) if next_cycle else None
+    detail = (
+        f"O ciclo “{cycle_name}” da {school.name} termina em {end_date}. "
+        f"Este é um exemplo do lembrete configurado para {school.reminder_send_time.strftime('%H:%M')} "
+        f"no fuso de {_timezone_label(school.reminder_timezone)}. A participação dos estudantes continua anônima."
+    )
+    if send_date:
+        detail = (
+            f"O ciclo “{cycle_name}” da {school.name} termina em {end_date}. "
+            f"Este é um exemplo do lembrete que será enviado em {send_date.strftime('%d/%m/%Y')}, "
+            f"às {school.reminder_send_time.strftime('%H:%M')}. A participação dos estudantes continua anônima."
+        )
     html = render_to_string("accounts/email_notification.html", {
         "subject": "Lembrete: avaliação próxima do encerramento na TRILHA",
         "heading": "O ciclo está perto de encerrar.",
-        "detail": f"O ciclo “{cycle_name}” da {school.name} termina em {end_date}. Sua participação continua anônima.",
+        "detail": detail,
         "link": request.build_absolute_uri(reverse("accounts:dashboard")),
-        "first_name": request.user.first_name,
         "school_name": school.name,
         "kind": "preview",
+        "cta_label": "Responder avaliação",
+        "eyebrow": "LEMBRETE DE PARTICIPAÇÃO",
+        "footer": (
+            "Você recebeu este email porque tem uma avaliação pendente na TRILHA. "
+            "Se já respondeu, ignore esta mensagem."
+        ),
     })
     response = HttpResponse(html, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "no-store"

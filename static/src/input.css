@@ -3,16 +3,16 @@
 @source "../../templates";
 
 @theme {
-  --color-cream: #FAF6EE;
-  --color-sand: #F0E9DA;
-  --color-deep: #216B58;
-  --color-dark: #243A31;
+  --color-cream: #F6EEDF;
+  --color-sand: #EDE2D0;
+  --color-deep: #1F6B56;
+  --color-dark: #1E3A30;
   --color-pale: #DCE8D4;
   --color-sage: #9DBBA1;
-  --color-mustard: #E6A447;
-  --color-muted: #59685F;
-  --color-line: #D7D2C7;
-  --color-white: #FFFDF8;
+  --color-mustard: #C99A3E;
+  --color-muted: #5A675E;
+  --color-line: #E0D9CC;
+  --color-white: #FFFFFF;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Manrope", Arial, sans-serif;
 }
@@ -21,18 +21,33 @@
 /* Existing TRILHA page styles. */
 :root {
   color-scheme: light;
-  --cream: #FAF6EE;
-  --sand: #F0E9DA;
-  --deep: #216B58;
-  --dark: #243A31;
+  --cream: #F6EEDF;
+  --sand: #EDE2D0;
+  --deep: #1F6B56;
+  --dark: #1E3A30;
   --pale: #DCE8D4;
   --sage: #9DBBA1;
-  --mustard: #E6A447;
-  --muted: #59685F;
-  --line: #D7D2C7;
-  --white: #FFFDF8;
+  --mustard: #C99A3E;
+  --muted: #5A675E;
+  --line: #E0D9CC;
+  --white: #FFFFFF;
   --serif: "Fraunces", Georgia, serif;
   --sans: "Manrope", Arial, sans-serif;
+  /* Escala compartilhada de espaçamento e tipografia. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 4px;
+  --text-caption: 11px;
+  --text-body: 13.5px;
+  --text-card-title: 18px;
+  --text-section-title: clamp(24px, 2.2vw, 31px);
+  --text-page-title: clamp(34px, 3.4vw, 48px);
+  --badge-gap: 8px;
 }
 
 * { box-sizing: border-box; }
@@ -352,12 +367,49 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
 .reflection-card .reflection-context { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
 .reflection-accent { position: absolute; bottom: 9px; left: 8px; width: 57px; height: 57px; border-radius: 50%; background: var(--mustard); opacity: .18; }
 
-.proposal-section { background: var(--cream); }
-.proposal-grid { display: grid; grid-template-columns: .95fr 1.05fr; align-items: center; gap: clamp(58px, 9vw, 118px); }
-.proposal-card { min-height: 370px; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(27px, 4vw, 43px); background: var(--pale); }
-.proposal-card blockquote { max-width: 470px; color: var(--dark); font-size: clamp(31px, 3.5vw, 45px); line-height: 1.15; }
-.proposal-path { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(8px, 1.4vw, 17px); color: var(--deep); font-size: 10px; font-weight: 700; }
-.proposal-path i { color: var(--mustard); font-size: 16px; font-style: normal; }
+.proposal-section {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 8% 18%, rgba(230, 164, 71, .17), transparent 34%),
+    radial-gradient(circle at 92% 78%, rgba(157, 187, 161, .22), transparent 38%),
+    linear-gradient(135deg, #f3e8d5 0%, var(--cream) 52%, #f8f0e3 100%);
+}
+.proposal-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(46px, 7vw, 96px); }
+.proposal-visual {
+  position: relative;
+  isolation: isolate;
+  min-height: 470px;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 20px;
+  padding: clamp(24px, 3.4vw, 42px);
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 253, 248, .58), rgba(255, 253, 248, .86)),
+    repeating-linear-gradient(135deg, rgba(33, 107, 88, .07) 0 1px, transparent 1px 18px),
+    var(--pale);
+  border: 1px solid #d4dfcd;
+  box-shadow: 12px 14px 0 rgba(230, 164, 71, .3);
+}
+.proposal-halo {
+  position: absolute;
+  z-index: -1;
+  top: -90px;
+  right: -80px;
+  width: 270px;
+  height: 270px;
+  border: 1px solid rgba(33, 107, 88, .24);
+  border-radius: 50%;
+  box-shadow: 0 0 0 32px rgba(255, 253, 248, .24), 0 0 0 64px rgba(255, 253, 248, .16);
+}
+.proposal-figure { display: grid; place-items: center; align-content: center; gap: 12px; margin: 0; }
+.proposal-figure img { width: min(100%, 320px); height: auto; filter: drop-shadow(0 16px 20px rgba(36, 58, 49, .1)); }
+.proposal-figure figcaption { max-width: 300px; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }
+.proposal-quote { max-width: 470px; color: var(--dark); font-size: clamp(26px, 2.7vw, 36px); line-height: 1.14; }
+.proposal-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 0; color: var(--deep); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.proposal-path span { display: inline-flex; align-items: center; }
+.proposal-path span + span::before { content: ""; width: clamp(10px, 1.6vw, 22px); height: 1px; margin-inline: 9px; background: var(--mustard); }
 .proposal-copy h2, .collective-copy h2 { max-width: 570px; color: var(--dark); font-size: clamp(40px, 4.25vw, 57px); line-height: 1.04; }
 .proposal-copy .section-lede, .collective-copy .section-lede { margin: 20px 0 26px; }
 .proposal-copy .principle-list { margin-bottom: 0; }
@@ -380,7 +432,7 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .desktop-nav { gap: 12px; font-size: 10px; }
   .header-inner { gap: 14px; }
   .brand-mark { width: 132px; }
-  .proposal-grid, .collective-grid { gap: 44px; }
+  .proposal-layout, .collective-grid { gap: 44px; }
 }
 @media (max-width: 760px) {
   :root { --header-height: 72px; }
@@ -391,16 +443,44 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .desktop-nav { gap: 12px; }
   .reflection-scene { min-height: 300px; padding: 23px 14px; }
   .reflection-card { padding: 25px; }
-  .proposal-grid, .collective-grid { grid-template-columns: 1fr; gap: 42px; }
-  .proposal-card { min-height: 300px; }
+  .proposal-layout, .collective-grid { grid-template-columns: 1fr; gap: 42px; }
+  .proposal-visual { min-height: 0; box-shadow: 8px 9px 0 rgba(230, 164, 71, .26); }
+  .proposal-figure img { width: min(100%, 270px); }
   .collective-photo { width: min(100%, 560px); margin-inline: auto; }
   .developer-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
   .reflection-scene { min-height: 270px; padding-inline: 8px; }
   .reflection-card { padding: 22px; }
-  .proposal-card { min-height: 280px; padding: 24px; }
+  .proposal-visual { padding: 22px 18px; gap: 16px; }
+  .proposal-quote { font-size: 25px; }
   .proposal-path { gap: 8px; font-size: 9px; }
   .collective-photo { padding: 9px 9px 17px; }
   .developer-list { grid-template-columns: 1fr; gap: 6px; }
 }
+
+/* 26. Alinhamento de cards e fundos editoriais ----------------------------- */
+.panel-columns { align-items: start; }
+.panel-columns > .panel-card { height: auto; }
+.panel-columns > .panel-card .workspace-actions:last-child,
+.panel-columns > .panel-card .card-footer { margin-top: auto; }
+.hero-section {
+  background:
+    radial-gradient(circle at 78% 24%, rgba(220, 232, 212, .72), transparent 34%),
+    radial-gradient(circle at 12% 82%, rgba(230, 164, 71, .1), transparent 28%),
+    linear-gradient(180deg, #fbf5ea 0%, var(--cream) 72%);
+}
+.student-section { background: linear-gradient(180deg, var(--sand) 0%, #f2e7d6 100%); }
+.profiles-section { background: radial-gradient(circle at 14% 22%, rgba(220, 232, 212, .5), transparent 34%), var(--cream); }
+.schools-section { background: linear-gradient(160deg, #f0e5d2 0%, var(--sand) 55%, #f6ecdd 100%); }
+.process-section { background: linear-gradient(180deg, var(--cream) 0%, #fbf5ea 100%); }
+.faq-section { background: linear-gradient(180deg, #efe3cf 0%, var(--sand) 100%); }
+.quote-section { background: linear-gradient(135deg, #1d604f 0%, var(--deep) 60%, #2b725f 100%); }
+.site-header { background: rgba(247, 239, 225, .94); backdrop-filter: blur(10px); }
+
+
+/* Fotografia licenciada usada no cartão editorial de A proposta. */
+.proposal-figure { width: 100%; }
+.proposal-figure img { width: min(100%, 440px); height: auto; aspect-ratio: 3 / 2; object-fit: cover; filter: none; border: 1px solid rgba(36, 58, 49, .12); border-radius: 5px; box-shadow: 0 16px 28px rgba(36, 58, 49, .15); }
+.proposal-figure figcaption a { color: var(--deep); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 760px) { .proposal-figure img { width: min(100%, 420px); } }

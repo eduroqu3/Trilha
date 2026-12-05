@@ -1,0 +1,31 @@
+<dialog class="app-dialog" id="{{ modal_id }}" aria-labelledby="{{ modal_id }}-title">
+  <div class="dialog-head">
+    <p class="result-kicker">INCLUIR PARTICIPANTES</p>
+    <h2 id="{{ modal_id }}-title">{{ title }}</h2>
+    <p class="card-sub">Selecione um ou mais grupos. Todos os vínculos elegíveis de cada grupo serão incluídos, sem duplicar os que já participam.</p>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_group">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <div class="list-toolbar">
+      <label class="search-field"><span class="sr-only">Pesquisar grupo</span><input class="filter-input" type="search" placeholder="Pesquisar" data-filter-input data-filter-target="[data-group-list-{{ modal_id }}] [data-filter-value]"></label>
+    </div>
+    <ul class="assignment-picker" data-group-list-{{ modal_id }}>
+      {% for group in groups %}
+        <li data-filter-value="{{ group.label }} {% for item in group.items %}{{ item.classroom.name }} {{ item.subject.name }} {{ item.teacher.get_full_name }} {% endfor %}">
+          <label class="check-line">
+            <input type="checkbox" name="group_ids" value="{{ group.id }}">
+            <span>{{ group.label }}<small>{{ group.detail }}</small></span>
+          </label>
+        </li>
+      {% empty %}
+        <li class="empty-state">Nenhum grupo elegível no momento.</li>
+      {% endfor %}
+    </ul>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-modal-close>Cancelar</button>
+      <button class="button button-primary" type="submit">Incluir grupos selecionados</button>
+    </div>
+  </form>
+</dialog>

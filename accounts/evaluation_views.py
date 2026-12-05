@@ -8,10 +8,32 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .evaluation_metrics import coordinator_metrics, ensure_default_questions, evaluation_metrics
-from .forms import CoordinatorRatingForm, EvaluationPeriodForm, TeacherEvaluationForm
-from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, TeacherEvaluation
-from .report_exports import evaluation_csv, evaluation_pdf
+from .cycle_config import questions_for_period
+from .evaluation_metrics import (
+    change_signal,
+    coordinator_metrics,
+    equivalence_key,
+    evaluation_metrics,
+    group_metrics,
+    participation_metrics,
+    previous_comparable_period,
+    school_general_metrics,
+    svg_line_chart,
+)
+from .forms import CoordinatorRatingForm, TeacherEvaluationForm
+from .models import (
+    AnonymousAnswer,
+    AnonymousAnswerSheet,
+    AnonymousComment,
+    Classroom,
+    CoordinatorEvaluationControl,
+    CoordinatorRating,
+    Enrollment,
+    EvaluationParticipation,
+    EvaluationPeriod,
+    Subject,
+    TeacherEvaluation,
+)
 from .utils import log_event
 
 User = get_user_model()
@@ -53,30 +75,6 @@ def _evaluation_for_viewer(request, evaluation_id):
 
 
 @login_required
-def evaluation_period_create_view(request):
-    school = _school_for_coordinator(request)
-    form = EvaluationPeriodForm(request.POST or None, school=school)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            ensure_default_questions()
-            period = EvaluationPeriod.objects.create(
-                school=school,
-                name=form.cleaned_data["name"],
-                starts_on=form.cleaned_data["starts_on"],
-                ends_on=form.cleaned_data["ends_on"],
-                created_by=request.user,
-            )
-            TeacherEvaluation.objects.bulk_create([
-                TeacherEvaluation(teaching_assignment=assignment, period=period)
-                for assignment in form.cleaned_data["teaching_assignments"]
-            ])
-            log_event("evaluation_period_created", actor=request.user, object_type="evaluation_period", object_id=period.pk)
-        messages.success(request, "Ciclo criado para os vínculos selecionados.")
-        return redirect("accounts:cycles")
-    return render(request, "accounts/evaluation_period_form.html", {"form": form})
-
-
-@login_required
 def student_evaluation_view(request, evaluation_id):
     user = request.user
     if user.role != User.Role.STUDENT or not user.school_id:
@@ -89,6 +87,7 @@ def student_evaluation_view(request, evaluation_id):
         ),
         pk=evaluation_id,
         period__school_id=user.school_id,
+        period__is_published=True,
         teaching_assignment__classroom__enrollments__student=user,
     )
     if not evaluation.period.is_open:
@@ -98,7 +97,10 @@ def student_evaluation_view(request, evaluation_id):
     if EvaluationParticipation.objects.filter(student=user, evaluation=evaluation).exists():
         messages.info(request, "Sua participação neste ciclo já foi registrada.")
         return redirect("accounts:dashboard")
-    questions = list(EvaluationQuestion.objects.filter(is_active=True))
+    questions = questions_for_period(evaluation.period)
+    if not questions:
+        messages.error(request, "O questionário deste ciclo ainda não está disponível.")
+        return redirect("accounts:dashboard")
     form = TeacherEvaluationForm(request.POST or None, questions=questions)
     if request.method == "POST" and form.is_valid():
         try:
@@ -126,7 +128,12 @@ def student_evaluation_view(request, evaluation_id):
             return redirect("accounts:dashboard")
         messages.success(request, "Sua participação foi registrada. O conteúdo das respostas não fica associado ao seu nome.")
         return redirect("accounts:dashboard")
-    return render(request, "accounts/teacher_evaluation_form.html", {"form": form, "evaluation": evaluation})
+    return render(request, "accounts/teacher_evaluation_form.html", {
+        "form": form,
+        "evaluation": evaluation,
+        "questions": questions,
+        "period": evaluation.period,
+    })
 
 
 @login_required
@@ -169,6 +176,172 @@ def coordinator_rating_view(request):
         "can_rate": can_rate,
         "next_available_at": control.next_available_at if control else None,
         "metrics": metrics,
+        "school_metrics": school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
+        ),
+    })
+
+
+@login_required
+def student_evaluations_view(request):
+    user = request.user
+    if user.role != User.Role.STUDENT or not user.school_id:
+        from django.http import Http404
+
+        raise Http404
+    today = timezone.localdate()
+    classroom_ids = Enrollment.objects.filter(student=user).values_list("classroom_id", flat=True)
+    evaluations = (
+        TeacherEvaluation.objects.filter(
+            teaching_assignment__classroom_id__in=classroom_ids,
+            period__school=user.school,
+            period__is_published=True,
+        )
+        .select_related("period", "teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject")
+        .order_by("-period__starts_on", "teaching_assignment__subject__name")
+    )
+    participated = set(
+        EvaluationParticipation.objects.filter(student=user, evaluation__in=evaluations)
+        .values_list("evaluation_id", flat=True)
+    )
+    rows = []
+    for evaluation in evaluations:
+        if evaluation.pk in participated:
+            status_key, status_label = "answered", "Respondida"
+        elif evaluation.period.is_open:
+            status_key, status_label = "open", "A responder"
+        elif evaluation.period.starts_on > today:
+            status_key, status_label = "scheduled", "Ainda não abriu"
+        else:
+            status_key, status_label = "closed", "Encerrada"
+        rows.append({
+            "evaluation": evaluation,
+            "status_key": status_key,
+            "status_label": status_label,
+            "can_answer": status_key == "open",
+        })
+    control = CoordinatorEvaluationControl.objects.filter(student=user, school=user.school).only("next_available_at").first()
+    can_rate = not control or control.next_available_at <= timezone.now()
+    return render(request, "accounts/student_evaluations.html", {
+        "rows": rows,
+        "open_count": sum(1 for row in rows if row["can_answer"]),
+        "answered_count": sum(1 for row in rows if row["status_key"] == "answered"),
+        "can_rate": can_rate,
+        "next_available_at": control.next_available_at if control else None,
+        "coordinator_metrics": coordinator_metrics(user.school, today),
+        "school_metrics": school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
+        ),
+        "enrollment_count": Enrollment.objects.filter(student=user).count(),
+    })
+
+
+def _teacher_periods(teacher):
+    return list(
+        EvaluationPeriod.objects.filter(
+            school=teacher.school,
+            is_published=True,
+            teacher_evaluations__teaching_assignment__teacher=teacher,
+        )
+        .distinct()
+        .order_by("-starts_on", "-pk")
+    )
+
+
+def _teacher_evaluations(teacher, period, classroom_id="", subject_id=""):
+    evaluations = (
+        TeacherEvaluation.objects.filter(
+            period=period,
+            teaching_assignment__teacher=teacher,
+        )
+        .select_related("period", "teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject")
+        .order_by("teaching_assignment__classroom__name", "teaching_assignment__subject__name")
+    )
+    if str(classroom_id).isdigit():
+        evaluations = evaluations.filter(teaching_assignment__classroom_id=int(classroom_id))
+    if str(subject_id).isdigit():
+        evaluations = evaluations.filter(teaching_assignment__subject_id=int(subject_id))
+    return evaluations
+
+
+def _teacher_comparison(teacher, period, previous, filters):
+    if not previous:
+        return {"valid": False, "reason": "Ainda não há um ciclo encerrado equivalente para comparar."}
+    if equivalence_key(period) != equivalence_key(previous):
+        return {"valid": False, "reason": "Os ciclos usam perguntas ou escalas diferentes e não são equivalentes."}
+    current_metrics = group_metrics(_teacher_evaluations(teacher, period, **filters))
+    previous_metrics = group_metrics(_teacher_evaluations(teacher, previous, **filters))
+    if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
+        return {"valid": False, "reason": "Um dos ciclos não reúne o mínimo de cinco respostas para comparação segura."}
+    current_average = current_metrics["general"]["average"]
+    previous_average = previous_metrics["general"]["average"]
+    delta = round(current_average - previous_average, 2)
+    return {
+        "valid": True,
+        "current": {"period": period, "average": current_average, "count": current_metrics["general"]["count"]},
+        "previous": {"period": previous, "average": previous_average, "count": previous_metrics["general"]["count"]},
+        "delta": delta,
+        "signal": change_signal(delta),
+    }
+
+
+@login_required
+def teacher_results_view(request):
+    user = request.user
+    if user.role != User.Role.TEACHER or not user.school_id:
+        from django.http import Http404
+
+        raise Http404
+    periods = _teacher_periods(user)
+    selected = None
+    period_id = request.GET.get("ciclo", "")
+    if period_id.isdigit():
+        selected = next((period for period in periods if str(period.pk) == period_id), None)
+    if selected is None and periods:
+        selected = next((period for period in periods if period.is_open), periods[0])
+    filters = {
+        "classroom_id": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
+        "subject_id": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
+    }
+    evaluations = list(_teacher_evaluations(user, selected, **filters)) if selected else []
+    previous = previous_comparable_period(selected) if selected else None
+    comparison = _teacher_comparison(user, selected, previous, filters) if selected else {"valid": False, "reason": ""}
+    rows = [
+        {"evaluation": evaluation, "metrics": evaluation_metrics(evaluation)}
+        for evaluation in evaluations
+    ]
+    series = []
+    for period in list(reversed(periods))[-6:]:
+        period_metrics = group_metrics(_teacher_evaluations(user, period, **filters))
+        if period_metrics["general"]["released"]:
+            series.append({"period": period, "value": period_metrics["general"]["average"], "count": period_metrics["general"]["count"]})
+    classrooms = Classroom.objects.filter(
+        teaching_assignments__teacher=user, teaching_assignments__evaluations__period=selected
+    ).distinct().order_by("name") if selected else Classroom.objects.none()
+    subjects = Subject.objects.filter(
+        teaching_assignments__teacher=user, teaching_assignments__evaluations__period=selected
+    ).distinct().order_by("name") if selected else Subject.objects.none()
+    return render(request, "accounts/teacher_results.html", {
+        "periods": periods,
+        "period": selected,
+        "status": {
+            "key": "open" if selected and selected.is_open else ("closed" if selected else "empty"),
+            "label": "Em andamento" if selected and selected.is_open else ("Encerrado" if selected else "Sem ciclo"),
+        },
+        "metrics": group_metrics(evaluations),
+        "participation": participation_metrics(evaluations),
+        "rows": rows,
+        "comparison": comparison,
+        "chart": svg_line_chart(series),
+        "series": series,
+        "filters": filters,
+        "classrooms": classrooms,
+        "subjects": subjects,
+        "provisional": bool(selected and selected.is_open),
+        "coordinator_metrics": coordinator_metrics(user.school, timezone.localdate()),
+        "school_metrics": school_general_metrics(
+            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
+        ),
     })
 
 
@@ -194,6 +367,8 @@ def evaluation_results_view(request, evaluation_id):
 
 @login_required
 def evaluation_csv_view(request, evaluation_id):
+    from .report_exports import evaluation_csv
+
     evaluation = _evaluation_for_viewer(request, evaluation_id)
     metrics = evaluation_metrics(evaluation)
     if not metrics["released"]:
@@ -208,6 +383,8 @@ def evaluation_csv_view(request, evaluation_id):
 
 @login_required
 def evaluation_pdf_view(request, evaluation_id):
+    from .report_exports import evaluation_pdf
+
     evaluation = _evaluation_for_viewer(request, evaluation_id)
     metrics = evaluation_metrics(evaluation)
     if not metrics["released"]:

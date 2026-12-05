@@ -3,9 +3,11 @@ from datetime import date
 from django.db.models import Avg, Count, Sum
 from django.utils import timezone
 
-from .models import AnonymousAnswer, CoordinatorRating, EvaluationQuestion
+from .cycle_config import questions_for_period
+from .models import AnonymousAnswer, AnonymousAnswerSheet, CoordinatorRating, Enrollment, EvaluationQuestion
 
 MINIMUM_DISCLOSURE_COUNT = 5
+RELEVANT_CHANGE = 0.1
 
 DEFAULT_QUESTIONS = (
     ("clarity", "As explicações foram claras.", False),
@@ -24,21 +26,25 @@ def ensure_default_questions():
         )
 
 
-def evaluation_metrics(evaluation):
-    response_count = evaluation.answer_sheets.count()
-    if response_count < MINIMUM_DISCLOSURE_COUNT:
-        return {"released": False, "response_count": response_count, "questions": []}
+def _empty_group(response_count=0):
+    return {
+        "released": False,
+        "response_count": response_count,
+        "questions": [],
+        "general": {"released": False, "average": None, "count": 0, "distribution": []},
+        "distribution": [],
+    }
 
-    grouped = AnonymousAnswer.objects.filter(
-        sheet__evaluation=evaluation, score__isnull=False
-    ).values("question_id", "question__text", "question__is_general", "score").annotate(
-        count=Count("id")
-    ).order_by("question__id", "score")
+
+def _build_question_metrics(grouped):
     by_question = {}
     for row in grouped:
         question = by_question.setdefault(row["question_id"], {
-            "text": row["question__text"], "is_general": row["question__is_general"],
-            "count": 0, "total": 0, "distribution": [],
+            "text": row["question__text"],
+            "is_general": row["question__is_general"],
+            "count": 0,
+            "total": 0,
+            "distribution": [],
         })
         question["count"] += row["count"]
         question["total"] += row["score"] * row["count"]
@@ -47,19 +53,124 @@ def evaluation_metrics(evaluation):
     questions = []
     for question in by_question.values():
         if question["count"] < MINIMUM_DISCLOSURE_COUNT:
-            questions.append({"text": question["text"], "is_general": question["is_general"], "released": False})
-        else:
-            counts = {score: 0 for score in range(1, 6)}
-            for item in question["distribution"]:
-                if item["score"] in counts:
-                    counts[item["score"]] = item["count"]
             questions.append({
-                "text": question["text"], "is_general": question["is_general"], "released": True,
-                "count": question["count"], "average": round(question["total"] / question["count"], 2),
-                "distribution": [{"score": score, "count": counts[score]} for score in range(1, 6)],
-                "max": max(counts.values()),
+                "text": question["text"],
+                "is_general": question["is_general"],
+                "released": False,
             })
-    return {"released": True, "response_count": response_count, "questions": questions}
+            continue
+        counts = {score: 0 for score in range(1, 6)}
+        for item in question["distribution"]:
+            if item["score"] in counts:
+                counts[item["score"]] = item["count"]
+        questions.append({
+            "text": question["text"],
+            "is_general": question["is_general"],
+            "released": True,
+            "count": question["count"],
+            "average": round(question["total"] / question["count"], 2),
+            "distribution": [{"score": score, "count": counts[score]} for score in range(1, 6)],
+            "max": max(counts.values()),
+        })
+    return questions
+
+
+def _general_summary(questions):
+    general = next((question for question in questions if question["is_general"]), None)
+    if general and general.get("released"):
+        return {
+            "released": True,
+            "average": general["average"],
+            "count": general["count"],
+            "distribution": general["distribution"],
+        }
+    return {"released": False, "average": None, "count": 0, "distribution": []}
+
+
+def evaluation_metrics(evaluation):
+    response_count = evaluation.answer_sheets.count()
+    if response_count < MINIMUM_DISCLOSURE_COUNT:
+        return _empty_group(response_count)
+    question_ids = [question.pk for question in questions_for_period(evaluation.period)]
+    grouped = AnonymousAnswer.objects.filter(
+        sheet__evaluation=evaluation,
+        question_id__in=question_ids,
+        score__isnull=False,
+    ).values("question_id", "question__text", "question__is_general", "score").annotate(
+        count=Count("id")
+    ).order_by("question__position", "question__id", "score")
+    questions = _build_question_metrics(grouped)
+    return {
+        "released": True,
+        "response_count": response_count,
+        "questions": questions,
+        "general": _general_summary(questions),
+        "distribution": _general_summary(questions)["distribution"],
+    }
+
+
+def group_metrics(evaluations, questions=None):
+    """Agrega respostas de vários vínculos sem expor recortes pequenos."""
+    evaluations = list(evaluations)
+    if not evaluations:
+        return _empty_group()
+    response_count = AnonymousAnswerSheet.objects.filter(evaluation__in=evaluations).count()
+    if response_count < MINIMUM_DISCLOSURE_COUNT:
+        return _empty_group(response_count)
+    query = AnonymousAnswer.objects.filter(
+        sheet__evaluation__in=evaluations,
+        score__isnull=False,
+    )
+    if questions is not None:
+        query = query.filter(question__in=questions)
+    grouped = query.values(
+        "question_id", "question__text", "question__is_general", "score"
+    ).annotate(count=Count("id")).order_by("question__position", "question__id", "score")
+    question_metrics = _build_question_metrics(grouped)
+    general = _general_summary(question_metrics)
+    return {
+        "released": any(question.get("released") for question in question_metrics),
+        "response_count": response_count,
+        "questions": question_metrics,
+        "general": general,
+        "distribution": general["distribution"],
+    }
+
+
+def participation_metrics(evaluations):
+    """Participação agregada, sem identificar quem respondeu ou deixou de responder."""
+    evaluations = list(evaluations)
+    classroom_ids = {
+        evaluation.teaching_assignment.classroom_id for evaluation in evaluations
+    }
+    response_count = AnonymousAnswerSheet.objects.filter(evaluation__in=evaluations).count()
+    enrollments_by_classroom = {}
+    if classroom_ids:
+        for classroom_id, student_id in (
+            Enrollment.objects.filter(classroom_id__in=classroom_ids)
+            .values_list("classroom_id", "student_id")
+            .distinct()
+        ):
+            enrollments_by_classroom.setdefault(classroom_id, set()).add(student_id)
+    enrolled_count = len(
+        {student_id for students in enrollments_by_classroom.values() for student_id in students}
+    )
+    possible_responses = sum(
+        len(enrollments_by_classroom.get(evaluation.teaching_assignment.classroom_id, ()))
+        for evaluation in evaluations
+    )
+    rate = None
+    denominator_reliable = possible_responses >= MINIMUM_DISCLOSURE_COUNT
+    if response_count >= MINIMUM_DISCLOSURE_COUNT and denominator_reliable:
+        rate = round(min(response_count * 100 / possible_responses, 100), 1)
+    return {
+        "released": response_count >= MINIMUM_DISCLOSURE_COUNT,
+        "response_count": response_count,
+        "enrolled_count": enrolled_count,
+        "possible_responses": possible_responses,
+        "rate": rate,
+        "denominator_reliable": denominator_reliable,
+    }
 
 
 def _month_start(year, month):
@@ -104,7 +215,6 @@ def school_general_metrics(evaluations, today=None):
     rows = AnonymousAnswer.objects.filter(
         sheet__evaluation__in=evaluations,
         question__is_general=True,
-        question__is_active=True,
         score__isnull=False,
     ).values("sheet__evaluation_id").annotate(
         count=Count("id"),
@@ -121,4 +231,119 @@ def school_general_metrics(evaluations, today=None):
         "released": released_responses >= MINIMUM_DISCLOSURE_COUNT,
         "count": released_responses,
         "average": round(weighted_score / released_responses, 2) if released_responses >= MINIMUM_DISCLOSURE_COUNT else None,
+    }
+
+
+def equivalence_key(period):
+    """Perguntas e escala que precisam coincidir para uma comparação válida."""
+    return tuple(sorted(question.key for question in questions_for_period(period)))
+
+
+def comparable_periods(period, limit=6):
+    """Ciclos encerrados, anteriores e com o mesmo questionário."""
+    key = equivalence_key(period)
+    candidates = (
+        period.__class__.objects.filter(
+            school_id=period.school_id,
+            is_published=True,
+            ends_on__lt=period.starts_on,
+        )
+        .order_by("-ends_on", "-pk")
+    )
+    comparable = [candidate for candidate in candidates if equivalence_key(candidate) == key]
+    return comparable[:limit]
+
+
+def previous_comparable_period(period):
+    comparable = comparable_periods(period, limit=1)
+    return comparable[0] if comparable else None
+
+
+def change_signal(delta):
+    if delta is None:
+        return "sem comparação disponível"
+    if delta >= RELEVANT_CHANGE:
+        return "maior"
+    if delta <= -RELEVANT_CHANGE:
+        return "menor"
+    return "sem mudança relevante"
+
+
+def comparison_metrics(current, previous):
+    """Compara a pergunta geral de dois ciclos, sem sugerir causalidade."""
+    if not current or not previous:
+        return {
+            "valid": False,
+            "reason": "Não há um ciclo encerrado equivalente anterior para comparar.",
+        }
+    if equivalence_key(current) != equivalence_key(previous):
+        return {
+            "valid": False,
+            "reason": "Os ciclos usam perguntas ou escalas diferentes e não são equivalentes.",
+        }
+    current_metrics = group_metrics(current.teacher_evaluations.all())
+    previous_metrics = group_metrics(previous.teacher_evaluations.all())
+    if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
+        return {
+            "valid": False,
+            "reason": "Um dos ciclos não reúne o mínimo de cinco respostas para divulgação segura.",
+        }
+    current_average = current_metrics["general"]["average"]
+    previous_average = previous_metrics["general"]["average"]
+    delta = round(current_average - previous_average, 2)
+    return {
+        "valid": True,
+        "current": {
+            "period": current,
+            "average": current_average,
+            "count": current_metrics["general"]["count"],
+        },
+        "previous": {
+            "period": previous,
+            "average": previous_average,
+            "count": previous_metrics["general"]["count"],
+        },
+        "delta": delta,
+        "signal": change_signal(delta),
+    }
+
+
+def line_chart_series(periods, field="general"):
+    """Série de médias gerais para gráfico de linhas, somente com amostra liberada."""
+    series = []
+    for period in periods:
+        metrics = group_metrics(period.teacher_evaluations.all())
+        general = metrics["general"]
+        if general["released"]:
+            series.append({
+                "period": period,
+                "value": general["average"],
+                "count": general["count"],
+            })
+    return series
+
+
+def svg_line_chart(series, width=360, height=150, padding=26):
+    """Coordenadas prontas para um SVG acessível (com tabela alternativa na tela)."""
+    if not series:
+        return {"points": [], "width": width, "height": height, "padding": padding}
+    values = [item["value"] for item in series]
+    minimum = min(1, min(values) - 0.2)
+    maximum = max(5, max(values) + 0.2)
+    span = maximum - minimum or 1
+    usable_width = width - padding * 2
+    usable_height = height - padding * 2
+    points = []
+    for index, item in enumerate(series):
+        x = padding + (usable_width * index / max(1, len(series) - 1))
+        y = padding + usable_height * (1 - (item["value"] - minimum) / span)
+        points.append({**item, "x": round(x, 1), "y": round(y, 1)})
+    return {
+        "points": points,
+        "polyline": " ".join(f"{point['x']},{point['y']}" for point in points),
+        "width": width,
+        "height": height,
+        "padding": padding,
+        "min": minimum,
+        "max": maximum,
     }

@@ -1,9 +1,11 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
 {% block title %}Devolutivas — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}{% endblock %}
 {% block eyebrow %}CONVERSAS PRIVADAS{% endblock %}
 {% block heading %}Devolutivas{% endblock %}
 {% block intro %}Conversas pedagógicas entre a coordenação e cada professor.{% endblock %}
-{% block page_actions %}{% if is_coordinator %}<a class="button button-primary" href="{% url 'accounts:feedback_start' %}">Nova devolutiva <span aria-hidden="true">↗</span></a>{% endif %}{% endblock %}
+{% block page_actions %}{% if is_coordinator %}<a class="button button-primary" href="{% url 'accounts:feedback_start' %}">Nova devolutiva</a>{% endif %}{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="feedback-list-title">
   <div class="card-head">
@@ -14,18 +16,23 @@
     </div>
   </div>
   {% if threads %}
-    <ul class="feedback-rows">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar devolutivas</span><input class="filter-input" type="search" placeholder="Pesquisar por pessoa ou assunto" aria-label="Pesquisar devolutivas" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar devolutivas</span><select data-list-sort aria-label="Ordenar devolutivas"><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></select></label>
+    </div>
+    <ul class="feedback-rows" data-paginated-list data-page-size="6" data-empty-text="Nenhuma devolutiva corresponde à pesquisa." id="feedback-list" data-item-label="devolutivas" data-item-label-one="devolutiva">
       {% for thread in threads %}
-        <li class="feedback-row">
+        <li class="feedback-row" data-list-item data-sort-value="{{ thread.created_at|date:'U' }}" data-filter-value="{{ thread.title }} {{ thread.teacher.get_full_name|default:thread.teacher.email }}">
           <div class="feedback-row-main">
             <p class="feedback-row-label">{% if is_coordinator %}Para {{ thread.teacher.get_full_name|default:thread.teacher.email }}{% else %}Com a coordenação{% endif %}</p>
             <h3>{{ thread.title }}</h3>
             <p class="feedback-row-meta">Iniciada em {{ thread.created_at|date:"d/m/Y" }} · {{ thread.messages.all|length }} {% if thread.messages.all|length == 1 %}mensagem{% else %}mensagens{% endif %}</p>
           </div>
-          <a class="feedback-row-link" href="{% url 'accounts:feedback_detail' thread.pk %}">Abrir conversa <span aria-hidden="true">→</span></a>
+          <a class="feedback-row-link" href="{% url 'accounts:feedback_detail' thread.pk %}">Abrir conversa</a>
         </li>
       {% endfor %}
     </ul>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de devolutivas" aria-controls="feedback-list" hidden><button type="button" data-page-previous aria-label="Página anterior de devolutivas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de devolutivas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <div class="empty-state empty-state-action">
       <p>Ainda não há devolutivas para sua conta.</p>

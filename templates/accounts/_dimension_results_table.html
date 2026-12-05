@@ -1,0 +1,22 @@
+{% if rows %}
+  <div class="table-wrap table-wrap-scroll">
+    <table class="data-table">
+      <caption class="sr-only">Resultados agregados por grupo</caption>
+      <thead><tr><th scope="col">Grupo</th><th scope="col">Vínculos</th><th scope="col">Respostas</th><th scope="col">Média geral</th><th scope="col">Participação</th><th scope="col">Situação</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><strong>{{ row.label }}</strong></td>
+            <td>{{ row.evaluation_count }}</td>
+            <td>{% if row.metrics.general.released %}{{ row.metrics.general.count }}{% else %}—{% endif %}</td>
+            <td>{% if row.metrics.general.released %}{{ row.metrics.general.average }}{% else %}—{% endif %}</td>
+            <td>{% if row.participation.rate %}{{ row.participation.rate }}%{% else %}—{% endif %}</td>
+            <td><span class="status-pill {% if row.metrics.general.released %}is-open{% else %}is-waiting{% endif %}">{% if row.metrics.general.released %}Liberado{% else %}Aguardando{% endif %}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="empty-state">Nenhum grupo corresponde aos filtros escolhidos.</p>
+{% endif %}

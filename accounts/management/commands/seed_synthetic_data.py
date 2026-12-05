@@ -12,6 +12,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
 from django.utils import timezone
 
+from accounts.cycle_config import default_selection
 from accounts.evaluation_metrics import ensure_default_questions
 from accounts.models import (
     Announcement,
@@ -278,6 +279,7 @@ class Command(BaseCommand):
         questions = list(
             EvaluationQuestion.objects.filter(is_active=True).order_by("position", "id")
         )
+        default_selection(period)
 
         evaluations = []
         for index, assignment in enumerate(assignments):
@@ -371,6 +373,8 @@ class Command(BaseCommand):
                     target_type="aviso",
                     target_id=str(index),
                     sent_at=now,
+                    status=EmailDelivery.Status.SENT,
+                    last_attempt_at=now,
                 )
                 for index, student in enumerate(students, start=1)
             ]

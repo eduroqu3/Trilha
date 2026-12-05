@@ -1,0 +1,58 @@
+{% extends "accounts/internal_base.html" %}
+{% load static %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/school-demo-filters.js' %}" defer></script>{% endblock %}
+{% block title %}Modo demonstrativo — TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA · APRESENTAÇÃO{% endblock %}
+{% block heading %}Modo demonstrativo{% endblock %}
+{% block intro %}Escolha uma conta para percorrer a TRILHA como coordenação, professor ou estudante, sem digitar a senha.{% endblock %}
+{% block page_actions %}
+  <a class="button button-secondary" href="{% url 'accounts:admin_schools' %}">Gerenciar escolas</a>
+  {% if demo_account_selection %}<form class="demo-selection-exit" method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Encerrar modo</button></form>{% endif %}
+{% endblock %}
+{% block page_context %}
+<div class="context-row">
+  <span class="context-chip"><span>Escolas</span>{{ school_count }}</span>
+  <span class="context-chip"><span>Contas de escola</span>{{ member_count }}</span>
+</div>
+{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="demo-accounts-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">TROCA RÁPIDA DE CONTA</p>
+      <h2 id="demo-accounts-title">Contas do sistema</h2>
+      <p class="card-sub">A lista reúne as contas de todas as escolas. Contas sem acesso ativo permanecem visíveis, mas não podem ser abertas em modo demonstrativo.</p>
+    </div>
+  </div>
+  <div class="demo-directory demo-directory-global" data-demo-directory>
+    <div class="demo-directory-controls">
+      <label class="demo-search-label" for="demo-account-search">Pesquisar contas</label>
+      <input class="filter-input demo-search" id="demo-account-search" type="search" placeholder="Nome, email ou escola" autocomplete="off" data-demo-search>
+      <label class="list-sort-control demo-sort-control"><span>Ordenar por escola e nome</span><select data-demo-sort aria-label="Ordenar contas demonstrativas"><option value="asc">A a Z</option><option value="desc">Z a A</option></select></label>
+      <div class="demo-role-filters" role="group" aria-label="Filtrar contas por papel">
+        <button class="demo-filter-button is-active" type="button" data-demo-filter="all" aria-pressed="true">Todas <span>{{ member_count }}</span></button>
+        {% for group in groups %}<button class="demo-filter-button" type="button" data-demo-filter="{{ group.role }}" aria-pressed="false">{{ group.label }} <span>{{ group.members|length }}</span></button>{% endfor %}
+      </div>
+    </div>
+    <p class="demo-results-count" data-demo-results aria-live="polite"></p>
+    <ul class="demo-list" data-demo-list data-page-size="10" id="demo-accounts-list" data-item-label="contas" data-item-label-one="conta">
+      {% for group in groups %}
+        {% for person in group.members %}
+          <li data-demo-account data-role="{{ group.role }}" data-sort-value="{{ person.school.name }} {{ person.get_full_name|default:person.email }}">
+            <span class="demo-person"><strong>{{ person.get_full_name|default:person.email }}</strong><small>{{ person.email }} · {{ person.school.name }}</small></span>
+            <span class="demo-person-meta">
+              <span class="demo-role-tag role-{{ group.role }}">{{ group.label }}</span>
+              {% if not person.can_authenticate %}<span class="status-pill status-closed">{{ person.get_status_display }}</span>
+              {% elif demo_user_id == person.pk %}<span class="status-pill is-private">Conta atual</span>
+              {% else %}<form method="post" action="{% url 'accounts:admin_demo_login' person.school.pk person.pk %}">{% csrf_token %}<button class="button button-secondary button-compact" type="submit">Acessar</button></form>{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      {% endfor %}
+    </ul>
+    <nav class="list-pagination" data-demo-pagination aria-label="Paginação das contas demonstrativas" aria-controls="demo-accounts-list" hidden><button type="button" data-demo-previous aria-label="Página anterior de contas demonstrativas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-demo-page-status role="status" aria-live="polite"></span><button type="button" data-demo-next aria-label="Próxima página de contas demonstrativas"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
+    {% if not member_count %}<p class="empty-state">Não há contas de escola disponíveis nesta instância.</p>{% endif %}
+    <p class="demo-no-results" data-demo-empty hidden>Nenhuma conta corresponde à pesquisa e ao filtro escolhidos.</p>
+  </div>
+</section>
+{% endblock %}

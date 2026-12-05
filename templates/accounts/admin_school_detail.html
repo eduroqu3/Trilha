@@ -82,7 +82,7 @@
     </div>
     <div class="page-actions">
       {% if school.approval_status == 'approved' and school.created_by and not school.created_by.email_verified %}<form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}<button class="button button-secondary" type="submit">Reenviar confirmação</button></form>{% endif %}
-      <form method="post" action="{% url 'accounts:admin_school_toggle' school.pk %}">{% csrf_token %}<button class="button {% if school.is_active %}button-secondary{% else %}button-primary{% endif %}" type="submit">{% if school.is_active %}Desativar escola{% else %}Ativar escola{% endif %}</button></form>
+      <form method="post" action="{% url 'accounts:admin_school_toggle' school.pk %}" data-confirm="{% if school.is_active %}Desativar a escola {{ school.name }}? Todas as contas perderão o acesso até a reativação.{% else %}Ativar a escola {{ school.name }} novamente?{% endif %}">{% csrf_token %}<button class="button {% if school.is_active %}button-secondary{% else %}button-primary{% endif %}" type="submit">{% if school.is_active %}Desativar escola{% else %}Ativar escola{% endif %}</button></form>
       <button class="button button-danger" type="button" data-modal-open="delete-school-{{ school.pk }}">Remover escola</button>
     </div>
   </div>

@@ -3,7 +3,7 @@
 {% block eyebrow %}RESULTADOS AGREGADOS{% endblock %}
 {% block heading %}{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}{% endblock %}
 {% block intro %}{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }} · {{ evaluation.period.name }}{% endblock %}
-{% block page_actions %}{% if metrics.released %}<a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if metrics.released %}<a class="button button-primary" href="{% url 'accounts:evaluation_pdf' evaluation.pk %}">Baixar PDF</a><a class="button button-secondary" href="{% url 'accounts:evaluation_csv' evaluation.pk %}">Baixar CSV</a>{% endif %}{% endblock %}
 {% block page_context %}<div class="context-row"><span class="context-chip"><span>Ciclo</span>{{ evaluation.period.starts_on|date:"d/m/Y" }} a {{ evaluation.period.ends_on|date:"d/m/Y" }}</span><span class="context-chip"><span>Mínimo</span>5 respostas por recorte</span></div>{% endblock %}
 {% block card %}
 {% if metrics.released %}
@@ -50,7 +50,7 @@
         <p class="result-kicker">COMENTÁRIOS</p>
         <h2 id="results-comments-title">Comentários moderados</h2>
       </div>
-      {% if is_coordinator %}<a class="text-link" href="{% url 'accounts:moderation' %}">Fila de moderação <span aria-hidden="true">→</span></a>{% endif %}
+      {% if is_coordinator %}<a class="text-link" href="{% url 'accounts:moderation' %}">Fila de moderação</a>{% endif %}
     </div>
     {% if comments %}
       <ul class="comment-list">

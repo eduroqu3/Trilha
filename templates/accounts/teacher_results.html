@@ -1,0 +1,121 @@
+{% extends "accounts/internal_base.html" %}
+{% load l10n %}
+{% block title %}Meus resultados — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:dashboard' %}">Painel</a><span aria-hidden="true">/</span><span aria-current="page">Meus resultados</span></nav>{% endblock %}
+{% block eyebrow %}ESCUTA DA ESCOLA{% endblock %}
+{% block heading %}Meus resultados{% endblock %}
+{% block intro %}Médias agregadas das avaliações das suas turmas, com proteção de anonimato e leitura descritiva.{% endblock %}
+{% block card %}
+<div class="metric-grid metric-grid-4">
+  <article class="metric-card"><span>Média geral</span><strong>{% if metrics.general.released %}{{ metrics.general.average }}{% else %}—{% endif %}</strong><small>{% if metrics.general.released %}{{ metrics.general.count }} respostas{% else %}aguardando 5 respostas{% endif %}</small></article>
+  <article class="metric-card"><span>Participação</span><strong>{% if participation.rate %}{{ participation.rate }}%{% else %}—{% endif %}</strong><small>{% if participation.rate %}de {{ participation.possible_responses }} respostas possíveis{% else %}amostra ainda pequena{% endif %}</small></article>
+  <article class="metric-card"><span>Coordenação</span><strong>{% if coordinator_metrics.released %}{{ coordinator_metrics.average }}{% else %}—{% endif %}</strong><small>últimos 12 meses</small></article>
+  <article class="metric-card"><span>Média da escola</span><strong>{% if school_metrics.released %}{{ school_metrics.average }}{% else %}—{% endif %}</strong><small>pergunta geral, ciclos liberados</small></article>
+</div>
+
+<section class="panel-card filter-card" aria-labelledby="teacher-results-filter-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">RECORTE</p>
+      <h2 id="teacher-results-filter-title">Ciclo, turma e disciplina</h2>
+      <p class="card-sub">Os filtros valem para as médias, a participação e a comparação abaixo.</p>
+    </div>
+    {% if period %}<span class="status-pill {% if status.key == 'open' %}is-open{% else %}status-closed{% endif %}">{{ status.label }}</span>{% endif %}
+  </div>
+  <form method="get" class="filter-form">
+    <div class="form-field">
+      <label for="teacher-period">Ciclo</label>
+      <select id="teacher-period" name="ciclo" data-auto-submit>
+        {% for item in periods %}<option value="{{ item.pk }}"{% if period and item.pk == period.pk %} selected{% endif %}>{{ item.name }} · {{ item.starts_on|date:"d/m/Y" }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="teacher-classroom">Turma</label>
+      <select id="teacher-classroom" name="turma">
+        <option value="">Todas</option>
+        {% for classroom in classrooms %}<option value="{{ classroom.pk }}"{% if filters.classroom_id == classroom.pk|stringformat:"s" %} selected{% endif %}>{{ classroom.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="teacher-subject">Disciplina</label>
+      <select id="teacher-subject" name="disciplina">
+        <option value="">Todas</option>
+        {% for subject in subjects %}<option value="{{ subject.pk }}"{% if filters.subject_id == subject.pk|stringformat:"s" %} selected{% endif %}>{{ subject.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="button button-primary" type="submit">Aplicar filtros</button>
+  </form>
+  {% if provisional %}<div class="inline-note" role="status"><strong>Leitura provisória.</strong> O ciclo ainda está em andamento; as médias podem mudar.</div>{% endif %}
+</section>
+
+<section class="panel-card" aria-labelledby="teacher-evaluations-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">POR VÍNCULO</p>
+      <h2 id="teacher-evaluations-title">Média geral e por pergunta</h2>
+      <p class="card-sub">Cada vínculo é uma turma e disciplina. Perguntas abaixo de cinco respostas não são divulgadas.</p>
+    </div>
+  </div>
+  {% if rows %}
+    <div class="dimension-grid">
+      {% for row in rows %}
+        <article class="dimension-card">
+          <div class="dimension-head">
+            <h3>{{ row.evaluation.teaching_assignment.classroom.name }} · {{ row.evaluation.teaching_assignment.subject.name }}</h3>
+            <strong>{% if row.metrics.general.released %}{{ row.metrics.general.average }}{% else %}—{% endif %}</strong>
+          </div>
+          {% if row.metrics.released %}
+            <p class="chart-caption">{{ row.metrics.response_count }} respostas no recorte</p>
+            <ul class="question-averages">
+              {% for question in row.metrics.questions %}
+                <li>{% if question.released %}<span>{{ question.text }}</span><strong>{{ question.average }}</strong>{% else %}<span>{{ question.text }}</span><em>Aguardando amostra</em>{% endif %}</li>
+              {% endfor %}
+            </ul>
+            <a class="text-button" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Ver distribuição e comentários</a>
+          {% else %}
+            <p class="threshold-note">Ainda não há cinco respostas neste vínculo.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">Nenhum vínculo corresponde aos filtros deste ciclo.</p>
+  {% endif %}
+</section>
+
+<section class="panel-card" aria-labelledby="teacher-comparison-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">TENDÊNCIA</p>
+      <h2 id="teacher-comparison-title">Comparação entre ciclos</h2>
+      <p class="card-sub">Somente ciclos encerrados com o mesmo questionário e amostra mínima são comparáveis.</p>
+    </div>
+  </div>
+  {% if comparison.valid %}
+    <p class="aggregate-score">{{ comparison.current.average }} <span>neste ciclo</span></p>
+    <p class="chart-caption">{{ comparison.previous.period.name }}: {{ comparison.previous.average }} · diferença de {{ comparison.delta }} ponto(s), sinal de mudança {{ comparison.signal }}.</p>
+  {% else %}
+    <p class="threshold-note">{{ comparison.reason }}</p>
+  {% endif %}
+  {% if chart.points|length > 1 %}
+    <figure class="chart-figure">
+      <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Evolução da média geral nos seus vínculos">
+        <polyline points="{{ chart.polyline }}" fill="none" stroke="var(--deep)" stroke-width="2"></polyline>
+        {% for point in chart.points %}<circle cx="{{ point.x|unlocalize }}" cy="{{ point.y|unlocalize }}" r="3.5" fill="var(--deep)"></circle>{% endfor %}
+      </svg>
+      <figcaption>Média geral (1 a 5) nos ciclos em que você participou.</figcaption>
+    </figure>
+  {% elif chart.points|length == 1 %}
+    <p class="chart-caption">A tendência aparece quando houver pelo menos dois ciclos com resultados comparáveis. Por enquanto, veja o ciclo disponível na tabela abaixo.</p>
+  {% endif %}
+  {% if chart.points %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="sr-only">Tabela alternativa do gráfico de tendência</caption>
+        <thead><tr><th scope="col">Ciclo</th><th scope="col">Média geral</th><th scope="col">Respostas</th></tr></thead>
+        <tbody>{% for item in series %}<tr><td>{{ item.period.name }}</td><td>{{ item.value }}</td><td>{{ item.count }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

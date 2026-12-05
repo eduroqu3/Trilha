@@ -1,37 +1,78 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}{{ period.name }} — TRILHA{% endblock %}
+{% block breadcrumb %}<nav class="breadcrumb" aria-label="Você está em"><a href="{% url 'accounts:cycles' %}">Ciclos</a><span aria-hidden="true">/</span><span aria-current="page">{{ period.name }}</span></nav>{% endblock %}
 {% block eyebrow %}CICLO DE ESCUTA{% endblock %}
 {% block heading %}{{ period.name }}{% endblock %}
 {% block intro %}{{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }}{% endblock %}
-{% block page_context %}<p class="page-context"><span class="status-pill status-{{ status.key }}">{{ status.label }}</span></p>{% endblock %}
+{% block page_context %}<p class="page-context"><span class="status-pill status-{{ status.key }}">{{ status.label }}</span>{% if is_draft %} · não aparece para os alunos{% endif %}</p>{% endblock %}
 {% block page_actions %}
   <div class="workspace-actions">
-    {% if pending_comments %}<a class="button button-secondary" href="{% url 'accounts:moderation' %}?ciclo={{ period.pk }}">Revisar {{ pending_comments }} {% if pending_comments == 1 %}comentário{% else %}comentários{% endif %} <span aria-hidden="true">→</span></a>{% endif %}
-    <a class="button button-secondary" href="{% url 'accounts:cycle_edit' period.pk %}">Editar ciclo</a>
-    {% if not total_responses and not pending_comments %}
-      <form method="post" action="{% url 'accounts:cycle_delete' period.pk %}" data-confirm="Excluir o ciclo {{ period.name }}? Nenhuma resposta será removida porque não há registros.">{% csrf_token %}<button class="button button-danger" type="submit">Excluir ciclo</button></form>
-    {% endif %}
+    {% if pending_comments %}<a class="button button-secondary" href="{% url 'accounts:moderation' %}?ciclo={{ period.pk }}">Revisar {{ pending_comments }} {% if pending_comments == 1 %}comentário{% else %}comentários{% endif %}</a>{% endif %}
+    <a class="button button-secondary" href="{% url 'accounts:cycle_questionnaire_preview' period.pk %}">Prévia do questionário</a>
+    <a class="button button-primary" href="{% url 'accounts:cycle_wizard' period.pk 'dados' %}">Configurar ciclo</a>
   </div>
 {% endblock %}
 {% block card %}
-<div class="metric-grid metric-grid-3">
-  <article class="metric-card"><span>Avaliações</span><strong>{{ rows|length }}</strong><small>vínculos no ciclo</small></article>
+<div class="metric-grid metric-grid-4">
+  <article class="metric-card"><span>Vínculos</span><strong>{{ rows|length }}</strong><small>participantes do ciclo</small></article>
+  <article class="metric-card"><span>Turmas</span><strong>{{ participants|length }}</strong><small>com vínculos participantes</small></article>
   <article class="metric-card"><span>Respostas</span><strong>{{ total_responses }}</strong><small>contribuições anônimas</small></article>
   <article class="metric-card"><span>Liberados</span><strong>{{ released_count }}</strong><small>recortes com 5+ respostas</small></article>
 </div>
+
+{% if not validation.valid %}
+  <div class="inline-note notice-warning" role="alert">
+    <strong>Questionário incompleto.</strong>
+    <ul>{% for error in validation.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">Ajustar questionário</a>
+  </div>
+{% endif %}
+
+<section class="panel-card" aria-labelledby="cycle-questionnaire-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">QUESTIONÁRIO</p>
+      <h2 id="cycle-questionnaire-title">{{ validation.count }} {% if validation.count == 1 %}pergunta{% else %}perguntas{% endif %} neste ciclo</h2>
+      <p class="card-sub">{{ period.questionnaire_instructions }}</p>
+    </div>
+    <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'questionario' %}">{% if questionnaire_locked %}Ver questionário{% else %}Modelar questionário{% endif %}</a>
+  </div>
+  <ol class="question-list">
+    {% for item in selection %}
+      <li>
+        <span class="question-number" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+        <div class="question-copy">
+          <p>{{ item.question.text }}</p>
+          <div class="question-actions">
+            {% if item.question.is_general %}<span class="status-pill is-open">Indicador geral</span>{% endif %}
+            {% if not item.question.is_active %}<span class="status-pill status-closed">Inativa no catálogo</span>{% endif %}
+          </div>
+        </div>
+      </li>
+    {% empty %}
+      <li class="empty-state">Nenhuma pergunta selecionada para este ciclo.</li>
+    {% endfor %}
+  </ol>
+  {% if questionnaire_locked %}<p class="threshold-note">O ciclo já recebeu respostas ou está em andamento. O questionário permanece preservado para manter a comparabilidade do histórico.</p>{% endif %}
+</section>
 
 <section class="panel-card" aria-labelledby="cycle-evaluations-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">PARTICIPANTES</p>
-      <h2 id="cycle-evaluations-title">Avaliações do ciclo</h2>
+      <h2 id="cycle-evaluations-title">Vínculos do ciclo</h2>
       <p class="card-sub">Cada linha é um vínculo de ensino. Os resultados só são liberados a partir de cinco respostas.</p>
     </div>
+    <a class="text-link" href="{% url 'accounts:cycle_wizard' period.pk 'vinculos' %}">{% if participants_locked %}Ver participantes{% else %}Definir vínculos participantes{% endif %}</a>
   </div>
   {% if rows %}
-    <div class="data-list list-scroll">
+    <div class="list-toolbar collection-list-controls" data-list-controls>
+      <label class="search-field"><span class="sr-only">Pesquisar vínculos do ciclo</span><input class="filter-input" type="search" placeholder="Pesquisar professor, turma ou disciplina" aria-label="Pesquisar vínculos do ciclo" data-list-search></label>
+      <label class="list-sort-control"><span>Ordenar vínculos</span><select data-list-sort aria-label="Ordenar vínculos do ciclo"><option value="asc">Professor (A a Z)</option><option value="desc">Professor (Z a A)</option></select></label>
+    </div>
+    <div class="data-list" data-paginated-list data-page-size="6" data-empty-text="Nenhum vínculo corresponde à pesquisa." id="cycle-assignment-list" data-item-label="vínculos" data-item-label-one="vínculo">
       {% for row in rows %}
-        <div class="data-row">
+        <div class="data-row" data-list-item data-sort-value="{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }}" data-filter-value="{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }} {{ row.evaluation.teaching_assignment.classroom.name }} {{ row.evaluation.teaching_assignment.subject.name }}">
           <div class="data-main">
             <strong>{{ row.evaluation.teaching_assignment.teacher.get_full_name|default:row.evaluation.teaching_assignment.teacher.email }}</strong>
             <small>{{ row.evaluation.teaching_assignment.classroom.name }} · {{ row.evaluation.teaching_assignment.subject.name }}</small>
@@ -41,13 +82,28 @@
             <span class="status-pill {% if row.released %}is-open{% else %}is-waiting{% endif %}">{% if row.released %}Liberado{% else %}Aguardando{% endif %}</span>
           </div>
           <div class="data-actions">
-            {% if row.released %}<a class="text-button" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Ver resultados <span aria-hidden="true">→</span></a>{% else %}<a class="text-button text-button-muted" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Detalhes <span aria-hidden="true">→</span></a>{% endif %}
+            {% if row.released %}<a class="text-button" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Ver resultados</a>{% else %}<a class="text-button text-button-muted" href="{% url 'accounts:evaluation_results' row.evaluation.pk %}">Detalhes</a>{% endif %}
           </div>
         </div>
       {% endfor %}
     </div>
+    <nav class="list-pagination" data-list-pagination aria-label="Paginação de vínculos do ciclo" aria-controls="cycle-assignment-list" hidden><button type="button" data-page-previous aria-label="Página anterior de vínculos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de vínculos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
   {% else %}
     <p class="empty-state">Este ciclo não tem vínculos participantes.</p>
   {% endif %}
 </section>
+
+{% if not total_responses and not pending_comments %}
+<section class="panel-card danger-card" aria-labelledby="cycle-danger-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">ZONA DE RISCO</p>
+      <h2 id="cycle-danger-title">Excluir ciclo</h2>
+      <p class="card-sub">O ciclo ainda não recebeu respostas nem comentários. A exclusão remove a configuração de datas, questionário e vínculos, sem apagar pessoas ou turmas.</p>
+    </div>
+    <form method="post" action="{% url 'accounts:cycle_delete' period.pk %}" data-confirm="Excluir o ciclo {{ period.name }}? Nenhuma resposta será removida porque não há registros.">{% csrf_token %}<button class="button button-danger button-compact" type="submit">Excluir ciclo</button></form>
+  </div>
+</section>
+{% endif %}
 {% endblock %}
+
