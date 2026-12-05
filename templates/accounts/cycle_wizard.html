@@ -162,10 +162,10 @@
                       <strong>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</strong>
                       <small>{{ evaluation.teaching_assignment.subject.name }}</small>
                     </div>
-                    <div class="data-meta"><span class="response-count">{{ evaluation.answer_sheets.count }} {% if evaluation.answer_sheets.count == 1 %}resposta{% else %}respostas{% endif %}</span></div>
+                    <div class="data-meta"><span class="response-count">{{ evaluation.sheet_count }} {% if evaluation.sheet_count == 1 %}resposta{% else %}respostas{% endif %}</span></div>
                     {% if not participants_locked %}
                       <div class="data-actions">
-                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="evaluation_id" value="{{ evaluation.pk }}"><button class="text-button danger-button" type="submit"{% if evaluation.answer_sheets.exists %} disabled title="Vínculo com respostas é preservado"{% endif %}>Remover</button></form>
+                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="evaluation_id" value="{{ evaluation.pk }}"><button class="text-button danger-button" type="submit"{% if evaluation.sheet_count %} disabled title="Vínculo com respostas é preservado"{% endif %}>Remover</button></form>
                       </div>
                     {% endif %}
                   </li>

@@ -2,6 +2,7 @@
 from collections import OrderedDict
 
 from django.db import transaction
+from django.db.models import Count
 
 from .models import (
     EvaluationPeriodQuestion,
@@ -46,16 +47,32 @@ def selection_queryset(period):
     return period.question_selection.select_related("question").order_by("position", "id")
 
 
+def period_selections(period):
+    """Seleção de perguntas do ciclo, carregada uma vez por requisição."""
+    cached = getattr(period, "_selections_cache", None)
+    if cached is None:
+        cached = list(selection_queryset(period))
+        period._selections_cache = cached
+    return cached
+
+
+def reset_period_cache(period):
+    for attribute in ("_selections_cache", "_questions_cache", "_has_responses"):
+        period.__dict__.pop(attribute, None)
+
+
 def questions_for_period(period):
     """Perguntas efetivas do ciclo.
 
     Ciclos migrados sem seleção explícita usam o catálogo ativo como padrão,
     preservando o comportamento anterior à configuração por ciclo.
     """
-    selected = [selection.question for selection in selection_queryset(period)]
-    if selected:
-        return selected
-    return list(active_catalog_questions())
+    cached = getattr(period, "_questions_cache", None)
+    if cached is None:
+        selected = [selection.question for selection in period_selections(period)]
+        cached = selected or list(active_catalog_questions())
+        period._questions_cache = cached
+    return list(cached)
 
 
 def questions_for_period_ids(period):
@@ -75,7 +92,7 @@ def default_selection(period):
 
 def questionnaire_validation(period):
     """Valida o questionário segundo as regras de participação do produto."""
-    selections = list(selection_queryset(period))
+    selections = list(period_selections(period))
     errors = []
     warnings = []
     if not selections:
@@ -101,7 +118,11 @@ def questionnaire_validation(period):
 
 
 def selection_has_responses(period):
-    return period.teacher_evaluations.filter(answer_sheets__isnull=False).exists()
+    cached = getattr(period, "_has_responses", None)
+    if cached is None:
+        cached = period.teacher_evaluations.filter(answer_sheets__isnull=False).exists()
+        period._has_responses = cached
+    return cached
 
 
 def questionnaire_is_locked(period):
@@ -127,6 +148,7 @@ def save_selection(period, question_ids, order=None):
                 question=question,
                 position=int(order.get(question_id, order.get(str(question_id), position))),
             )
+    reset_period_cache(period)
     return questionnaire_validation(period)
 
 
@@ -189,7 +211,7 @@ def remove_evaluation(period, evaluation_id):
 def participants_summary(period):
     """Resumo agrupado por turma, com professores e disciplinas de cada vínculo."""
     groups = OrderedDict()
-    for evaluation in period_evaluations(period):
+    for evaluation in period_evaluations(period).annotate(sheet_total=Count("answer_sheets")):
         assignment = evaluation.teaching_assignment
         group = groups.setdefault(
             assignment.classroom_id,
@@ -202,13 +224,14 @@ def participants_summary(period):
         )
         group["items"].append(evaluation)
         group["evaluation_count"] += 1
-        group["response_count"] += evaluation.answer_sheets.count()
+        group["response_count"] += evaluation.sheet_total
     return list(groups.values())
 
 
-def participant_groups(school, mode):
+def participant_groups(school, mode, assignments=None):
     """Opções dos modais de seleção por professor, disciplina ou turma."""
-    assignments = eligible_assignments(school)
+    if assignments is None:
+        assignments = eligible_assignments(school)
     groups = OrderedDict()
     for assignment in assignments:
         if mode == "professor":

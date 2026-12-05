@@ -34,6 +34,7 @@ from .cycle_config import (
     questions_for_period,
     remove_evaluation,
     save_selection,
+    selection_has_responses,
     selection_queryset,
     step_state,
 )
@@ -233,9 +234,9 @@ def _wizard_url(period, step):
 
 def _wizard_context(request, period, step, form=None):
     validation = questionnaire_validation(period)
-    evaluations = period_evaluations(period)
-    selected_ids = set(evaluations.values_list("teaching_assignment_id", flat=True))
-    eligible = eligible_assignments(period.school)
+    evaluations = list(period_evaluations(period).annotate(sheet_count=Count("answer_sheets")))
+    selected_ids = {evaluation.teaching_assignment_id for evaluation in evaluations}
+    eligible = list(eligible_assignments(period.school))
     selection = list(selection_queryset(period))
     selected_questions = {item.question_id: item for item in selection}
     catalog_rows = [
@@ -272,7 +273,7 @@ def _wizard_context(request, period, step, form=None):
         "participant_count": len(evaluations),
         "selected_assignment_ids": selected_ids,
         "eligible_assignments": eligible,
-        "eligible_count": eligible.count(),
+        "eligible_count": len(eligible),
         "new_assignments": [assignment for assignment in eligible if assignment.pk not in selected_ids],
         "selection": selection,
         "catalog_rows": catalog_rows,
@@ -281,11 +282,11 @@ def _wizard_context(request, period, step, form=None):
         "questionnaire_locked": questionnaire_is_locked(period),
         "participants_locked": participants_are_locked(period),
         "is_draft": not period.is_published,
-        "has_responses": period.teacher_evaluations.filter(answer_sheets__isnull=False).exists(),
+        "has_responses": selection_has_responses(period),
         "period_status": _period_status(period, timezone.localdate()),
-        "teacher_groups": participant_groups(period.school, "professor"),
-        "subject_groups": participant_groups(period.school, "disciplina"),
-        "classroom_groups": participant_groups(period.school, "turma"),
+        "teacher_groups": participant_groups(period.school, "professor", eligible),
+        "subject_groups": participant_groups(period.school, "disciplina", eligible),
+        "classroom_groups": participant_groups(period.school, "turma", eligible),
     }
     if form is not None:
         context["form"] = form
@@ -305,7 +306,9 @@ def cycle_wizard_view(request, period_id=None, step="dados"):
         raise Http404
     period = None
     if period_id is not None:
-        period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
+        period = get_object_or_404(
+            EvaluationPeriod.objects.select_related("school"), pk=period_id, school=school
+        )
     elif step != "dados":
         raise Http404
 

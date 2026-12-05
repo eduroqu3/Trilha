@@ -31,7 +31,7 @@
               <strong>{{ classroom.name }}{% if not classroom.is_active %} <span class="status-pill status-closed">Inativa</span>{% endif %}</strong>
               <small>Ano letivo {{ classroom.academic_year }}</small>
             </span>
-            <span class="data-meta"><span class="response-count">{{ classroom.enrollments.count }} {% if classroom.enrollments.count == 1 %}matrícula{% else %}matrículas{% endif %}</span></span>
+            <span class="data-meta">{% with total_matriculas=classroom.enrollments.all|length %}<span class="response-count">{{ total_matriculas }} {% if total_matriculas == 1 %}matrícula{% else %}matrículas{% endif %}</span>{% endwith %}</span>
             <span class="data-actions">
               <a class="text-button" href="{% url 'accounts:structure' %}?editar-turma={{ classroom.pk }}">Editar</a>
               <form method="post" action="{% url 'accounts:classroom_toggle' classroom.pk %}" data-confirm="{% if classroom.is_active %}Desativar a turma {{ classroom.name }}? O histórico de avaliações é preservado.{% else %}Reativar a turma {{ classroom.name }}?{% endif %}">{% csrf_token %}<button class="text-button {% if classroom.is_active %}danger-button{% endif %}" type="submit">{% if classroom.is_active %}Desativar{% else %}Reativar{% endif %}</button></form>
