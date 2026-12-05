@@ -21,7 +21,13 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import ActivationForm, AdminEmailChangeForm, ClassroomForm, CoordinatorRatingForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
 from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Announcement, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
-from .evaluation_metrics import coordinator_metrics, ensure_default_questions, evaluation_metrics, school_general_metrics
+from .evaluation_metrics import (
+    coordinator_metrics,
+    ensure_default_questions,
+    evaluation_metrics,
+    school_dashboard_counts,
+    school_general_metrics,
+)
 from .email_notifications import send_once
 from .communication_views import student_announcements
 from .cycle_config import period_status
@@ -166,12 +172,11 @@ def dashboard_view(request):
             status = period_status(period, today)
             period.status_key, period.status_label = status["key"], status["label"]
         context["evaluation_periods"] = periods
-        context["periods_count"] = EvaluationPeriod.objects.filter(school=school).count()
-        context["people_count"] = User.objects.filter(school=school).count()
-        context["pending_comments"] = AnonymousComment.objects.filter(
-            evaluation__period__school=school,
-            status=AnonymousComment.Status.PENDING,
-        ).count()
+        (
+            context["periods_count"],
+            context["people_count"],
+            context["pending_comments"],
+        ) = school_dashboard_counts(school)
         context["coordinator_metrics"] = coordinator_metrics(request.user.school, timezone.localdate())
         context["school_general_metrics"] = school_general_metrics(
             TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=school)

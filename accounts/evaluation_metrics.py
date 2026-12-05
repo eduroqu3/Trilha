@@ -1,16 +1,21 @@
 from datetime import date
 
-from django.db.models import Avg, Count, Sum
+from django.db.models import Avg, Count, IntegerField, OuterRef, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .cycle_config import active_catalog_questions, questions_for_period
 from .models import (
     AnonymousAnswer,
     AnonymousAnswerSheet,
+    AnonymousComment,
     CoordinatorRating,
     Enrollment,
+    EvaluationPeriod,
     EvaluationPeriodQuestion,
     EvaluationQuestion,
+    School,
+    User,
 )
 
 MINIMUM_DISCLOSURE_COUNT = 5
@@ -31,6 +36,39 @@ def ensure_default_questions():
             key=key,
             defaults={"text": text, "position": position, "is_general": is_general},
         )
+
+
+def _school_count(queryset, relation):
+    return (
+        queryset.filter(**{relation: OuterRef("pk")})
+        .order_by()
+        .values(relation)
+        .annotate(total=Count("pk"))
+        .values("total")
+    )
+
+
+def school_dashboard_counts(school):
+    """Períodos, pessoas e comentários pendentes do painel em uma só consulta."""
+    periods = _school_count(EvaluationPeriod.objects, "school")
+    people = _school_count(User.objects, "school")
+    pending = _school_count(
+        AnonymousComment.objects.filter(status=AnonymousComment.Status.PENDING),
+        "evaluation__period__school",
+    )
+    row = (
+        School.objects.filter(pk=school.pk)
+        .annotate(
+            periods_total=Coalesce(Subquery(periods, output_field=IntegerField()), 0),
+            people_total=Coalesce(Subquery(people, output_field=IntegerField()), 0),
+            pending_total=Coalesce(Subquery(pending, output_field=IntegerField()), 0),
+        )
+        .values("periods_total", "people_total", "pending_total")
+        .first()
+    )
+    if row is None:
+        return 0, 0, 0
+    return row["periods_total"], row["people_total"], row["pending_total"]
 
 
 def _empty_group(response_count=0):
@@ -364,16 +402,24 @@ def equivalence_key(period, keys=None):
     return tuple(sorted(question.key for question in questions_for_period(period)))
 
 
-def comparable_periods(period, limit=6):
+def comparable_periods(period, limit=6, periods=None):
     """Ciclos encerrados, anteriores e com o mesmo questionário."""
-    candidates = list(
-        period.__class__.objects.filter(
-            school_id=period.school_id,
-            is_published=True,
-            ends_on__lt=period.starts_on,
+    if periods is None:
+        candidates = list(
+            period.__class__.objects.filter(
+                school_id=period.school_id,
+                is_published=True,
+                ends_on__lt=period.starts_on,
+            )
+            .order_by("-ends_on", "-pk")
         )
-        .order_by("-ends_on", "-pk")
-    )
+    else:
+        candidates = [
+            item
+            for item in periods
+            if item.pk != period.pk and item.is_published and item.ends_on < period.starts_on
+        ]
+        candidates.sort(key=lambda item: (item.ends_on, item.pk), reverse=True)
     if not candidates:
         return []
     keys = question_keys_by_period([period] + candidates)

@@ -605,7 +605,7 @@ def _results_context(request, school):
         "disciplina": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
         "turma": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
     }
-    selected_periods = comparable_periods(period, limit=5)
+    selected_periods = comparable_periods(period, limit=5, periods=periods)
     chart_periods = list(reversed(selected_periods)) + [period]
     previous = selected_periods[0] if selected_periods else None
     all_periods = {item.pk: item for item in chart_periods + [previous, period] if item}
