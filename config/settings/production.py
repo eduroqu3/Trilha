@@ -22,6 +22,7 @@ DATABASES = {
         ssl_require=True,
     )
 }
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 database_host = DATABASES["default"].get("HOST", "")
 if database_host.startswith("db.") and database_host.endswith(".supabase.co"):
     project_ref = database_host[3:-len(".supabase.co")]

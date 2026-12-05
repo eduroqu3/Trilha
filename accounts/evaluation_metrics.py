@@ -263,17 +263,18 @@ def coordinator_metrics(school, today=None):
     ratings = CoordinatorRating.objects.filter(
         school=school, month__gte=start_month, month__lte=current_month
     )
-    aggregate = ratings.aggregate(count=Count("id"), average=Avg("score"))
-    released = aggregate["count"] >= MINIMUM_DISCLOSURE_COUNT
     monthly = list(ratings.values("month").annotate(count=Count("id"), average=Avg("score")).order_by("month"))
+    total_count = sum(row["count"] for row in monthly)
+    weighted_total = sum(row["average"] * row["count"] for row in monthly)
+    released = total_count >= MINIMUM_DISCLOSURE_COUNT
     visible_months = [
         {"month": row["month"], "count": row["count"], "average": round(row["average"], 2)}
         for row in monthly if row["count"] >= MINIMUM_DISCLOSURE_COUNT
     ]
     return {
         "released": released,
-        "count": aggregate["count"],
-        "average": round(aggregate["average"], 2) if released else None,
+        "count": total_count,
+        "average": round(weighted_total / total_count, 2) if released else None,
         "start_month": start_month,
         "end_month": current_month,
         "months": visible_months,
@@ -329,6 +330,29 @@ def question_keys_by_period(periods):
                 fallback = tuple(
                     sorted(active_catalog_questions().values_list("key", flat=True))
                 )
+            result[period_id] = fallback
+    return result
+
+
+def question_ids_by_period(periods):
+    """Ids das perguntas efetivas de vários ciclos em uma única consulta."""
+    periods = list(periods)
+    ids = {period.pk: [] for period in periods}
+    if ids:
+        for period_id, question_id in (
+            EvaluationPeriodQuestion.objects.filter(period_id__in=list(ids))
+            .order_by("position", "id")
+            .values_list("period_id", "question_id")
+        ):
+            ids[period_id].append(question_id)
+    fallback = None
+    result = {}
+    for period_id, selected in ids.items():
+        if selected:
+            result[period_id] = selected
+        else:
+            if fallback is None:
+                fallback = list(active_catalog_questions().values_list("pk", flat=True))
             result[period_id] = fallback
     return result
 

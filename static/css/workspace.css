@@ -225,6 +225,7 @@
 .account-copy strong {
   display: -webkit-box;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--white);
   font-family: var(--serif);
   font-size: clamp(16px, 1.25vw, 19px);

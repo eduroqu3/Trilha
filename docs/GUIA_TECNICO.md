@@ -105,10 +105,11 @@ As imagens ficam em `capturas/` e são histórico visual, não fonte de verdade 
 ## Performance e resposta
 
 - Evitar N+1: consultas de listas e painéis devem usar `select_related`/`prefetch_related` e agregações no banco.
+- Resultados e meus resultados usam `answers_cache`/`metrics_from_cache` (`accounts/evaluation_metrics.py`): duas consultas carregam respostas e contagens de todos os ciclos comparados e o restante é agregado em memória. A tela de resultados caiu de 123 para 12 consultas e de 16 s para cerca de 2 s no Render.
 - Listas extensas usam paginação no cliente com `data-paginated-list`; filtros e ordenação são locais e não recarregam a página.
 - Ações usam POST + redirect + `django.contrib.messages`; o Django devolve o estado atualizado na própria navegação, sem exigir reinício de servidor ou limpeza de cache.
 - O seed altera o banco diretamente; como o Django lê o banco a cada requisição, a interface reflete os dados novos imediatamente.
-- `DATABASE_CONN_MAX_AGE` reduz o custo de novas conexões; no Render o pooler do Supabase evita problemas de IPv6.
+- `DATABASE_CONN_MAX_AGE` reduz o custo de novas conexões; no Render o pooler do Supabase evita problemas de IPv6 e `CONN_HEALTH_CHECKS` descarta conexões ociosas já encerradas, sem exigir reinício do serviço.
 - WhiteNoise serve os estáticos com cache; não editar `staticfiles/` (saída de build).
 - Ao investigar lentidão, medir TTFB e tempo de render por página antes de alterar código; cold start do plano free é o principal fator externo.
 

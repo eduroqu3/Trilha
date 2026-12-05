@@ -18,7 +18,8 @@ com `loading="lazy"` (por exemplo, a foto da seção coletiva da landing page).
 As imagens são mantidas apenas como histórico visual. Foram regeradas em 05/12/2026 depois da rodada de refinamentos visuais
 (paleta branco/verde/dourado, badges, ciclos, lembretes e administração). A pasta
 `capturas/inspecao/` reúne as capturas de auditoria por rota e perfil, incluindo
-390 px, usadas para validar cada achado da seção 10 de `docs/PENDENCIAS.md`.
+390 px. A pasta `capturas/hospedado/` registra a inspeção da versão publicada no
+Render, com a escola criada para os testes de email.
 
 ## Público
 

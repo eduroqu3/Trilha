@@ -10,11 +10,14 @@ from django.utils import timezone
 
 from .cycle_config import questions_for_period
 from .evaluation_metrics import (
+    answers_cache,
     change_signal,
     coordinator_metrics,
+    enrollments_for,
     equivalence_key,
     evaluation_metrics,
     group_metrics,
+    metrics_from_cache,
     participation_metrics,
     previous_comparable_period,
     school_general_metrics,
@@ -264,13 +267,15 @@ def _teacher_evaluations(teacher, period, classroom_id="", subject_id=""):
     return evaluations
 
 
-def _teacher_comparison(teacher, period, previous, filters):
+def _teacher_comparison(teacher, period, previous, filters, current_metrics=None, previous_metrics=None):
     if not previous:
         return {"valid": False, "reason": "Ainda não há um ciclo encerrado equivalente para comparar."}
     if equivalence_key(period) != equivalence_key(previous):
         return {"valid": False, "reason": "Os ciclos usam perguntas ou escalas diferentes e não são equivalentes."}
-    current_metrics = group_metrics(_teacher_evaluations(teacher, period, **filters))
-    previous_metrics = group_metrics(_teacher_evaluations(teacher, previous, **filters))
+    if current_metrics is None:
+        current_metrics = group_metrics(_teacher_evaluations(teacher, period, **filters))
+    if previous_metrics is None:
+        previous_metrics = group_metrics(_teacher_evaluations(teacher, previous, **filters))
     if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
         return {"valid": False, "reason": "Um dos ciclos não reúne o mínimo de cinco respostas para comparação segura."}
     current_average = current_metrics["general"]["average"]
@@ -305,16 +310,53 @@ def teacher_results_view(request):
     }
     evaluations = list(_teacher_evaluations(user, selected, **filters)) if selected else []
     previous = previous_comparable_period(selected) if selected else None
-    comparison = _teacher_comparison(user, selected, previous, filters) if selected else {"valid": False, "reason": ""}
+    chart_periods = list(reversed(periods))[-6:]
+    all_periods = {
+        period.pk: period
+        for period in chart_periods + [selected, previous]
+        if period is not None
+    }
+    evals_by_period = {
+        pk: list(_teacher_evaluations(user, period, **filters))
+        for pk, period in all_periods.items()
+    }
+    question_ids = {
+        pk: [question.pk for question in questions_for_period(period)]
+        for pk, period in all_periods.items()
+    }
+    cache = answers_cache(
+        [evaluation for period_evaluations in evals_by_period.values() for evaluation in period_evaluations]
+    )
+    period_metrics_cache = {}
+
+    def period_metrics(period):
+        if period.pk not in period_metrics_cache:
+            period_metrics_cache[period.pk] = metrics_from_cache(
+                cache, evals_by_period[period.pk], question_ids[period.pk]
+            )
+        return period_metrics_cache[period.pk]
+
+    comparison = (
+        _teacher_comparison(
+            user,
+            selected,
+            previous,
+            filters,
+            current_metrics=period_metrics(selected),
+            previous_metrics=period_metrics(previous) if previous else None,
+        )
+        if selected
+        else {"valid": False, "reason": ""}
+    )
     rows = [
-        {"evaluation": evaluation, "metrics": evaluation_metrics(evaluation)}
+        {"evaluation": evaluation, "metrics": metrics_from_cache(cache, [evaluation], question_ids[selected.pk])}
         for evaluation in evaluations
     ]
     series = []
-    for period in list(reversed(periods))[-6:]:
-        period_metrics = group_metrics(_teacher_evaluations(user, period, **filters))
-        if period_metrics["general"]["released"]:
-            series.append({"period": period, "value": period_metrics["general"]["average"], "count": period_metrics["general"]["count"]})
+    for period in chart_periods:
+        metrics = period_metrics(period)
+        if metrics["general"]["released"]:
+            series.append({"period": period, "value": metrics["general"]["average"], "count": metrics["general"]["count"]})
     classrooms = Classroom.objects.filter(
         teaching_assignments__teacher=user, teaching_assignments__evaluations__period=selected
     ).distinct().order_by("name") if selected else Classroom.objects.none()
@@ -328,8 +370,12 @@ def teacher_results_view(request):
             "key": "open" if selected and selected.is_open else ("closed" if selected else "empty"),
             "label": "Em andamento" if selected and selected.is_open else ("Encerrado" if selected else "Sem ciclo"),
         },
-        "metrics": group_metrics(evaluations),
-        "participation": participation_metrics(evaluations),
+        "metrics": period_metrics(selected) if selected else group_metrics(evaluations),
+        "participation": participation_metrics(
+            evaluations,
+            response_count=period_metrics(selected)["response_count"] if selected else None,
+            enrollments_by_classroom=enrollments_for(evaluations),
+        ),
         "rows": rows,
         "comparison": comparison,
         "chart": svg_line_chart(series),

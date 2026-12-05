@@ -96,6 +96,9 @@ DATABASES = {
         ssl_require=not DEBUG,
     )
 }
+# O pooler do Supabase encerra conexões ociosas; a checagem evita erros de
+# conexão reaproveitada e a necessidade de reiniciar o serviço.
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [

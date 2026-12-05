@@ -51,6 +51,7 @@ from .evaluation_metrics import (
     metrics_from_cache,
     participation_metrics,
     previous_comparable_period,
+    question_ids_by_period,
     svg_line_chart,
 )
 from .forms import CycleDataForm, CycleQuestionnaireForm, SchoolReminderForm, UserEditForm
@@ -611,10 +612,7 @@ def _results_context(request, school):
     evals_by_period = {
         pk: list(_filtered_evaluations(item, filters)) for pk, item in all_periods.items()
     }
-    question_ids = {
-        pk: [question.pk for question in questions_for_period(item)]
-        for pk, item in all_periods.items()
-    }
+    question_ids = question_ids_by_period(all_periods.values())
     cache = answers_cache(
         [evaluation for evaluations in evals_by_period.values() for evaluation in evaluations]
     )
@@ -659,16 +657,25 @@ def _results_context(request, school):
     )
     compare_series = series
     compare_chart = chart
-    teachers = User.objects.filter(
-        teaching_assignments__evaluations__period=period,
-        role=User.Role.TEACHER,
-    ).distinct().order_by("first_name", "last_name")
-    classrooms = Classroom.objects.filter(
-        teaching_assignments__evaluations__period=period
-    ).distinct().order_by("name")
-    subjects = Subject.objects.filter(
-        teaching_assignments__evaluations__period=period
-    ).distinct().order_by("name")
+    dropdown_evaluations = (
+        base_list if not any(filters.values()) else list(period_evaluations(period))
+    )
+    teachers = sorted(
+        {
+            evaluation.teaching_assignment.teacher
+            for evaluation in dropdown_evaluations
+            if evaluation.teaching_assignment.teacher.role == User.Role.TEACHER
+        },
+        key=lambda teacher: ((teacher.first_name or "").lower(), (teacher.last_name or "").lower()),
+    )
+    classrooms = sorted(
+        {evaluation.teaching_assignment.classroom for evaluation in dropdown_evaluations},
+        key=lambda classroom: classroom.name.lower(),
+    )
+    subjects = sorted(
+        {evaluation.teaching_assignment.subject for evaluation in dropdown_evaluations},
+        key=lambda subject: subject.name.lower(),
+    )
     pending_comments = AnonymousComment.objects.filter(
         evaluation__period=period,
         status=AnonymousComment.Status.PENDING,
