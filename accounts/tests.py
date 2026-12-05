@@ -900,6 +900,13 @@ class InternalNavigationAndFeedbackTests(TestCase):
         self.assertIn("TRILHA", response.content.decode())
         self.assertIn("error-shell", response.content.decode())
 
+    def test_not_found_page_keeps_trilha_identity_with_debug_on(self):
+        not_found = self.client.get("/endereco-inexistente/")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertContains(not_found, "error-shell", status_code=404)
+        self.assertContains(not_found, "Página não encontrada", status_code=404)
+        self.assertNotContains(not_found, "Page not found", status_code=404)
+
 class AdministrationAndCrudTests(TestCase):
     def setUp(self):
         from datetime import timedelta
@@ -950,11 +957,13 @@ class AdministrationAndCrudTests(TestCase):
         self.client.force_login(self.admin)
         dashboard = self.client.get(reverse("accounts:admin_dashboard"))
         self.assertEqual(dashboard.status_code, 200)
-        self.assertContains(dashboard, "Escola Pendente")
-        self.assertContains(dashboard, "Fila de aprovação")
+        self.assertNotContains(dashboard, "Escola Pendente")
+        registrations = self.client.get(reverse("accounts:admin_registrations"))
+        self.assertContains(registrations, "Escola Pendente")
+        self.assertContains(registrations, "Cadastros pendentes")
 
         approved = self.client.post(reverse("accounts:admin_school_approve", args=[pending_school.pk]))
-        self.assertRedirects(approved, reverse("accounts:admin_schools"))
+        self.assertRedirects(approved, reverse("accounts:admin_registrations"))
         pending_school.refresh_from_db()
         pending_coord.refresh_from_db()
         self.assertEqual(pending_school.approval_status, School.ApprovalStatus.APPROVED)
@@ -970,7 +979,7 @@ class AdministrationAndCrudTests(TestCase):
         self.assertRedirects(login, reverse("accounts:dashboard"))
 
         disabled = self.client.post(reverse("accounts:admin_school_toggle", args=[pending_school.pk]))
-        self.assertRedirects(disabled, reverse("accounts:admin_schools"))
+        self.assertRedirects(disabled, reverse("accounts:admin_school_detail", args=[pending_school.pk]))
         pending_school.refresh_from_db()
         self.assertFalse(pending_school.is_active)
         self.assertRedirects(
@@ -988,17 +997,19 @@ class AdministrationAndCrudTests(TestCase):
             school=rejected_school, role=User.Role.COORDINATOR, status=User.Status.PENDING, email_verified=True,
         )
         rejected = self.client.post(reverse("accounts:admin_school_reject", args=[rejected_school.pk]), {"review_note": "Cadastro incompleto."})
-        self.assertRedirects(rejected, reverse("accounts:admin_schools"))
+        self.assertRedirects(rejected, reverse("accounts:admin_registrations"))
         rejected_school.refresh_from_db()
         rejected_coord.refresh_from_db()
         self.assertEqual(rejected_school.approval_status, School.ApprovalStatus.REJECTED)
         self.assertEqual(rejected_school.review_note, "Cadastro incompleto.")
         self.assertEqual(rejected_coord.status, User.Status.DISABLED)
         self.assertEqual(self.client.get(reverse("accounts:admin_schools")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("accounts:admin_school_detail", args=[self.school.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("accounts:admin_school_demo", args=[self.school.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse("accounts:admin_school_metrics")).status_code, 200)
         self.assertEqual(self.client.get(reverse("accounts:admin_demo")).status_code, 200)
 
-    def test_demo_mode_is_read_only_and_restores_admin(self):
+    def test_demo_mode_behaves_as_a_real_login_and_restores_admin(self):
         self.client.force_login(self.admin)
         started = self.client.post(reverse("accounts:admin_demo_login", args=[self.coordinator.pk]))
         self.assertRedirects(started, reverse("accounts:dashboard"))
@@ -1006,18 +1017,57 @@ class AdministrationAndCrudTests(TestCase):
         self.assertEqual(self.client.session.get("trilha_demo_user_id"), self.coordinator.pk)
         dashboard = self.client.get(reverse("accounts:dashboard"))
         self.assertContains(dashboard, "Modo demonstrativo")
-        self.assertContains(dashboard, "Coordenação")
 
-        before = Classroom.objects.count()
-        blocked = self.client.post(reverse("accounts:classroom_create"), {"name": "Turma Bloqueada", "academic_year": "2027"})
-        self.assertRedirects(blocked, reverse("accounts:dashboard"))
-        self.assertEqual(Classroom.objects.count(), before)
-        self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 404)
+        created = self.client.post(reverse("accounts:classroom_create"), {"name": "Turma Demonstrativa", "academic_year": "2027"})
+        self.assertRedirects(created, reverse("accounts:structure"))
+        self.assertTrue(Classroom.objects.filter(name="Turma Demonstrativa").exists())
+
+        self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 200)
+        switcher = self.client.get(reverse("accounts:admin_demo"))
+        self.assertEqual(switcher.status_code, 200)
+        self.assertContains(switcher, "Acessar como")
+        school_demo = self.client.get(reverse("accounts:admin_school_demo", args=[self.school.pk]))
+        self.assertEqual(school_demo.status_code, 200)
+        self.assertContains(school_demo, "Acessar como")
+
+        switched = self.client.post(reverse("accounts:admin_demo_login", args=[self.student.pk]))
+        self.assertRedirects(switched, reverse("accounts:dashboard"))
+        self.assertEqual(self.client.session.get("trilha_demo_user_id"), self.student.pk)
+        self.assertEqual(self.client.session.get("trilha_demo_admin_id"), self.admin.pk)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.student.pk)
 
         exited = self.client.post(reverse("accounts:demo_exit"))
-        self.assertRedirects(exited, reverse("accounts:admin_demo"))
+        self.assertRedirects(exited, reverse("accounts:admin_dashboard"))
         self.assertEqual(self.client.session.get("trilha_demo_admin_id"), None)
         self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 200)
+
+    def test_only_the_admin_can_change_own_email(self):
+        self.client.force_login(self.admin)
+        profile = self.client.get(reverse("accounts:profile"))
+        self.assertContains(profile, 'name="email"')
+        updated = self.client.post(reverse("accounts:profile"), {
+            "first_name": "Administração", "last_name": "Trilha", "email": "nova-admin@example.test",
+        })
+        self.assertRedirects(updated, reverse("accounts:profile"))
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.email, "nova-admin@example.test")
+
+        duplicate = self.client.post(reverse("accounts:profile"), {
+            "first_name": "Administração", "last_name": "Trilha", "email": self.coordinator.email,
+        })
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertContains(duplicate, "Já existe uma conta com este email.")
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.email, "nova-admin@example.test")
+
+        self.client.force_login(self.coordinator)
+        coordinator_profile = self.client.get(reverse("accounts:profile"))
+        self.assertNotContains(coordinator_profile, 'name="email"')
+        self.client.post(reverse("accounts:profile"), {
+            "first_name": "Coordenação", "last_name": "Silva", "email": "intruso@example.test",
+        })
+        self.coordinator.refresh_from_db()
+        self.assertEqual(self.coordinator.email, "coord-gestao@example.test")
 
     def test_structure_users_invitations_cycles_and_announcements_crud(self):
         from datetime import timedelta

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/error.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/error.css' %}?v=2">{% endblock %}
 {% block content %}
 <main class="error-shell">
   <a class="skip-link" href="#error-content">Ir para o conteúdo</a>
+  <div class="error-decor" aria-hidden="true"><span class="decor-orbit"></span><span class="decor-arc"></span><span class="decor-ring"></span><span class="decor-dot"></span></div>
   <a class="error-brand" href="{% url 'home' %}" aria-label="TRILHA — página inicial"><img src="{% static 'img/logo-completo.png' %}" alt="TRILHA"></a>
   <section class="error-card" id="error-content">
     <p class="error-code" aria-hidden="true">{% block code %}404{% endblock %}</p>

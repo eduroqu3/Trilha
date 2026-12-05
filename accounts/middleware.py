@@ -60,24 +60,3 @@ class SessionGuardMiddleware:
             return redirect("accounts:login")
         return None
 
-
-class DemoModeMiddleware:
-    """Mantém o modo demonstrativo somente para leitura."""
-
-    allowed_write_views = {"accounts:demo_exit", "accounts:logout"}
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        return self.get_response(request)
-
-    def process_view(self, request, view_func, view_args, view_kwargs):
-        if (
-            request.method == "POST"
-            and request.session.get("trilha_demo_admin_id")
-            and getattr(request.resolver_match, "view_name", None) not in self.allowed_write_views
-        ):
-            messages.warning(request, "Modo demonstrativo: as ações de escrita estão desativadas para proteger os dados.")
-            return redirect("accounts:dashboard")
-        return None

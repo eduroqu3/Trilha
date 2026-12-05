@@ -1,5 +1,6 @@
 {% with current=request.resolver_match.url_name %}
 <nav class="internal-navigation" aria-label="Menu principal">
+  {% if request.user.role != 'admin' %}
   <div class="nav-group">
     <p class="nav-group-label" id="nav-visao">Visão geral</p>
     <ul aria-labelledby="nav-visao">
@@ -20,18 +21,23 @@
       {% endif %}
     </ul>
   </div>
+  {% endif %}
 
   {% if request.user.role == 'admin' %}
     <div class="nav-group">
       <p class="nav-group-label" id="nav-admin">Administração</p>
       <ul aria-labelledby="nav-admin">
-        <li><a href="{% url 'accounts:admin_schools' %}"{% if current == 'admin_schools' or current == 'admin_school_approve' or current == 'admin_school_reject' or current == 'admin_school_toggle' or current == 'admin_school_delete' %} class="is-current" aria-current="page"{% endif %}>
+        <li><a href="{% url 'accounts:admin_dashboard' %}"{% if current == 'admin_dashboard' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+          <span>Painel</span>
+        </a></li>
+        <li><a href="{% url 'accounts:admin_schools' %}"{% if current == 'admin_schools' or current == 'admin_school_detail' or current == 'admin_school_demo' or current == 'admin_school_toggle' or current == 'admin_school_delete' or current == 'admin_school_metrics' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M3 21h18"/></svg></span>
           <span>Escolas</span>
         </a></li>
-        <li><a href="{% url 'accounts:admin_school_metrics' %}"{% if current == 'admin_school_metrics' %} class="is-current" aria-current="page"{% endif %}>
-          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
-          <span>Notas das escolas</span>
+        <li><a href="{% url 'accounts:admin_registrations' %}"{% if current == 'admin_registrations' or current == 'admin_school_approve' or current == 'admin_school_reject' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.5 4.5h13l2.5 8.5v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4l2.5-8.5Z"/></svg></span>
+          <span>Cadastros</span>
         </a></li>
         <li><a href="{% url 'accounts:admin_demo' %}"{% if current == 'admin_demo' or current == 'admin_demo_login' %} class="is-current" aria-current="page"{% endif %}>
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M2.5 12s3.4-5 9.5-5 9.5 5 9.5 5-3.4 5-9.5 5-9.5-5-9.5-5Z"/></svg></span>

@@ -180,13 +180,17 @@ def dashboard_view(request):
 
 @login_required
 def profile_view(request):
-    form = ProfileForm(request.POST or None, instance=request.user)
+    can_edit_email = request.user.is_superuser or request.user.role == User.Role.ADMIN
+    form = ProfileForm(request.POST or None, instance=request.user, can_edit_email=can_edit_email)
     if request.method == "POST" and form.is_valid():
         form.save()
+        if can_edit_email:
+            request.user.refresh_from_db()
+            update_session_auth_hash(request, request.user)
         log_event("profile_updated", actor=request.user, object_type="user", object_id=request.user.pk)
         messages.success(request, "Seu perfil foi atualizado.")
         return redirect("accounts:profile")
-    return render(request, "accounts/profile.html", {"form": form})
+    return render(request, "accounts/profile.html", {"form": form, "can_edit_email": can_edit_email})
 
 
 @login_required

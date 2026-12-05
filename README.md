@@ -65,8 +65,9 @@ coordenação. Schema e histórico de migrations foram preservados e nenhuma mig
 pendente.
 
 Em 04/12/2026 a área interna foi reorganizada por perfil, seguindo
-`docs/PLANO_ALTERACOES.md`: o administrador passou a ter Painel, Escolas, Notas das
-escolas e Modo demonstrativo; a coordenação ficou com Painel, Usuários, Estrutura,
+`docs/PLANO_ALTERACOES.md`: o administrador passou a ter Painel, Escolas, Cadastros e
+Modo demonstrativo (Notas das escolas é aberta pelo painel e pela lista de escolas);
+a coordenação ficou com Painel, Usuários, Estrutura,
 Questionário, Ciclos, Lembretes, Resultados e relatórios, Moderação, Devolutivas e
 Avisos; o professor com Painel, Devolutivas e Incluir aluno; e o aluno com Avaliações,
 Avaliar coordenação e Avisos. Perfil e Escola ficam no card de conta. A mesma rodada
@@ -88,8 +89,10 @@ passaram (57 testes).
   e exportações por avaliação em PDF e CSV.
 - Painéis para os três perfis, devolutivas privadas entre coordenação e professor e
   avisos direcionados a alunos, com registro de leitura.
-- Painel administrativo com aprovação/recusa de cadastros, ativação/desativação,
-  remoção operacional de escolas, notas agregadas e modo demonstrativo somente leitura.
+- Painel administrativo com moderação de cadastros, detalhe por escola (responsável,
+  estrutura e indicadores), ativação/desativação, remoção operacional, notas agregadas
+  e modo demonstrativo que entra de fato na conta escolhida, com todas as ações
+  liberadas, além da troca rápida de conta durante a apresentação.
 - Gestão completa de usuários, turmas, disciplinas, vínculos, ciclos, convites,
   lembretes, avisos e perguntas, com validação de duplicidade e confirmação de ações
   destrutivas.

@@ -196,7 +196,7 @@ seguem `docs/PLANO_ALTERACOES.md`:
 
 | Perfil | Seções |
 |---|---|
-| Administrador | Painel administrativo, Escolas, Notas das escolas e Modo demonstrativo |
+| Administrador | Painel, Escolas, Cadastros e Modo demonstrativo; Notas das escolas é aberta pelo painel e pela lista de escolas |
 | Coordenação | Painel, Usuários, Estrutura, Questionário, Ciclos, Lembretes, Resultados e relatórios, Moderação, Devolutivas e Avisos; Perfil e Escola ficam no card de conta |
 | Professor | Painel e meus resultados, Devolutivas, Incluir aluno; Perfil no card de conta |
 | Aluno | Avaliações disponíveis, Avaliar coordenação, Avisos; Perfil no card de conta |
@@ -208,20 +208,28 @@ Questionário, Ciclos e detalhe do ciclo, Resultados, Moderação); as rotas est
 
 ### Administração da plataforma
 
-`accounts/admin_views.py` atende apenas superusuários ou contas com papel `admin`.
-O painel resume cadastros pendentes e aprovados; a tela de escolas permite aprovar,
-recusar com observação, ativar/desativar e remover operacionalmente (os registros
-permanecem para auditoria). A tela de notas lista, por escola e coordenação, os
-indicadores agregados já sujeitos ao limiar de cinco respostas.
+`accounts/admin_views.py` atende apenas superusuários ou contas com papel `admin`. O
+Painel resume escolas ativas, pessoas, ciclos e cadastros pendentes. A tela de Escolas
+é uma lista simples das escolas aprovadas com dois caminhos: `admin_school_detail`
+(responsável, data de criação, estrutura, indicadores e ativação/desativação/remoção
+com confirmação pelo nome) e `admin_school_demo` (contas da escola separadas em
+coordenação, professores e alunos). A tela de Cadastros concentra a moderação:
+aprovação (com observação opcional), recusa e reaprovação de um cadastro recusado. A
+tela de notas lista, por escola e coordenação, os indicadores agregados já sujeitos ao
+limiar de cinco respostas.
 
 O cadastro público cria a escola como `PENDING` e inativa, com a coordenação também
 pendente; o login só é liberado depois da aprovação, quando a escola e a coordenação
 são ativadas. A recusa desativa a escola e a coordenação, mantendo o histórico.
 
 O modo demonstrativo é uma ferramenta de apresentação: o administrador escolhe uma
-conta de escola aprovada e passa a navegar com a mesma visão daquele perfil. O
-`DemoModeMiddleware` bloqueia todas as escritas, exceto sair do modo demonstrativo;
-ao encerrar, a sessão original do administrador é restaurada.
+conta e o sistema faz um `login()` real nela, sem pedir credenciais, liberando todas as
+ações daquele perfil. A sessão guarda `trilha_demo_admin_id` e `trilha_demo_user_id`;
+`_require_admin` reconhece o administrador original por essa chave, então as telas de
+administração continuam acessíveis para trocar de conta. O banner fixo
+(`templates/accounts/internal_base.html` + `static/js/demo-banner.js`) mede a própria
+altura e alimenta `--demo-bar-h`, que desloca o layout sem cobrir o card de conta; ao
+encerrar, `demo_exit_view` faz login de volta no administrador.
 
 ### Lembretes
 

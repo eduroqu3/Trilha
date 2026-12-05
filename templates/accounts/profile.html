@@ -12,7 +12,7 @@
     </div>
   </div>
   <dl class="fact-list fact-list-compact">
-    <div><dt>E-mail</dt><dd>{{ request.user.email }}</dd></div>
+    {% if not can_edit_email %}<div><dt>E-mail</dt><dd>{{ request.user.email }}</dd></div>{% endif %}
     <div><dt>Tipo de acesso</dt><dd>{{ request.user.get_role_display }}</dd></div>
     {% if request.user.school %}<div><dt>Escola</dt><dd>{{ request.user.school.name }}</dd></div>{% endif %}
   </dl>
@@ -20,6 +20,7 @@
     {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
     <button class="button button-primary" type="submit">Salvar alterações</button>
   </form>
+  {% if can_edit_email %}<p class="threshold-note profile-note">Como administração, você é a única conta que pode alterar o próprio e-mail de acesso. O novo endereço passa a valer imediatamente.</p>{% endif %}
 </section>
 
 <section class="panel-card" aria-labelledby="profile-security-title">

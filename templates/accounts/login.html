@@ -1,11 +1,26 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Entrar — TRILHA{% endblock %}
-{% block heading %}Bem-vindo de volta.{% endblock %}
+{% block eyebrow %}ACESSO{% endblock %}
+{% block heading %}Bem-vindo de <em>volta.</em>{% endblock %}
 {% block intro %}Entre para acompanhar o próximo passo do seu percurso na escola.{% endblock %}
 {% block card %}
-<h2>Entrar</h2><p class="form-lede">Use o email associado à sua conta.</p>
-<form method="post" novalidate>{% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
-<button class="button button-primary" type="submit">Entrar <span aria-hidden="true">↗</span></button></form>
-<a class="auth-link" href="{% url 'accounts:password_reset' %}">Esqueci minha senha →</a><p class="auth-secondary">Primeira vez por aqui? <a href="{% url 'accounts:register' %}">Criar acesso da escola</a></p>
+<h2>Entrar</h2>
+<form class="auth-form" method="post" novalidate>
+  {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="field">
+    <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+    {{ form.username }}
+    {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+    {{ form.password }}
+    {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <button class="button button-primary" type="submit">Entrar</button>
+</form>
+<a class="auth-link" href="{% url 'accounts:password_reset' %}">Esqueci minha senha</a>
+<p class="auth-secondary">Primeira vez por aqui? <a href="{% url 'accounts:register' %}">Criar acesso da escola</a></p>
 {% endblock %}

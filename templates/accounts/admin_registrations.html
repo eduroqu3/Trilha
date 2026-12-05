@@ -1,0 +1,97 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}Cadastros — TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
+{% block heading %}Cadastros{% endblock %}
+{% block intro %}Moderação dos cadastros de escola. Aprovar libera o acesso da coordenação; recusar mantém o pedido registrado com a observação da análise.{% endblock %}
+{% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:admin_schools' %}">Ver escolas aprovadas</a>{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="admin-pending-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">AGUARDANDO ANÁLISE</p>
+      <h2 id="admin-pending-title">Cadastros pendentes <span class="count-badge">{{ pending_count }}</span></h2>
+      <p class="card-sub">A escola só entra em operação depois da aprovação. A recusa mantém o pedido registrado para consulta.</p>
+    </div>
+  </div>
+  {% if pending_schools %}
+    <ul class="data-list">
+      {% for school in pending_schools %}
+        <li>
+          <span class="data-main">
+            <strong>{{ school.name }}</strong>
+            <small>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }} · {{ school.created_by.email }}{% else %}Sem responsável{% endif %} · criada em {{ school.created_at|date:"d/m/Y" }} · {{ school.coordinator_count }} coordenação</small>
+          </span>
+          <span class="data-meta"><span class="status-pill status-scheduled">Pendente</span></span>
+          <span class="data-actions">
+            <button class="button button-primary button-compact" type="button" data-modal-open="approve-school-{{ school.pk }}">Aprovar</button>
+            <button class="button button-secondary button-compact" type="button" data-modal-open="reject-school-{{ school.pk }}">Recusar</button>
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">Nenhum cadastro aguardando análise.</p>
+  {% endif %}
+</section>
+
+<section class="panel-card" aria-labelledby="admin-decided-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">HISTÓRICO</p>
+      <h2 id="admin-decided-title">Últimas decisões</h2>
+      <p class="card-sub">Aprovações e recusas recentes. Um cadastro recusado pode ser aprovado depois desta revisão.</p>
+    </div>
+  </div>
+  {% if decided_schools %}
+    <ul class="data-list">
+      {% for school in decided_schools %}
+        <li>
+          <span class="data-main">
+            <strong>{{ school.name }}</strong>
+            <small>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Sem responsável{% endif %}{% if school.approved_at %} · decidido em {{ school.approved_at|date:"d/m/Y" }}{% endif %}{% if school.review_note %} · “{{ school.review_note }}”{% endif %}</small>
+          </span>
+          <span class="data-meta">
+            {% if school.approval_status == 'approved' %}<span class="status-pill is-open">Aprovada</span>{% else %}<span class="status-pill status-closed">Recusada</span>{% endif %}
+          </span>
+          <span class="data-actions">
+            {% if school.approval_status == 'approved' %}
+              <a class="button button-secondary button-compact" href="{% url 'accounts:admin_school_detail' school.pk %}">Abrir escola</a>
+            {% else %}
+              <button class="button button-primary button-compact" type="button" data-modal-open="approve-school-{{ school.pk }}">Aprovar</button>
+            {% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-state">Nenhuma decisão registrada ainda.</p>
+  {% endif %}
+</section>
+
+{% for school in pending_schools %}
+  <dialog class="app-dialog" id="approve-school-{{ school.pk }}" aria-labelledby="approve-title-{{ school.pk }}">
+    <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">A escola é ativada e a coordenação responsável passa a acessar a TRILHA imediatamente.</p></div>
+    <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}
+      <div class="form-field"><label for="approve-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="approve-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
+      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Aprovar cadastro</button></div>
+    </form>
+  </dialog>
+  <dialog class="app-dialog" id="reject-school-{{ school.pk }}" aria-labelledby="reject-title-{{ school.pk }}">
+    <div class="dialog-head"><p class="result-kicker">RECUSAR CADASTRO</p><h2 id="reject-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">O cadastro fica registrado como recusado. A coordenação não poderá entrar até uma nova aprovação.</p></div>
+    <form method="post" action="{% url 'accounts:admin_school_reject' school.pk %}">{% csrf_token %}
+      <div class="form-field"><label for="reject-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="reject-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
+      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-danger" type="submit">Recusar cadastro</button></div>
+    </form>
+  </dialog>
+{% endfor %}
+
+{% for school in decided_schools %}{% if school.approval_status == 'rejected' %}
+  <dialog class="app-dialog" id="approve-school-{{ school.pk }}" aria-labelledby="approve-title-{{ school.pk }}">
+    <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">Este cadastro estava recusado. A aprovação reativa a escola e libera o acesso da coordenação.</p></div>
+    <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}
+      <div class="form-field"><label for="approve-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="approve-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
+      <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Aprovar cadastro</button></div>
+    </form>
+  </dialog>
+{% endif %}{% endfor %}
+{% endblock %}

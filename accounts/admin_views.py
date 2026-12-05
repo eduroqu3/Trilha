@@ -9,43 +9,77 @@ from django.utils import timezone
 
 from .evaluation_metrics import coordinator_metrics, school_general_metrics
 from .forms import SchoolDeleteForm, SchoolReviewForm
-from .models import EvaluationPeriod, School, TeacherEvaluation
+from .models import EvaluationPeriod, School, Subject, TeacherEvaluation
 from .utils import log_event
 
 User = get_user_model()
 
 DEMO_ADMIN_KEY = "trilha_demo_admin_id"
 DEMO_USER_KEY = "trilha_demo_user_id"
+DEMO_ROLE_GROUPS = (
+    (User.Role.COORDINATOR, "Coordenação"),
+    (User.Role.TEACHER, "Professores"),
+    (User.Role.STUDENT, "Alunos"),
+)
+
+
+def _is_admin_account(user):
+    return bool(user and (user.is_superuser or user.role == User.Role.ADMIN))
 
 
 def _require_admin(request):
+    """Devolve o administrador da sessão.
+
+    Durante a demonstração o usuário logado é outra pessoa, então o administrador
+    que abriu o modo demonstrativo continua sendo reconhecido e mantém acesso às
+    telas de administração para trocar de conta sem passar pelo login.
+    """
+    admin_id = request.session.get(DEMO_ADMIN_KEY)
+    if admin_id:
+        admin = User.objects.filter(pk=admin_id).first()
+        if _is_admin_account(admin) and admin.can_authenticate():
+            return admin
+        request.session.pop(DEMO_ADMIN_KEY, None)
+        request.session.pop(DEMO_USER_KEY, None)
+
     user = request.user
-    if not (user.is_superuser or user.role == User.Role.ADMIN) or not user.can_authenticate():
+    if not _is_admin_account(user) or not user.can_authenticate():
         raise Http404
     return user
+
+
+def _demo_state(request):
+    return {
+        "demo_active": bool(request.session.get(DEMO_ADMIN_KEY)),
+        "demo_user_id": request.session.get(DEMO_USER_KEY),
+    }
+
+
+def _approved_schools():
+    return School.objects.filter(
+        approval_status=School.ApprovalStatus.APPROVED,
+        deleted_at__isnull=True,
+    )
 
 
 @login_required
 def admin_dashboard_view(request):
     _require_admin(request)
-    pending_schools = School.objects.filter(
-        approval_status=School.ApprovalStatus.PENDING
-    ).select_related("created_by").annotate(
-        teacher_count=Count("users", filter=Q(users__role=User.Role.TEACHER), distinct=True),
-    ).order_by("created_at")
-    approved_schools = School.objects.filter(
-        approval_status=School.ApprovalStatus.APPROVED, is_active=True
-    )
-    recent_audit = School.objects.filter(approval_status=School.ApprovalStatus.APPROVED).order_by("-created_at")[:5]
+    active_schools = _approved_schools().filter(is_active=True)
+    pending_count = School.objects.filter(
+        approval_status=School.ApprovalStatus.PENDING, deleted_at__isnull=True
+    ).count()
+    recent_schools = _approved_schools().select_related("created_by").order_by("-created_at")[:5]
     return render(request, "accounts/admin_dashboard.html", {
-        "pending_schools": pending_schools,
-        "pending_count": pending_schools.count(),
-        "approved_count": approved_schools.count(),
+        "pending_count": pending_count,
+        "approved_count": active_schools.count(),
+        "inactive_count": _approved_schools().filter(is_active=False).count(),
         "people_count": User.objects.filter(
-            school__in=approved_schools, status=User.Status.ACTIVE, is_active=True
+            school__in=active_schools, status=User.Status.ACTIVE, is_active=True
         ).count(),
-        "cycle_count": EvaluationPeriod.objects.filter(school__in=approved_schools).count(),
-        "recent_schools": recent_audit,
+        "cycle_count": EvaluationPeriod.objects.filter(school__in=active_schools).count(),
+        "recent_schools": recent_schools,
+        **_demo_state(request),
     })
 
 
@@ -62,31 +96,93 @@ def _schools_queryset():
 @login_required
 def admin_schools_view(request):
     _require_admin(request)
-    status = request.GET.get("situacao", "")
-    query = request.GET.get("q", "").strip()
-    schools = _schools_queryset()
-    if status in {choice for choice, _ in School.ApprovalStatus.choices}:
-        schools = schools.filter(approval_status=status)
-    elif status == "inactive":
-        schools = schools.filter(is_active=False)
-    elif status == "active":
-        schools = schools.filter(is_active=True)
-    if query:
-        schools = schools.filter(
-            Q(name__icontains=query)
-            | Q(created_by__email__icontains=query)
-            | Q(created_by__first_name__icontains=query)
-            | Q(created_by__last_name__icontains=query)
+    schools = list(
+        _approved_schools().annotate(
+            coordinator_count=Count("users", filter=Q(users__role=User.Role.COORDINATOR), distinct=True),
+            people_count=Count("users", filter=Q(users__is_active=True), distinct=True),
+        ).prefetch_related(
+            Prefetch(
+                "users",
+                queryset=User.objects.filter(role=User.Role.COORDINATOR).order_by("first_name", "last_name"),
+                to_attr="coordinator_users",
+            ),
         )
-    schools = list(schools[:200])
+    )
     return render(request, "accounts/admin_schools.html", {
         "schools": schools,
-        "status": status,
-        "query": query,
-        "status_choices": School.ApprovalStatus.choices,
-        "pending_count": School.objects.filter(approval_status=School.ApprovalStatus.PENDING).count(),
+        "pending_count": School.objects.filter(
+            approval_status=School.ApprovalStatus.PENDING, deleted_at__isnull=True
+        ).count(),
+        **_demo_state(request),
+    })
+
+
+@login_required
+def admin_school_detail_view(request, school_id):
+    _require_admin(request)
+    school = get_object_or_404(_schools_queryset(), pk=school_id)
+    today = timezone.localdate()
+    coordinators = list(
+        User.objects.filter(school=school, role=User.Role.COORDINATOR).order_by("first_name", "last_name")
+    )
+    recent_cycles = list(EvaluationPeriod.objects.filter(school=school).order_by("-starts_on", "-pk")[:3])
+    return render(request, "accounts/admin_school_detail.html", {
+        "school": school,
+        "coordinators": coordinators,
+        "subject_count": Subject.objects.filter(school=school, is_active=True).count(),
+        "coordinator_result": coordinator_metrics(school, today),
+        "general_result": school_general_metrics(
+            TeacherEvaluation.objects.filter(
+                teaching_assignment__classroom__school=school
+            ).select_related("period"),
+            today,
+        ),
+        "recent_cycles": recent_cycles,
         "delete_form": SchoolDeleteForm(),
-        "review_form": SchoolReviewForm(),
+        **_demo_state(request),
+    })
+
+
+@login_required
+def admin_school_demo_view(request, school_id):
+    _require_admin(request)
+    school = get_object_or_404(School.objects.select_related("created_by"), pk=school_id)
+    members = list(
+        User.objects.filter(school=school).order_by("first_name", "last_name", "email")
+    )
+    groups = [
+        {"role": role, "label": label, "members": [person for person in members if person.role == role]}
+        for role, label in DEMO_ROLE_GROUPS
+    ]
+    return render(request, "accounts/admin_school_demo.html", {
+        "school": school,
+        "groups": groups,
+        "member_count": len(members),
+        **_demo_state(request),
+    })
+
+
+@login_required
+def admin_registrations_view(request):
+    _require_admin(request)
+    pending_schools = list(
+        School.objects.filter(
+            approval_status=School.ApprovalStatus.PENDING, deleted_at__isnull=True
+        ).select_related("created_by").annotate(
+            coordinator_count=Count("users", filter=Q(users__role=User.Role.COORDINATOR), distinct=True),
+        ).order_by("created_at")
+    )
+    decided_schools = list(
+        School.objects.filter(
+            approval_status__in=[School.ApprovalStatus.APPROVED, School.ApprovalStatus.REJECTED],
+            deleted_at__isnull=True,
+        ).select_related("created_by", "approved_by").order_by("-approved_at", "-created_at")[:12]
+    )
+    return render(request, "accounts/admin_registrations.html", {
+        "pending_schools": pending_schools,
+        "pending_count": len(pending_schools),
+        "decided_schools": decided_schools,
+        **_demo_state(request),
     })
 
 
@@ -112,7 +208,7 @@ def admin_school_approve_view(request, school_id):
         ).update(status=User.Status.ACTIVE, is_active=True, email_verified=True)
         log_event("school_approved", actor=admin, object_type="school", object_id=school.pk)
     messages.success(request, f"A escola {school.name} foi aprovada e já pode acessar a TRILHA.")
-    return redirect("accounts:admin_schools")
+    return redirect("accounts:admin_registrations")
 
 
 @login_required
@@ -133,7 +229,7 @@ def admin_school_reject_view(request, school_id):
         ).update(status=User.Status.DISABLED, is_active=False)
         log_event("school_rejected", actor=admin, object_type="school", object_id=school.pk)
     messages.success(request, f"O cadastro de {school.name} foi recusado. A observação fica registrada.")
-    return redirect("accounts:admin_schools")
+    return redirect("accounts:admin_registrations")
 
 
 @login_required
@@ -144,7 +240,7 @@ def admin_school_toggle_view(request, school_id):
     school = get_object_or_404(School, pk=school_id)
     if school.approval_status != School.ApprovalStatus.APPROVED:
         messages.error(request, "Aprove a escola antes de ativar ou desativar o acesso.")
-        return redirect("accounts:admin_schools")
+        return redirect("accounts:admin_registrations")
     school.is_active = not school.is_active
     school.save(update_fields=["is_active"])
     log_event(
@@ -152,7 +248,7 @@ def admin_school_toggle_view(request, school_id):
         result="active" if school.is_active else "inactive",
     )
     messages.success(request, f"{school.name} foi {'ativada' if school.is_active else 'desativada'}.")
-    return redirect("accounts:admin_schools")
+    return redirect("accounts:admin_school_detail", school_id=school.pk)
 
 
 @login_required
@@ -164,10 +260,10 @@ def admin_school_delete_view(request, school_id):
     form = SchoolDeleteForm(request.POST)
     if not form.is_valid():
         messages.error(request, "Confirme a exclusão marcando a caixa de ciência.")
-        return redirect("accounts:admin_schools")
+        return redirect("accounts:admin_school_detail", school_id=school.pk)
     if form.cleaned_data["confirm_name"].strip() != school.name:
         messages.error(request, "O nome digitado não confere com o nome da escola.")
-        return redirect("accounts:admin_schools")
+        return redirect("accounts:admin_school_detail", school_id=school.pk)
     with transaction.atomic():
         school.is_active = False
         school.deleted_at = timezone.now()
@@ -185,7 +281,7 @@ def admin_school_metrics_view(request):
     today = timezone.localdate()
     schools = list(
         _schools_queryset().filter(
-            approval_status=School.ApprovalStatus.APPROVED, is_active=True
+            approval_status=School.ApprovalStatus.APPROVED, is_active=True, deleted_at__isnull=True
         ).prefetch_related(
             Prefetch(
                 "users",
@@ -206,7 +302,10 @@ def admin_school_metrics_view(request):
             today,
         )
         school.last_cycle = school.recent_cycles[0] if school.recent_cycles else None
-    return render(request, "accounts/admin_school_metrics.html", {"schools": schools})
+    return render(request, "accounts/admin_school_metrics.html", {
+        "schools": schools,
+        **_demo_state(request),
+    })
 
 
 @login_required
@@ -214,22 +313,18 @@ def admin_demo_view(request):
     _require_admin(request)
     demo_users = User.objects.filter(
         status=User.Status.ACTIVE, is_active=True, email_verified=True
-    ).exclude(role=User.Role.ADMIN).order_by("role", "first_name", "last_name")
-    schools = list(
-        School.objects.filter(
-            approval_status=School.ApprovalStatus.APPROVED, is_active=True
-        )
-        .annotate(user_count=Count("users", filter=Q(users__in=demo_users), distinct=True))
-        .prefetch_related(Prefetch("users", queryset=demo_users, to_attr="demo_users"))
-        .order_by("name")[:100]
+    ).exclude(role=User.Role.ADMIN).exclude(is_superuser=True).select_related("school").order_by(
+        "first_name", "last_name"
     )
+    members = list(demo_users)
+    groups = [
+        {"role": role, "label": label, "members": [person for person in members if person.role == role]}
+        for role, label in DEMO_ROLE_GROUPS
+    ]
     return render(request, "accounts/admin_demo.html", {
-        "schools": schools,
-        "role_choices": [
-            (User.Role.COORDINATOR, "Coordenação"),
-            (User.Role.TEACHER, "Professores"),
-            (User.Role.STUDENT, "Alunos"),
-        ],
+        "groups": groups,
+        "member_count": len(members),
+        **_demo_state(request),
     })
 
 
@@ -238,23 +333,24 @@ def admin_demo_login_view(request, user_id):
     if request.method != "POST":
         raise Http404
     admin = _require_admin(request)
-    target = get_object_or_404(
-        User.objects.select_related("school"),
-        pk=user_id,
-        status=User.Status.ACTIVE,
-        is_active=True,
-        email_verified=True,
-    )
-    if target.role == User.Role.ADMIN or target.is_superuser:
+    target = get_object_or_404(User.objects.select_related("school"), pk=user_id)
+    if _is_admin_account(target):
         raise Http404
     if not target.can_authenticate():
-        messages.error(request, "Esta conta não está disponível para demonstração.")
+        messages.error(
+            request,
+            f"{target.get_full_name() or target.email} ainda não tem acesso ativo. Aprove o cadastro da escola antes de entrar nesta conta.",
+        )
         return redirect("accounts:admin_demo")
+
     login(request, target)
     request.session[DEMO_ADMIN_KEY] = admin.pk
     request.session[DEMO_USER_KEY] = target.pk
     log_event("demo_session_started", actor=admin, object_type="user", object_id=target.pk)
-    messages.info(request, "Modo demonstrativo ativo. As ações de escrita estão bloqueadas.")
+    messages.info(
+        request,
+        f"Você entrou como {target.get_full_name() or target.email}. Todas as ações desta conta estão liberadas.",
+    )
     return redirect("accounts:dashboard")
 
 
@@ -264,12 +360,12 @@ def demo_exit_view(request):
         raise Http404
     admin_id = request.session.get(DEMO_ADMIN_KEY)
     admin = User.objects.filter(pk=admin_id).first() if admin_id else None
-    if admin and admin.can_authenticate() and (admin.is_superuser or admin.role == User.Role.ADMIN):
+    if _is_admin_account(admin) and admin.can_authenticate():
         login(request, admin)
         request.session.pop(DEMO_ADMIN_KEY, None)
         request.session.pop(DEMO_USER_KEY, None)
-        messages.success(request, "Modo demonstrativo encerrado.")
-        return redirect("accounts:admin_demo")
+        messages.success(request, "Modo demonstrativo encerrado. Você voltou a ser administração.")
+        return redirect("accounts:admin_dashboard")
     logout(request)
     messages.info(request, "A sessão demonstrativa foi encerrada. Entre novamente como administração.")
     return redirect("accounts:login")

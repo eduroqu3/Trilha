@@ -1,15 +1,11 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Cadastro em análise — TRILHA{% endblock %}
-{% block heading %}Seu cadastro entrou na trilha.{% endblock %}
-{% block intro %}A escola {{ school.name }} foi registrada e agora aguarda a aprovação da administração da TRILHA.{% endblock %}
+{% block eyebrow %}CADASTRO ENVIADO{% endblock %}
+{% block heading %}Seu cadastro entrou na <em>trilha.</em>{% endblock %}
+{% block intro %}A escola {{ school.name }} foi registrada e agora aguarda a aprovação da administração.{% endblock %}
 {% block card %}
 <h2>Cadastro em análise</h2>
-<p class="form-lede">Recebemos o cadastro de <strong>{{ school.name }}</strong> para {{ email }}. Assim que a administração aprovar a escola, o acesso de coordenação será liberado.</p>
-<div class="pending-steps" aria-label="Próximos passos">
-  <p><span aria-hidden="true">01</span><strong>Revisão do cadastro</strong><small>A administração confere os dados da escola.</small></p>
-  <p><span aria-hidden="true">02</span><strong>Liberação do acesso</strong><small>Você poderá entrar com o email e a senha cadastrados.</small></p>
-  <p><span aria-hidden="true">03</span><strong>Primeiros convites</strong><small>Depois de entrar, convide professores e alunos.</small></p>
-</div>
-<a class="button" href="{% url 'accounts:login' %}">Ir para a entrada <span aria-hidden="true">→</span></a>
-<p class="auth-secondary">Precisa corrigir algum dado? Entre em contato com a administração da TRILHA informando o email {{ email }}.</p>
+<p class="form-lede">Assim que a escola for aprovada, o acesso de {{ email }} será liberado.</p>
+<a class="button button-primary" href="{% url 'accounts:login' %}">Ir para a entrada</a>
+<p class="auth-secondary">Precisa corrigir algum dado? Fale com a administração da TRILHA.</p>
 {% endblock %}

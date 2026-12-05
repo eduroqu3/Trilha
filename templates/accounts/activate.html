@@ -1,5 +1,19 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Ativar acesso — TRILHA{% endblock %}
-{% block heading %}Seu caminho começa aqui.{% endblock %}
-{% block intro %}Defina uma senha para ativar o acesso da escola. O convite foi enviado para {{ email }}.{% endblock %}
-{% block card %}<h2>Ativar acesso</h2><form method="post" novalidate>{% csrf_token %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Ativar conta <span aria-hidden="true">↗</span></button></form>{% endblock %}
+{% block eyebrow %}PRIMEIRO ACESSO{% endblock %}
+{% block heading %}Seu caminho <em>começa aqui.</em>{% endblock %}
+{% block intro %}Defina uma senha para ativar o acesso enviado para {{ email }}.{% endblock %}
+{% block card %}
+<h2>Ativar acesso</h2>
+<form class="auth-form" method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}
+  <div class="field">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  {% endfor %}
+  <button class="button button-primary" type="submit">Ativar conta</button>
+</form>
+{% endblock %}

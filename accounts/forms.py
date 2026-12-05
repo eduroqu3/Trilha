@@ -315,8 +315,26 @@ class ActivationForm(SetPasswordForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["first_name", "last_name"]
-        labels = {"first_name": "Nome", "last_name": "Sobrenome"}
+        fields = ["first_name", "last_name", "email"]
+        labels = {"first_name": "Nome", "last_name": "Sobrenome", "email": "E-mail"}
+        widgets = {"email": forms.EmailInput(attrs={"autocomplete": "email"})}
+
+    def __init__(self, *args, can_edit_email=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.can_edit_email = can_edit_email
+        if can_edit_email:
+            self.fields["email"].required = True
+        else:
+            self.fields.pop("email", None)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        duplicates = User.objects.filter(email__iexact=email)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise ValidationError("Já existe uma conta com este email.")
+        return email
 
 
 class SchoolForm(forms.ModelForm):

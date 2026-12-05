@@ -1,0 +1,112 @@
+{% extends "accounts/internal_base.html" %}
+{% block title %}{{ school.name }} — TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA · ESCOLA{% endblock %}
+{% block heading %}{{ school.name }}{% endblock %}
+{% block intro %}Cadastro, estrutura e indicadores desta escola. Ative, desative ou remova o acesso sem sair da página.{% endblock %}
+{% block page_actions %}
+  <a class="button button-secondary" href="{% url 'accounts:admin_school_demo' school.pk %}">Modo demonstrativo</a>
+  <a class="button button-secondary" href="{% url 'accounts:admin_schools' %}">Voltar para escolas</a>
+{% endblock %}
+{% block page_context %}
+<div class="context-row">
+  <span class="context-chip"><span>Situação</span>{% if school.is_active %}Ativa{% else %}Inativa{% endif %}</span>
+  <span class="context-chip"><span>Criada em</span>{{ school.created_at|date:"d/m/Y" }}</span>
+  <span class="context-chip"><span>Aprovação</span>{% if school.approved_at %}{{ school.approved_at|date:"d/m/Y" }}{% else %}Sem registro{% endif %}</span>
+  <span class="context-chip"><span>Coordenação</span>{{ school.coordinator_count }}</span>
+  <span class="context-chip"><span>Docentes</span>{{ school.teacher_count }}</span>
+  <span class="context-chip"><span>Alunos</span>{{ school.student_count }}</span>
+</div>
+{% endblock %}
+{% block card %}
+<section class="panel-card" aria-labelledby="school-admin-data-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">CADASTRO</p>
+      <h2 id="school-admin-data-title">Identificação</h2>
+    </div>
+  </div>
+  <dl class="fact-list fact-list-compact">
+    <div><dt>Situação</dt><dd>{% if school.is_active %}Acesso liberado{% else %}Acesso bloqueado{% endif %}</dd></div>
+    <div><dt>Responsável</dt><dd>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}<br><span class="person-email">{{ school.created_by.email }}</span>{% else %}Não informado{% endif %}</dd></div>
+    <div><dt>Coordenação atual</dt><dd>{% for coordinator in coordinators %}{{ coordinator.get_full_name|default:coordinator.email }}<br><span class="person-email">{{ coordinator.email }}{% if coordinator.status != 'active' %} · {{ coordinator.get_status_display }}{% endif %}</span>{% empty %}<span class="person-note">Sem coordenação cadastrada</span>{% endfor %}</dd></div>
+    <div><dt>Data de criação</dt><dd>{{ school.created_at|date:"d/m/Y" }}</dd></div>
+    <div><dt>Aprovação</dt><dd>{% if school.approved_at %}{{ school.approved_at|date:"d/m/Y" }}{% if school.approved_by %} · {{ school.approved_by.get_full_name|default:school.approved_by.email }}{% endif %}{% else %}Registro anterior ao histórico de aprovação{% endif %}</dd></div>
+    {% if school.review_note %}<div><dt>Observação da análise</dt><dd>{{ school.review_note }}</dd></div>{% endif %}
+  </dl>
+</section>
+
+<div class="panel-columns">
+  <section class="panel-card" aria-labelledby="school-admin-structure-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">ESTRUTURA</p>
+        <h2 id="school-admin-structure-title">Pessoas e turmas</h2>
+      </div>
+    </div>
+    <dl class="fact-list">
+      <div><dt>Coordenação</dt><dd>{{ school.coordinator_count }}</dd></div>
+      <div><dt>Docentes</dt><dd>{{ school.teacher_count }}</dd></div>
+      <div><dt>Alunos</dt><dd>{{ school.student_count }}</dd></div>
+      <div><dt>Turmas ativas</dt><dd>{{ school.classroom_count }}</dd></div>
+      <div><dt>Disciplinas ativas</dt><dd>{{ subject_count }}</dd></div>
+      <div><dt>Ciclos</dt><dd>{{ school.cycle_count }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel-card" aria-labelledby="school-admin-metrics-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">INDICADORES</p>
+        <h2 id="school-admin-metrics-title">Notas</h2>
+        <p class="card-sub">Aparecem quando o recorte alcança cinco respostas.</p>
+      </div>
+      <a class="text-link" href="{% url 'accounts:admin_school_metrics' %}#school-{{ school.pk }}">Comparar escolas <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="metric-grid metric-grid-2">
+      <article class="metric-card">
+        <span>Nota da coordenação</span>
+        {% if coordinator_result.released %}<strong>{{ coordinator_result.average }}</strong><small>{{ coordinator_result.count }} respostas · 12 meses</small>{% else %}<strong class="metric-card-waiting">—</strong><small>{{ coordinator_result.count }} resposta{% if coordinator_result.count != 1 %}s{% endif %} · aguardando o mínimo de 5</small>{% endif %}
+      </article>
+      <article class="metric-card">
+        <span>Indicador geral</span>
+        {% if general_result.released %}<strong>{{ general_result.average }}</strong><small>{{ general_result.count }} respostas gerais</small>{% else %}<strong class="metric-card-waiting">—</strong><small>{{ general_result.count }} resposta{% if general_result.count != 1 %}s{% endif %} · aguardando o mínimo de 5</small>{% endif %}
+      </article>
+    </div>
+    {% if recent_cycles %}
+      <ul class="data-list">
+        {% for cycle in recent_cycles %}
+          <li>
+            <span class="data-main"><strong>{{ cycle.name }}</strong><small>{{ cycle.starts_on|date:"d/m/Y" }} a {{ cycle.ends_on|date:"d/m/Y" }}</small></span>
+            <span class="data-meta">{% if cycle.is_open %}<span class="status-pill is-open">Aberto</span>{% else %}<span class="status-pill status-closed">Encerrado</span>{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Nenhum ciclo registrado nesta escola.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel-card" aria-labelledby="school-admin-access-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">ACESSO</p>
+      <h2 id="school-admin-access-title">Gerenciar a escola</h2>
+      <p class="card-sub">Desativar bloqueia o login de todas as contas da escola. Remover encerra os acessos e preserva o histórico para auditoria.</p>
+    </div>
+    <div class="page-actions">
+      <form method="post" action="{% url 'accounts:admin_school_toggle' school.pk %}">{% csrf_token %}<button class="button {% if school.is_active %}button-secondary{% else %}button-primary{% endif %}" type="submit">{% if school.is_active %}Desativar escola{% else %}Ativar escola{% endif %}</button></form>
+      <button class="button button-danger" type="button" data-modal-open="delete-school-{{ school.pk }}">Remover escola</button>
+    </div>
+  </div>
+</section>
+
+<dialog class="app-dialog" id="delete-school-{{ school.pk }}" aria-labelledby="delete-title-{{ school.pk }}">
+  <div class="dialog-head"><p class="result-kicker">REMOVER ESCOLA</p><h2 id="delete-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">Todos os acessos da escola serão encerrados. Os dados permanecem preservados para auditoria.</p></div>
+  <form method="post" action="{% url 'accounts:admin_school_delete' school.pk %}">{% csrf_token %}
+    <div class="form-field"><label for="delete-name-{{ school.pk }}">Digite o nome exato da escola</label><input id="delete-name-{{ school.pk }}" type="text" name="confirm_name" maxlength="160" required autocomplete="off"></div>
+    <label class="check-line"><input type="checkbox" name="confirm_danger" required> Entendo que os acessos serão encerrados.</label>
+    <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-danger" type="submit">Remover escola</button></div>
+  </form>
+</dialog>
+{% endblock %}

@@ -1,47 +1,45 @@
 {% extends "accounts/internal_base.html" %}
 {% block title %}Modo demonstrativo — TRILHA{% endblock %}
-{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
+{% block eyebrow %}ADMINISTRAÇÃO DA TRILHA · APRESENTAÇÃO{% endblock %}
 {% block heading %}Modo demonstrativo{% endblock %}
-{% block intro %}Abra a área interna como qualquer pessoa de uma escola para apresentar a TRILHA. A navegação é somente leitura.{% endblock %}
+{% block intro %}Troque de conta em um clique para apresentar a TRILHA pela visão de qualquer pessoa.{% endblock %}
 {% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:admin_dashboard' %}">Voltar ao painel</a>{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="demo-how-title">
   <div class="card-head">
     <div class="card-head-copy">
-      <p class="result-kicker">COMO USAR</p>
-      <h2 id="demo-how-title">Apresente sem pedir senha</h2>
-      <p class="card-sub">Escolha uma pessoa. Um banner fica visível durante toda a demonstração, com atalho para trocar de conta ou encerrar. Formulários não alteram dados enquanto o modo estiver ativo.</p>
+      <p class="result-kicker">COMO FUNCIONA</p>
+      <h2 id="demo-how-title">Assuma a aplicação como a pessoa</h2>
+      <p class="card-sub">Escolha uma conta abaixo. A sessão passa a ser exatamente a daquela pessoa, com todas as ações liberadas, e um banner fixo no topo mostra de quem é a conta com o atalho para trocar ou encerrar.</p>
     </div>
+    {% if demo_active %}
+      <form method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Encerrar modo demonstrativo</button></form>
+    {% endif %}
+  </div>
+  <div class="demo-groups">
+    {% for group in groups %}
+      <div class="demo-group">
+        <h3 class="demo-group-title">{{ group.label }} <span class="count-badge">{{ group.members|length }}</span></h3>
+        <ul class="demo-list">
+          {% for person in group.members %}
+            <li>
+              <span class="demo-person">
+                <strong>{{ person.get_full_name|default:person.email }}</strong>
+                <small>{{ person.email }}{% if person.school %} · {{ person.school.name }}{% endif %}</small>
+              </span>
+              <span class="demo-person-meta">
+                {% if demo_user_id == person.pk %}<span class="status-pill is-private">Conta atual</span>
+                {% else %}
+                  <form method="post" action="{% url 'accounts:admin_demo_login' person.pk %}">{% csrf_token %}<button class="button button-secondary button-compact" type="submit">Acessar como <span aria-hidden="true">→</span></button></form>
+                {% endif %}
+              </span>
+            </li>
+          {% empty %}
+            <li class="demo-empty"><span class="person-note">Nenhuma conta ativa nesta função.</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endfor %}
   </div>
 </section>
-
-{% for school in schools %}
-  <section class="panel-card" aria-labelledby="demo-school-{{ school.pk }}">
-    <div class="card-head">
-      <div class="card-head-copy">
-        <p class="result-kicker">ESCOLA</p>
-        <h2 id="demo-school-{{ school.pk }}">{{ school.name }} <span class="count-badge">{{ school.demo_users|length }}</span></h2>
-      </div>
-    </div>
-    <div class="demo-groups">
-      {% for role_key, role_label in role_choices %}
-        <div class="demo-group">
-          <h3 class="demo-group-title">{{ role_label }}</h3>
-          <ul class="demo-list">
-            {% for person in school.demo_users %}
-              {% if person.role == role_key %}
-                <li>
-                  <span class="demo-person"><strong>{{ person.get_full_name|default:person.email }}</strong><small>{{ person.email }}</small></span>
-                  <form method="post" action="{% url 'accounts:admin_demo_login' person.pk %}">{% csrf_token %}<button class="button button-secondary button-compact" type="submit">Ver como <span aria-hidden="true">→</span></button></form>
-                </li>
-              {% endif %}
-            {% endfor %}
-          </ul>
-        </div>
-      {% endfor %}
-    </div>
-  </section>
-{% empty %}
-  <section class="panel-card"><p class="empty-state">Nenhuma escola ativa com contas disponíveis.</p></section>
-{% endfor %}
 {% endblock %}

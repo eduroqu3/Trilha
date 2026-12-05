@@ -1,7 +1,44 @@
 {% extends "accounts/auth_base.html" %}
 {% block title %}Criar acesso — TRILHA{% endblock %}
-{% block heading %}Comece pela escola.{% endblock %}
+{% block eyebrow %}NOVA ESCOLA{% endblock %}
+{% block heading %}Comece pela <em>escola.</em>{% endblock %}
 {% block intro %}Crie o primeiro acesso de coordenação e abra este caminho para sua equipe.{% endblock %}
-{% block card %}<h2>Criar acesso</h2><p class="form-lede">Você poderá convidar professores, alunos e outras coordenações depois. O cadastro passa por aprovação antes do primeiro acesso.</p>
-<form method="post" novalidate>{% csrf_token %}{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}<button class="button button-primary" type="submit">Continuar <span aria-hidden="true">↗</span></button></form>
-<p class="auth-secondary">Já possui acesso? <a href="{% url 'accounts:login' %}">Entrar</a></p>{% endblock %}
+{% block card %}
+<h2>Criar acesso</h2>
+<p class="form-lede">O cadastro passa por aprovação antes do primeiro acesso.</p>
+<form class="auth-form auth-form-grid" method="post" novalidate>
+  {% csrf_token %}
+  <div class="field field-full">
+    <label for="{{ form.school_name.id_for_label }}">{{ form.school_name.label }}</label>
+    {{ form.school_name }}
+    {% for error in form.school_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+    {{ form.first_name }}
+    {% for error in form.first_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+    {{ form.last_name }}
+    {% for error in form.last_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field field-full">
+    <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+    {{ form.email }}
+    {% for error in form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+    {{ form.password }}
+    {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password_confirm.id_for_label }}">{{ form.password_confirm.label }}</label>
+    {{ form.password_confirm }}
+    {% for error in form.password_confirm.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <button class="button button-primary field-full" type="submit">Continuar</button>
+</form>
+<p class="auth-secondary">Já possui acesso? <a href="{% url 'accounts:login' %}">Entrar</a></p>
+{% endblock %}

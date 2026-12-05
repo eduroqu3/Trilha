@@ -1,1 +1,9 @@
-{% extends "accounts/auth_base.html" %}{% block title %}Convite indisponível — TRILHA{% endblock %}{% block heading %}Este convite seguiu seu caminho.{% endblock %}{% block intro %}O link expirou ou já foi utilizado. Peça à coordenação para enviar um novo convite.{% endblock %}{% block card %}<h2>Convite indisponível</h2><a class="button button-primary" href="{% url 'accounts:login' %}">Ir para entrar</a>{% endblock %}
+{% extends "accounts/auth_base.html" %}
+{% block title %}Convite indisponível — TRILHA{% endblock %}
+{% block eyebrow %}PRIMEIRO ACESSO{% endblock %}
+{% block heading %}Este convite seguiu seu <em>caminho.</em>{% endblock %}
+{% block intro %}O link expirou ou já foi utilizado. Peça à coordenação para enviar um novo convite.{% endblock %}
+{% block card %}
+<h2>Convite indisponível</h2>
+<a class="button button-primary" href="{% url 'accounts:login' %}">Ir para entrar</a>
+{% endblock %}

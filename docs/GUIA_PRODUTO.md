@@ -47,9 +47,11 @@ receberam os ajustes de usabilidade descritos neste guia.
   comentários, consulta indicadores institucionais e mantém comunicação com
   professores e alunos. Não associa respostas anônimas a alunos nem altera a própria
   função pela tela de perfil.
-- **Administrador:** aprova, recusa, ativa, desativa e remove escolas; consulta as
-  notas agregadas das escolas e usa o modo demonstrativo para apresentar a visão de
-  cada conta sem autenticar. O modo demonstrativo é somente leitura.
+- **Administrador:** modera os cadastros (aprova ou recusa), abre cada escola para
+  ver detalhes e indicadores, ativa, desativa e remove o acesso, consulta as notas
+  agregadas das escolas e usa o modo demonstrativo para entrar como qualquer conta
+  durante a apresentação, com todas as ações daquela pessoa liberadas. É a única
+  conta que pode alterar o próprio email de acesso.
 
 ## Avaliação docente
 

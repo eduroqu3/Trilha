@@ -1,37 +1,36 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}?v=3"><link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=8">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=8">{% endblock %}
 {% block content %}
 <main class="auth-shell">
   <a class="skip-link" href="#auth-content">Ir para o conteúdo</a>
   {% include "accounts/_toasts.html" %}
 
-  <header class="auth-topbar">
-    <a class="auth-brand" href="{% url 'home' %}" aria-label="Voltar para a página inicial"><img src="{% static 'img/logo-completo.png' %}" alt="TRILHA"></a>
-    <p class="auth-tagline">Escuta que vira caminho</p>
-  </header>
+  <div class="auth-frame">
+    <header class="auth-topbar">
+      <a class="auth-brand" href="{% url 'home' %}" aria-label="TRILHA — página inicial"><img src="{% static 'img/logo-completo.png' %}" alt=""></a>
+      <a class="auth-back" href="{% url 'home' %}"><span aria-hidden="true">←</span>Voltar ao início</a>
+    </header>
 
-  <section class="auth-layout" id="auth-content">
-    <div class="auth-intro">
-      <p class="eyebrow"><span></span>ESPAÇO INTERNO</p>
-      <h1>{% block heading %}Um caminho de cada vez.{% endblock %}</h1>
-      <p>{% block intro %}Acesse a TRILHA para continuar sua conversa com a escola.{% endblock %}</p>
-      <ul class="auth-points" aria-label="Princípios da TRILHA">
-        <li><span aria-hidden="true">01</span><div><strong>Escuta anônima</strong><small>Respostas protegidas por um mínimo de cinco contribuições.</small></div></li>
-        <li><span aria-hidden="true">02</span><div><strong>Contexto antes da nota</strong><small>Indicadores agregados apoiam conversas, não vereditos.</small></div></li>
-        <li><span aria-hidden="true">03</span><div><strong>Um caminho por vez</strong><small>Ciclos, devolutivas e avisos organizados no mesmo lugar.</small></div></li>
-      </ul>
-      <p class="auth-trust"><span aria-hidden="true"></span>Avaliação é ponto de partida para compreender experiências.</p>
-    </div>
-    <div class="auth-card">
-      <span class="auth-card-mark" aria-hidden="true">TRILHA · ACESSO</span>
-      {% block card %}{% endblock %}
-    </div>
-  </section>
+    <section class="auth-panel" id="auth-content">
+      <div class="auth-decor" aria-hidden="true">
+        <span class="decor-glow"></span>
+        <span class="decor-orbit"></span>
+        <span class="decor-arc"></span>
+        <span class="decor-ring"></span>
+        <span class="decor-dot"></span>
+      </div>
 
-  <footer class="auth-footer">
-    <span>TRILHA · Escuta que vira caminho</span>
-    <span>Acesso protegido · dados agregados</span>
-  </footer>
+      <div class="auth-intro">
+        <p class="eyebrow"><span></span>{% block eyebrow %}ESPAÇO INTERNO{% endblock %}</p>
+        <h1>{% block heading %}Um caminho de cada vez.{% endblock %}</h1>
+        <p class="auth-intro-text">{% block intro %}Acesse a TRILHA para continuar sua conversa com a escola.{% endblock %}</p>
+      </div>
+
+      <div class="auth-card">
+        {% block card %}{% endblock %}
+      </div>
+    </section>
+  </div>
 </main>
 {% endblock %}

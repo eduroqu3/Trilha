@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=8">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=9"><script src="{% static 'js/demo-banner.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="internal-app">
   <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
 
   {% if request.session.trilha_demo_admin_id %}
-    <div class="demo-banner" role="status">
+    <div class="demo-banner" role="status" data-demo-banner>
       <span class="demo-badge">Modo demonstrativo</span>
-      <span>Você está vendo a TRILHA como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong> ({{ request.user.get_role_display }}). As ações de escrita estão bloqueadas.</span>
+      <span class="demo-copy">Você está como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong> · {{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</span>
       <span class="demo-actions">
-        <a class="text-link" href="{% url 'accounts:admin_demo' %}">Trocar conta <span aria-hidden="true">→</span></a>
-        <form method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="text-button" type="submit">Encerrar modo</button></form>
+        <a class="demo-link" href="{% url 'accounts:admin_demo' %}">Trocar conta</a>
+        <form method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="demo-link demo-link-quiet" type="submit">Encerrar modo</button></form>
       </span>
     </div>
   {% endif %}

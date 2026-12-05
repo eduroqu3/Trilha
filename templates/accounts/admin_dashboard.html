@@ -1,69 +1,34 @@
 {% extends "accounts/internal_base.html" %}
-{% block title %}Administração — TRILHA{% endblock %}
+{% block title %}Painel da administração — TRILHA{% endblock %}
 {% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
-{% block heading %}Visão geral{% endblock %}
-{% block intro %}Aprove cadastros de escolas, acompanhe a operação e abra o modo demonstrativo para apresentações.{% endblock %}
-{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:admin_schools' %}">Gerenciar escolas <span aria-hidden="true">→</span></a>{% endblock %}
+{% block heading %}Painel{% endblock %}
+{% block intro %}Acompanhe a operação das escolas e abra o modo demonstrativo para apresentações.{% endblock %}
+{% block page_actions %}<a class="button button-primary" href="{% url 'accounts:admin_schools' %}">Ver escolas <span aria-hidden="true">→</span></a>{% endblock %}
 {% block card %}
 <div class="metric-grid metric-grid-4">
-  <article class="metric-card metric-card-accent"><span>Fila de aprovação</span><strong>{{ pending_count }}</strong><small>escolas aguardando</small></article>
-  <article class="metric-card"><span>Escolas ativas</span><strong>{{ approved_count }}</strong><small>com acesso liberado</small></article>
+  <a class="metric-card metric-card-accent metric-card-link" href="{% url 'accounts:admin_registrations' %}"><span>Cadastros pendentes</span><strong>{{ pending_count }}</strong><small>{% if pending_count %}revisar agora{% else %}nada aguardando{% endif %}</small></a>
+  <a class="metric-card metric-card-link" href="{% url 'accounts:admin_schools' %}"><span>Escolas ativas</span><strong>{{ approved_count }}</strong><small>com acesso liberado</small></a>
   <article class="metric-card"><span>Pessoas</span><strong>{{ people_count }}</strong><small>contas ativas</small></article>
   <article class="metric-card"><span>Ciclos</span><strong>{{ cycle_count }}</strong><small>registrados nas escolas</small></article>
 </div>
-
-<section class="panel-card" aria-labelledby="admin-pending-title">
-  <div class="card-head">
-    <div class="card-head-copy">
-      <p class="result-kicker">FILA DE APROVAÇÃO</p>
-      <h2 id="admin-pending-title">Cadastros pendentes <span class="count-badge">{{ pending_count }}</span></h2>
-      <p class="card-sub">A escola só é ativada depois da aprovação. O cadastro recusado permanece registrado para revisão.</p>
-    </div>
-  </div>
-  {% if pending_schools %}
-    <div class="scroll-list">
-      <ul class="data-list">
-        {% for school in pending_schools %}
-          <li>
-            <span class="data-main">
-              <strong>{{ school.name }}</strong>
-              <small>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }} · {{ school.created_by.email }}{% else %}Sem responsável{% endif %} · criada em {{ school.created_at|date:"d/m/Y" }}</small>
-            </span>
-            <span class="data-meta"><span class="status-pill status-scheduled">Pendente</span></span>
-            <span class="data-actions">
-              <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}<button class="button button-primary button-compact" type="submit">Aprovar</button></form>
-              <button class="button button-secondary button-compact" type="button" data-modal-open="reject-school-{{ school.pk }}">Recusar</button>
-            </span>
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% for school in pending_schools %}
-      <dialog class="app-dialog" id="reject-school-{{ school.pk }}" aria-labelledby="reject-title-{{ school.pk }}">
-        <div class="dialog-head"><p class="result-kicker">RECUSAR CADASTRO</p><h2 id="reject-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">O cadastro fica registrado como recusado. A coordenação não poderá entrar até uma nova aprovação.</p></div>
-        <form method="post" action="{% url 'accounts:admin_school_reject' school.pk %}">{% csrf_token %}
-          <div class="form-field"><label for="reject-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="reject-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
-          <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-danger" type="submit">Recusar cadastro</button></div>
-        </form>
-      </dialog>
-    {% endfor %}
-  {% else %}
-    <p class="empty-state">Nenhum cadastro aguardando aprovação.</p>
-  {% endif %}
-</section>
 
 <section class="panel-card" aria-labelledby="admin-recent-title">
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">OPERAÇÃO</p>
       <h2 id="admin-recent-title">Escolas recentes</h2>
+      <p class="card-sub">As últimas escolas aprovadas na TRILHA. Abra uma escola para ver os detalhes e os indicadores.</p>
     </div>
     <a class="text-link" href="{% url 'accounts:admin_schools' %}">Ver todas <span aria-hidden="true">→</span></a>
   </div>
   {% if recent_schools %}
     <ul class="data-list">
       {% for school in recent_schools %}
-        <li><span class="data-main"><strong>{{ school.name }}</strong><small>Criada em {{ school.created_at|date:"d/m/Y" }}{% if school.created_by %} · {{ school.created_by.get_full_name|default:school.created_by.email }}{% endif %}</small></span><span class="data-meta"><span class="status-pill {% if school.is_active %}is-open{% else %}status-closed{% endif %}">{% if school.is_active %}Ativa{% else %}Inativa{% endif %}</span></span><span class="data-actions"><a class="text-button" href="{% url 'accounts:admin_schools' %}?q={{ school.name|urlencode }}">Abrir <span aria-hidden="true">→</span></a></span></li>
+        <li>
+          <span class="data-main"><strong>{{ school.name }}</strong><small>Criada em {{ school.created_at|date:"d/m/Y" }}{% if school.created_by %} · {{ school.created_by.get_full_name|default:school.created_by.email }}{% endif %}</small></span>
+          <span class="data-meta"><span class="status-pill {% if school.is_active %}is-open{% else %}status-closed{% endif %}">{% if school.is_active %}Ativa{% else %}Inativa{% endif %}</span></span>
+          <span class="data-actions"><a class="text-button" href="{% url 'accounts:admin_school_detail' school.pk %}">Abrir escola <span aria-hidden="true">→</span></a></span>
+        </li>
       {% endfor %}
     </ul>
   {% else %}
@@ -76,7 +41,7 @@
     <div class="card-head-copy">
       <p class="result-kicker">APRESENTAÇÃO</p>
       <h2 id="admin-demo-title">Modo demonstrativo</h2>
-      <p class="card-sub">Navegue pela visão de qualquer conta ativa sem pedir senha. O modo é somente leitura e registra o início da sessão na auditoria.</p>
+      <p class="card-sub">Assuma qualquer conta ativa sem pedir senha. A sessão funciona como um login de verdade: tudo o que a pessoa pode fazer fica liberado durante a apresentação.</p>
     </div>
     <a class="button button-secondary" href="{% url 'accounts:admin_demo' %}">Abrir demonstração <span aria-hidden="true">→</span></a>
   </div>
