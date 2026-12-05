@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model, login, logout, update_session_au
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
+from django.core import signing
+from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponseRedirect
@@ -17,7 +19,7 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .forms import ActivationForm, ClassroomForm, CoordinatorRatingForm, EvaluationPeriodForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
+from .forms import ActivationForm, AdminEmailChangeForm, ClassroomForm, CoordinatorRatingForm, EvaluationPeriodForm, InviteForm, LoginForm, ProfileForm, RegistrationForm, SchoolDeleteForm, SchoolForm, SubjectForm, TeacherEvaluationForm, TeachingAssignmentForm
 from .models import AnonymousAnswer, AnonymousAnswerSheet, AnonymousComment, Classroom, CoordinatorEvaluationControl, CoordinatorRating, Enrollment, EvaluationParticipation, EvaluationPeriod, EvaluationQuestion, Invitation, School, Subject, TeacherEvaluation, TeachingAssignment
 from .evaluation_metrics import coordinator_metrics, ensure_default_questions, evaluation_metrics, school_general_metrics
 from .utils import create_invitation, log_event, send_invitation_email
@@ -45,6 +47,8 @@ def login_view(request):
                 audit_ms = (time.perf_counter() - audit_started_at) * 1000
                 if user.status == User.Status.PENDING:
                     form.add_error(None, "Seu cadastro está aguardando aprovação da administração da TRILHA.")
+                elif user.role == User.Role.COORDINATOR and user.school_id and user.school.approval_status == School.ApprovalStatus.APPROVED and not user.email_verified:
+                    form.add_error(None, "A escola foi aprovada. Enviamos um email para confirmar seu endereço; abra o link para liberar o primeiro acesso.")
                 else:
                     form.add_error(None, "Esta conta ainda não está ativa ou foi desativada.")
                 outcome = "blocked"
@@ -181,7 +185,7 @@ def dashboard_view(request):
 @login_required
 def profile_view(request):
     can_edit_email = request.user.is_superuser or request.user.role == User.Role.ADMIN
-    form = ProfileForm(request.POST or None, instance=request.user, can_edit_email=can_edit_email)
+    form = ProfileForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         if can_edit_email:
@@ -191,6 +195,41 @@ def profile_view(request):
         messages.success(request, "Seu perfil foi atualizado.")
         return redirect("accounts:profile")
     return render(request, "accounts/profile.html", {"form": form, "can_edit_email": can_edit_email})
+
+
+@login_required
+def admin_email_change_view(request):
+    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
+        raise Http404
+    form = AdminEmailChangeForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        request.user.email = form.cleaned_data["email"]
+        request.user.save(update_fields=["email"])
+        update_session_auth_hash(request, request.user)
+        log_event("admin_email_changed", actor=request.user, object_type="user", object_id=request.user.pk)
+        messages.success(request, "Seu email de acesso foi atualizado.")
+        return redirect("accounts:profile")
+    return render(request, "accounts/email_change.html", {"form": form})
+
+
+def confirm_school_email_view(request, token):
+    try:
+        user_id, email = signing.loads(token, salt="trilha.school-email-confirmation", max_age=3 * 24 * 60 * 60)
+    except (signing.BadSignature, signing.SignatureExpired, TypeError, ValueError):
+        return render(request, "accounts/email_confirmation_result.html", {"confirmed": False}, status=410)
+    user = User.objects.filter(pk=user_id, email__iexact=email, role=User.Role.COORDINATOR).select_related("school").first()
+    if not user or user.email_verified or user.status != User.Status.ACTIVE or not user.school_id or user.school.approval_status != School.ApprovalStatus.APPROVED:
+        return render(request, "accounts/email_confirmation_result.html", {"confirmed": False}, status=410)
+    if request.method == "POST":
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=user.pk)
+            if user.email == email and not user.email_verified and user.status == User.Status.ACTIVE and user.school.is_active:
+                user.email_verified = True
+                user.save(update_fields=["email_verified"])
+                log_event("school_creator_email_verified", actor=user, object_type="user", object_id=user.pk)
+                return render(request, "accounts/email_confirmation_result.html", {"confirmed": True})
+        return render(request, "accounts/email_confirmation_result.html", {"confirmed": False}, status=410)
+    return render(request, "accounts/email_confirmation.html", {"user": user, "token": token})
 
 
 @login_required

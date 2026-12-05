@@ -61,7 +61,7 @@ class RegistrationForm(forms.Form):
             school=school,
             role=User.Role.COORDINATOR,
             status=User.Status.PENDING,
-            email_verified=True,
+            email_verified=False,
         )
         school.created_by = user
         school.save(update_fields=["created_by"])
@@ -315,23 +315,29 @@ class ActivationForm(SetPasswordForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email"]
-        labels = {"first_name": "Nome", "last_name": "Sobrenome", "email": "E-mail"}
-        widgets = {"email": forms.EmailInput(attrs={"autocomplete": "email"})}
+        fields = ["first_name", "last_name"]
+        labels = {"first_name": "Nome", "last_name": "Sobrenome"}
 
-    def __init__(self, *args, can_edit_email=False, **kwargs):
+
+class AdminEmailChangeForm(forms.Form):
+    current_password = forms.CharField(label="Senha atual", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+    email = forms.EmailField(label="Novo email", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.can_edit_email = can_edit_email
-        if can_edit_email:
-            self.fields["email"].required = True
-        else:
-            self.fields.pop("email", None)
+        self.user = user
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+        if not self.user or not self.user.check_password(password):
+            raise ValidationError("A senha atual não confere.")
+        return password
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         duplicates = User.objects.filter(email__iexact=email)
-        if self.instance.pk:
-            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if self.user and self.user.pk:
+            duplicates = duplicates.exclude(pk=self.user.pk)
         if duplicates.exists():
             raise ValidationError("Já existe uma conta com este email.")
         return email

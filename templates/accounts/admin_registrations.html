@@ -2,7 +2,7 @@
 {% block title %}Cadastros — TRILHA{% endblock %}
 {% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
 {% block heading %}Cadastros{% endblock %}
-{% block intro %}Moderação dos cadastros de escola. Aprovar libera o acesso da coordenação; recusar mantém o pedido registrado com a observação da análise.{% endblock %}
+{% block intro %}Moderação dos cadastros de escola. Após aprovar, a coordenação criadora recebe um link para confirmar o email antes do primeiro acesso.{% endblock %}
 {% block page_actions %}<a class="button button-secondary" href="{% url 'accounts:admin_schools' %}">Ver escolas aprovadas</a>{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="admin-pending-title">
@@ -70,7 +70,7 @@
 
 {% for school in pending_schools %}
   <dialog class="app-dialog" id="approve-school-{{ school.pk }}" aria-labelledby="approve-title-{{ school.pk }}">
-    <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">A escola é ativada e a coordenação responsável passa a acessar a TRILHA imediatamente.</p></div>
+      <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">A escola será ativada. A coordenação criadora receberá um link de confirmação por email; o primeiro acesso fica bloqueado até confirmar.</p></div>
     <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}
       <div class="form-field"><label for="approve-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="approve-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
       <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Aprovar cadastro</button></div>
@@ -87,7 +87,7 @@
 
 {% for school in decided_schools %}{% if school.approval_status == 'rejected' %}
   <dialog class="app-dialog" id="approve-school-{{ school.pk }}" aria-labelledby="approve-title-{{ school.pk }}">
-    <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">Este cadastro estava recusado. A aprovação reativa a escola e libera o acesso da coordenação.</p></div>
+    <div class="dialog-head"><p class="result-kicker">APROVAR CADASTRO</p><h2 id="approve-title-{{ school.pk }}">{{ school.name }}</h2><p class="card-sub">A escola será reativada. A coordenação criadora receberá um link de confirmação; o acesso só será liberado depois da confirmação.</p></div>
     <form method="post" action="{% url 'accounts:admin_school_approve' school.pk %}">{% csrf_token %}
       <div class="form-field"><label for="approve-note-{{ school.pk }}">Observação para a escola (opcional)</label><textarea id="approve-note-{{ school.pk }}" name="review_note" rows="3" maxlength="300"></textarea></div>
       <div class="dialog-actions"><button class="button button-secondary" type="button" data-modal-close>Cancelar</button><button class="button button-primary" type="submit">Aprovar cadastro</button></div>

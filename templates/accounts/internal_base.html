@@ -1,22 +1,23 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=9"><script src="{% static 'js/demo-banner.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=12"><script src="{% static 'js/demo-banner.js' %}?v=2" defer></script>{% endblock %}
 {% block content %}
-<div class="internal-app">
+<div class="internal-app{% if request.session.trilha_demo_account_selection %} is-demo-account-selection{% endif %}">
   <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>
 
-  {% if request.session.trilha_demo_admin_id %}
+  {% if request.session.trilha_demo_admin_id and not request.session.trilha_demo_account_selection %}
     <div class="demo-banner" role="status" data-demo-banner>
       <span class="demo-badge">Modo demonstrativo</span>
       <span class="demo-copy">Você está como <strong>{{ request.user.get_full_name|default:request.user.email }}</strong> · {{ request.user.get_role_display }}{% if request.user.school %} · {{ request.user.school.name }}{% endif %}</span>
       <span class="demo-actions">
-        <a class="demo-link" href="{% url 'accounts:admin_demo' %}">Trocar conta</a>
+        {% if request.user.school_id %}<a class="demo-link" href="{% url 'accounts:admin_school_demo' request.user.school_id %}">Trocar conta</a>{% else %}<a class="demo-link" href="{% url 'accounts:admin_schools' %}">Trocar conta</a>{% endif %}
         <form method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="demo-link demo-link-quiet" type="submit">Encerrar modo</button></form>
       </span>
     </div>
   {% endif %}
 
+  {% if not request.session.trilha_demo_account_selection %}
   <header class="internal-mobile-header">
     <a class="mobile-account" href="{% url 'accounts:profile' %}" aria-label="Abrir o perfil">
       <span class="account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
@@ -38,7 +39,9 @@
       </div>
     </details>
   </header>
+  {% endif %}
 
+  {% if not request.session.trilha_demo_account_selection %}
   <aside class="internal-sidebar" aria-label="Navegação da TRILHA">
     <section class="internal-account" aria-label="Conta atual">
       <span class="account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|slice:":1"|upper }}</span>
@@ -51,6 +54,7 @@
     {% include "accounts/_internal_nav.html" %}
     <form class="internal-logout" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit">Sair da conta</button></form>
   </aside>
+  {% endif %}
 
   <main class="internal-main" id="workspace-content">
     <header class="internal-page-header">

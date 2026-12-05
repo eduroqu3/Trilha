@@ -5,7 +5,7 @@
 {% block intro %}A escola {{ school.name }} foi registrada e agora aguarda a aprovação da administração.{% endblock %}
 {% block card %}
 <h2>Cadastro em análise</h2>
-<p class="form-lede">Assim que a escola for aprovada, o acesso de {{ email }} será liberado.</p>
+<p class="form-lede">Após a aprovação, enviaremos um link para {{ email }}. O primeiro acesso será liberado depois que você confirmar o endereço.</p>
 <a class="button button-primary" href="{% url 'accounts:login' %}">Ir para a entrada</a>
 <p class="auth-secondary">Precisa corrigir algum dado? Fale com a administração da TRILHA.</p>
 {% endblock %}

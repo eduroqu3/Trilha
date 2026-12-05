@@ -1,0 +1,5 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Confirmar email — TRILHA{% endblock %}
+{% block eyebrow %}ESCOLA APROVADA{% endblock %}{% block heading %}Confirme seu email{% endblock %}
+{% block intro %}Olá{% if user.first_name %}, {{ user.first_name }}{% endif %}. A escola {{ user.school.name }} foi aprovada. Confirme que este endereço pertence a você para liberar o primeiro acesso.{% endblock %}
+{% block card %}<form method="post">{% csrf_token %}<button class="button button-primary" type="submit">Confirmar email e continuar</button></form>{% endblock %}

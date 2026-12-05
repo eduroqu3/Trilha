@@ -196,7 +196,7 @@ seguem `docs/PLANO_ALTERACOES.md`:
 
 | Perfil | Seções |
 |---|---|
-| Administrador | Painel, Escolas, Cadastros e Modo demonstrativo; Notas das escolas é aberta pelo painel e pela lista de escolas |
+| Administrador | Painel, Escolas e Cadastros; modo demonstrativo disponível por escola |
 | Coordenação | Painel, Usuários, Estrutura, Questionário, Ciclos, Lembretes, Resultados e relatórios, Moderação, Devolutivas e Avisos; Perfil e Escola ficam no card de conta |
 | Professor | Painel e meus resultados, Devolutivas, Incluir aluno; Perfil no card de conta |
 | Aluno | Avaliações disponíveis, Avaliar coordenação, Avisos; Perfil no card de conta |
@@ -211,16 +211,23 @@ Questionário, Ciclos e detalhe do ciclo, Resultados, Moderação); as rotas est
 `accounts/admin_views.py` atende apenas superusuários ou contas com papel `admin`. O
 Painel resume escolas ativas, pessoas, ciclos e cadastros pendentes. A tela de Escolas
 é uma lista simples das escolas aprovadas com dois caminhos: `admin_school_detail`
-(responsável, data de criação, estrutura, indicadores e ativação/desativação/remoção
-com confirmação pelo nome) e `admin_school_demo` (contas da escola separadas em
-coordenação, professores e alunos). A tela de Cadastros concentra a moderação:
-aprovação (com observação opcional), recusa e reaprovação de um cadastro recusado. A
-tela de notas lista, por escola e coordenação, os indicadores agregados já sujeitos ao
-limiar de cinco respostas.
+(responsável, contas de coordenação, data de criação, estrutura, indicadores e
+ativação/desativação/remoção com confirmação pelo nome) e `admin_school_demo` (contas de
+coordenação, professores e alunos separadas por função; a lista geral de escolas mantém
+apenas identificação e dados quantitativos da coordenação criadora).
+A tela de Cadastros concentra a moderação: aprovação (com observação opcional), recusa
+e reaprovação de um cadastro recusado.
 
 O cadastro público cria a escola como `PENDING` e inativa, com a coordenação também
-pendente; o login só é liberado depois da aprovação, quando a escola e a coordenação
-são ativadas. A recusa desativa a escola e a coordenação, mantendo o histórico.
+pendente e `email_verified=False`. Ao aprovar, a view ativa a escola e a coordenação
+criadora, mas mantém a confirmação pendente; envia email assinado com validade de três
+dias via `django.core.signing` (sem migration/tabela de token). O GET do link apenas
+exibe a confirmação; o POST explícito marca `email_verified=True` sob lock, evitando
+confirmação por scanners automáticos e invalidando o reuso pelo estado verificado.
+Falha de entrega mantém o login bloqueado e pode ser corrigida pelo botão de reenvio no
+detalhe da escola. O login informa que o email foi enviado. A recusa desativa a escola
+e a coordenação, mantendo o histórico. Admins alteram o próprio email em rota separada
+que exige senha atual; o formulário geral de perfil contém apenas nome e sobrenome.
 
 O modo demonstrativo é uma ferramenta de apresentação: o administrador escolhe uma
 conta e o sistema faz um `login()` real nela, sem pedir credenciais, liberando todas as

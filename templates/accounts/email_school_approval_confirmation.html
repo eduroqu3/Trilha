@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body style="margin:0;padding:0;background:#FAF6EE;color:#243A31;font-family:Arial,Helvetica,sans-serif;line-height:1.65;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">A escola foi aprovada. Confirme seu email para liberar o primeiro acesso.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EE;padding:28px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFDF8;border:1px solid #D7D2C7;">
+            <tr>
+              <td style="padding:26px 28px 18px;border-bottom:3px solid #E6A447;background:#216B58;">
+                <p style="margin:0;color:#FAF6EE;font-size:12px;font-weight:bold;letter-spacing:.22em;">TRILHA</p>
+                <p style="margin:6px 0 0;color:#DCE8D4;font-size:11px;letter-spacing:.08em;">ESCUTA QUE VIRA CAMINHO</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:30px 28px 10px;">
+                <p style="margin:0 0 10px;color:#216B58;font-size:10px;font-weight:bold;letter-spacing:.16em;">ESCOLA APROVADA</p>
+                <h1 style="margin:0;color:#243A31;font-family:Georgia,serif;font-size:27px;line-height:1.15;font-weight:normal;">Confirme seu email</h1>
+                <p style="margin:18px 0 0;font-size:14px;">Olá{% if first_name %}, {{ first_name }}{% endif %}.</p>
+                <p style="margin:12px 0 0;color:#59685F;font-size:14px;">A escola <strong style="color:#243A31;">{{ school_name }}</strong> foi aprovada. Confirme que este endereço pertence a você para liberar o primeiro acesso à TRILHA.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 28px 8px;">
+                <a href="{{ link }}" style="display:inline-block;padding:13px 22px;background:#216B58;color:#FAF6EE;text-decoration:none;font-size:13px;font-weight:bold;border-radius:3px;">Confirmar meu email &rarr;</a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:14px 28px 0;">
+                <p style="margin:0;color:#59685F;font-size:12px;line-height:1.7;">O link é válido por três dias e só confirma o endereço quando você envia a confirmação na página. Até lá, o login permanece bloqueado.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:22px 28px 0;">
+                <p style="margin:0;padding:12px 14px;background:#F0E9DA;color:#59685F;font-size:11px;line-height:1.6;">Se o botão não funcionar, copie este endereço:<br><span style="color:#216B58;word-break:break-all;">{{ link }}</span></p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:22px 28px 26px;">
+                <p style="margin:0;border-top:1px solid #D7D2C7;padding-top:14px;color:#59685F;font-size:10.5px;line-height:1.6;">Se você não solicitou este cadastro, ignore esta mensagem. Nenhuma senha será pedida por email.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -1,11 +1,14 @@
 {% extends "accounts/internal_base.html" %}
+{% load static %}
+{% block extra_head %}{{ block.super }}<script src="{% static 'js/school-demo-filters.js' %}" defer></script>{% endblock %}
 {% block title %}Modo demonstrativo · {{ school.name }} — TRILHA{% endblock %}
 {% block eyebrow %}ADMINISTRAÇÃO DA TRILHA · APRESENTAÇÃO{% endblock %}
 {% block heading %}Modo demonstrativo{% endblock %}
-{% block intro %}Escolha quem vai apresentar: cada conta entra como um login real, sem digitar senha.{% endblock %}
+{% block intro %}Selecione uma conta desta escola para entrar como ela, sem digitar senha.{% endblock %}
 {% block page_actions %}
-  <a class="button button-secondary" href="{% url 'accounts:admin_school_detail' school.pk %}">Detalhes da escola</a>
+  <a class="button button-primary" href="{% url 'accounts:admin_school_detail' school.pk %}">Abrir escola</a>
   <a class="button button-secondary" href="{% url 'accounts:admin_schools' %}">Voltar para escolas</a>
+  {% if demo_account_selection %}<form class="demo-selection-exit" method="post" action="{% url 'accounts:demo_exit' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Encerrar modo</button></form>{% endif %}
 {% endblock %}
 {% block page_context %}
 <div class="context-row">
@@ -20,32 +23,39 @@
     <div class="card-head-copy">
       <p class="result-kicker">TROCA RÁPIDA DE CONTA</p>
       <h2 id="school-demo-title">Contas da escola</h2>
-      <p class="card-sub">Cada conta entra como um login real: todas as ações daquela pessoa ficam liberadas durante a apresentação. O banner no topo da tela permite trocar de conta ou encerrar o modo a qualquer momento.</p>
+      <p class="card-sub">{% if creator %}Coordenação criadora: {{ creator.get_full_name|default:creator.email }} · {% endif %}Escolha um perfil para iniciar a apresentação. As ações ficam liberadas como em um login normal; ao voltar a esta lista, a conta demonstrada será encerrada.</p>
     </div>
-    <a class="text-link" href="{% url 'accounts:admin_demo' %}">Ver contas de todas as escolas <span aria-hidden="true">→</span></a>
   </div>
-  <div class="demo-groups">
-    {% for group in groups %}
-      <div class="demo-group">
-        <h3 class="demo-group-title">{{ group.label }} <span class="count-badge">{{ group.members|length }}</span></h3>
-        <ul class="demo-list">
-          {% for person in group.members %}
-            <li>
-              <span class="demo-person"><strong>{{ person.get_full_name|default:person.email }}</strong><small>{{ person.email }}</small></span>
-              <span class="demo-person-meta">
-                {% if not person.can_authenticate %}<span class="status-pill status-closed">{{ person.get_status_display }}</span>
-                {% elif demo_user_id == person.pk %}<span class="status-pill is-private">Conta atual</span>
-                {% else %}
-                  <form method="post" action="{% url 'accounts:admin_demo_login' person.pk %}">{% csrf_token %}<button class="button button-secondary button-compact" type="submit">Acessar como <span aria-hidden="true">→</span></button></form>
-                {% endif %}
-              </span>
-            </li>
-          {% empty %}
-            <li class="demo-empty"><span class="person-note">Nenhuma conta nesta função.</span></li>
-          {% endfor %}
-        </ul>
+  <div class="demo-directory" data-demo-directory>
+    <div class="demo-directory-controls">
+      <label class="demo-search-label" for="demo-account-search">Pesquisar contas</label>
+      <input class="filter-input demo-search" id="demo-account-search" type="search" placeholder="Nome ou email" autocomplete="off" data-demo-search>
+      <div class="demo-role-filters" role="group" aria-label="Filtrar contas por papel">
+        <button class="demo-filter-button is-active" type="button" data-demo-filter="all" aria-pressed="true">Todas <span>{{ member_count }}</span></button>
+        {% for group in groups %}
+          <button class="demo-filter-button" type="button" data-demo-filter="{{ group.role }}" aria-pressed="false">{{ group.label }} <span>{{ group.members|length }}</span></button>
+        {% endfor %}
       </div>
-    {% endfor %}
+    </div>
+    <p class="demo-results-count" data-demo-results aria-live="polite"></p>
+    <ul class="demo-list" data-demo-list>
+      {% for group in groups %}
+        {% for person in group.members %}
+          <li data-demo-account data-role="{{ group.role }}">
+            <span class="demo-person">{% if person.get_full_name %}<strong>{{ person.get_full_name }}</strong><small>{{ person.email }}</small>{% else %}<strong>{{ person.email }}</strong>{% endif %}</span>
+            <span class="demo-person-meta">
+              <span class="demo-role-tag role-{{ group.role }}">{{ group.label }}</span>
+              {% if not person.can_authenticate %}<span class="status-pill status-closed">{{ person.get_status_display }}</span>
+              {% elif demo_user_id == person.pk %}<span class="status-pill is-private">Conta atual</span>
+              {% else %}
+                <form method="post" action="{% url 'accounts:admin_demo_login' school.pk person.pk %}">{% csrf_token %}<button class="button button-primary button-compact" type="submit">Acessar</button></form>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      {% endfor %}
+    </ul>
+    <p class="demo-no-results" data-demo-empty hidden>Nenhuma conta corresponde à pesquisa e ao filtro escolhidos.</p>
   </div>
 </section>
 {% endblock %}

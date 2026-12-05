@@ -107,6 +107,12 @@ coordenação pode convidar professores e outras coordenações; a edição e a 
 escola ficam restritas à coordenação que a criou. Ações destrutivas pedem confirmação
 e preservam respostas, comentários e histórico sempre que esses registros existem.
 
-O cadastro público de uma escola entra como pendente e inativo. A coordenação só
-consegue entrar depois da aprovação do administrador; a recusa mantém o cadastro para
+O cadastro público de uma escola entra como pendente e inativo, com o email da
+coordenação criadora ainda não confirmado. Após a aprovação, a escola é ativada e a
+coordenação criadora recebe um link assinado, válido por três dias, para confirmar o
+endereço. Credenciais corretas não liberam o primeiro acesso antes dessa confirmação;
+o login informa que o email foi enviado. A abertura do link mostra uma página de
+confirmação e só um envio explícito do formulário confirma o endereço. O link deixa de
+ser aceito após o uso. Se o envio falhar, o acesso continua bloqueado e a administração
+pode reenviar a confirmação no detalhe da escola. A recusa mantém o cadastro para
 consulta e auditoria.

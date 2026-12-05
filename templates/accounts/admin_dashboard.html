@@ -2,11 +2,10 @@
 {% block title %}Painel da administração — TRILHA{% endblock %}
 {% block eyebrow %}ADMINISTRAÇÃO DA TRILHA{% endblock %}
 {% block heading %}Painel{% endblock %}
-{% block intro %}Acompanhe a operação das escolas e abra o modo demonstrativo para apresentações.{% endblock %}
+{% block intro %}Acompanhe a operação e os indicadores das escolas aprovadas.{% endblock %}
 {% block page_actions %}<a class="button button-primary" href="{% url 'accounts:admin_schools' %}">Ver escolas <span aria-hidden="true">→</span></a>{% endblock %}
 {% block card %}
-<div class="metric-grid metric-grid-4">
-  <a class="metric-card metric-card-accent metric-card-link" href="{% url 'accounts:admin_registrations' %}"><span>Cadastros pendentes</span><strong>{{ pending_count }}</strong><small>{% if pending_count %}revisar agora{% else %}nada aguardando{% endif %}</small></a>
+<div class="metric-grid metric-grid-3">
   <a class="metric-card metric-card-link" href="{% url 'accounts:admin_schools' %}"><span>Escolas ativas</span><strong>{{ approved_count }}</strong><small>com acesso liberado</small></a>
   <article class="metric-card"><span>Pessoas</span><strong>{{ people_count }}</strong><small>contas ativas</small></article>
   <article class="metric-card"><span>Ciclos</span><strong>{{ cycle_count }}</strong><small>registrados nas escolas</small></article>
@@ -36,14 +35,4 @@
   {% endif %}
 </section>
 
-<section class="panel-card" aria-labelledby="admin-demo-title">
-  <div class="card-head">
-    <div class="card-head-copy">
-      <p class="result-kicker">APRESENTAÇÃO</p>
-      <h2 id="admin-demo-title">Modo demonstrativo</h2>
-      <p class="card-sub">Assuma qualquer conta ativa sem pedir senha. A sessão funciona como um login de verdade: tudo o que a pessoa pode fazer fica liberado durante a apresentação.</p>
-    </div>
-    <a class="button button-secondary" href="{% url 'accounts:admin_demo' %}">Abrir demonstração <span aria-hidden="true">→</span></a>
-  </div>
-</section>
 {% endblock %}

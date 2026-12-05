@@ -4,7 +4,6 @@
 {% block heading %}Escolas{% endblock %}
 {% block intro %}Todas as escolas com cadastro aprovado. Abra uma escola para ver os detalhes e gerenciar o acesso, ou entre no modo demonstrativo para assumir uma conta dela.{% endblock %}
 {% block page_actions %}
-  <a class="button button-secondary" href="{% url 'accounts:admin_school_metrics' %}">Notas das escolas</a>
   <a class="button button-primary" href="{% url 'accounts:admin_registrations' %}">Cadastros{% if pending_count %} ({{ pending_count }}){% endif %}</a>
 {% endblock %}
 {% block card %}
@@ -22,7 +21,7 @@
         <li>
           <span class="data-main">
             <strong>{{ school.name }}</strong>
-            <small>{% for coordinator in school.coordinator_users %}{{ coordinator.get_full_name|default:coordinator.email }}{% if not forloop.last %}, {% endif %}{% empty %}Sem coordenação cadastrada{% endfor %} · criada em {{ school.created_at|date:"d/m/Y" }} · {{ school.people_count }} conta{% if school.people_count != 1 %}s{% endif %}</small>
+            <small>{% if school.created_by %}Coordenação criadora: {{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Coordenação criadora não informada{% endif %} · criada em {{ school.created_at|date:"d/m/Y" }} · {{ school.people_count }} conta{% if school.people_count != 1 %}s{% endif %}</small>
           </span>
           <span class="data-meta">
             {% if school.is_active %}<span class="status-pill is-open">Ativa</span>{% else %}<span class="status-pill status-closed">Inativa</span>{% endif %}

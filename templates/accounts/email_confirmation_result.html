@@ -1,0 +1,5 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Confirmação de email — TRILHA{% endblock %}
+{% block eyebrow %}SEGURANÇA DA CONTA{% endblock %}{% block heading %}Confirmação de email{% endblock %}
+{% block intro %}{% if confirmed %}Seu endereço foi confirmado. Agora você pode entrar na TRILHA com as credenciais definidas no cadastro.{% else %}Este link já foi usado, expirou ou o acesso da escola não está disponível. Se precisar, entre em contato com a administração da TRILHA para solicitar um novo email.{% endif %}{% endblock %}
+{% block card %}<a class="button button-primary" href="{% url 'accounts:login' %}">{% if confirmed %}Ir para entrar{% else %}Voltar para entrar{% endif %}</a>{% endblock %}
