@@ -116,6 +116,7 @@ As imagens ficam em `capturas/` e são histórico visual, não fonte de verdade 
 ## Segurança
 
 - Nunca versionar `.env`, tokens, `DATABASE_URL` ou dados pessoais.
+- Em produção, `accounts.hashers.TrilhaPBKDF2PasswordHasher` usa 600.000 iterações (recomendação OWASP para PBKDF2-SHA256) porque o CPU compartilhado do plano free do Render tornava o padrão de 1.000.000 lento demais; hashes antigos são atualizados no login.
 - Cookies seguros, CSRF, HSTS e redirect HTTPS ficam ativos em `production.py`.
 - O modo demonstrativo é exclusivo de administradores e registra a troca de sessão; encerrar o modo restaura a conta original.
 - Acesso cruzado entre escolas deve continuar retornando 404/ausência de dados.

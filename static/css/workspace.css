@@ -228,7 +228,7 @@
   overflow-wrap: anywhere;
   color: var(--white);
   font-family: var(--serif);
-  font-size: clamp(16px, 1.25vw, 19px);
+  font-size: clamp(15px, 1.1vw, 17px);
   font-weight: 400;
   letter-spacing: -.02em;
   line-height: 1.15;

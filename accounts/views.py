@@ -406,19 +406,21 @@ def structure_context(
     editing_assignment=None,
     include_inactive=False,
 ):
-    classrooms = Classroom.objects.filter(school=school)
-    subjects = Subject.objects.filter(school=school)
-    if not include_inactive:
-        classrooms = classrooms.filter(is_active=True)
-        subjects = subjects.filter(is_active=True)
+    all_classrooms = list(Classroom.objects.filter(school=school).prefetch_related("enrollments"))
+    all_subjects = list(Subject.objects.filter(school=school))
+    classrooms = all_classrooms if include_inactive else [item for item in all_classrooms if item.is_active]
+    subjects = all_subjects if include_inactive else [item for item in all_subjects if item.is_active]
+    teachers = User.objects.filter(
+        school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE
+    ).order_by("last_name", "first_name")
     return {
         "school": school,
-        "classrooms": classrooms.prefetch_related("enrollments"),
+        "classrooms": classrooms,
         "subjects": subjects,
         "assignments": TeachingAssignment.objects.filter(classroom__school=school)
         .select_related("teacher", "classroom", "subject")
         .annotate(evaluation_count=Count("evaluations")),
-        "teachers": User.objects.filter(school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE).order_by("last_name", "first_name"),
+        "teachers": teachers,
         "students": User.objects.filter(school=school, role=User.Role.STUDENT).order_by("last_name", "first_name"),
         "classroom_form": classroom_form or ClassroomForm(school=school),
         "subject_form": subject_form or SubjectForm(school=school),
@@ -428,8 +430,8 @@ def structure_context(
         "editing_subject": editing_subject,
         "editing_assignment": editing_assignment,
         "include_inactive": include_inactive,
-        "inactive_classrooms": Classroom.objects.filter(school=school, is_active=False).count(),
-        "inactive_subjects": Subject.objects.filter(school=school, is_active=False).count(),
+        "inactive_classrooms": sum(1 for item in all_classrooms if not item.is_active),
+        "inactive_subjects": sum(1 for item in all_subjects if not item.is_active),
     }
 
 
