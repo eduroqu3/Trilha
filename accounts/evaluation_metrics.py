@@ -3,8 +3,15 @@ from datetime import date
 from django.db.models import Avg, Count, Sum
 from django.utils import timezone
 
-from .cycle_config import questions_for_period
-from .models import AnonymousAnswer, AnonymousAnswerSheet, CoordinatorRating, Enrollment, EvaluationQuestion
+from .cycle_config import active_catalog_questions, questions_for_period
+from .models import (
+    AnonymousAnswer,
+    AnonymousAnswerSheet,
+    CoordinatorRating,
+    Enrollment,
+    EvaluationPeriodQuestion,
+    EvaluationQuestion,
+)
 
 MINIMUM_DISCLOSURE_COUNT = 5
 RELEVANT_CHANGE = 0.1
@@ -137,13 +144,70 @@ def group_metrics(evaluations, questions=None):
     }
 
 
-def participation_metrics(evaluations):
-    """Participação agregada, sem identificar quem respondeu ou deixou de responder."""
+def answers_cache(evaluations):
+    """Carrega contagens e respostas de várias avaliações em duas consultas.
+
+    As telas que cruzam ciclos, recortes e dimensões usam este cache para
+    substituir dezenas de consultas repetidas por agregações em memória.
+    """
+    evaluation_ids = [evaluation.pk for evaluation in evaluations]
+    if not evaluation_ids:
+        return {"response_counts": {}, "rows": []}
+    response_counts = dict(
+        AnonymousAnswerSheet.objects.filter(evaluation_id__in=evaluation_ids)
+        .values_list("evaluation_id")
+        .annotate(count=Count("id"))
+    )
+    rows = list(
+        AnonymousAnswer.objects.filter(
+            sheet__evaluation_id__in=evaluation_ids,
+            score__isnull=False,
+        )
+        .values(
+            "sheet__evaluation_id",
+            "question_id",
+            "question__text",
+            "question__is_general",
+            "score",
+        )
+        .annotate(count=Count("id"))
+        .order_by("question__position", "question__id", "score")
+    )
+    return {"response_counts": response_counts, "rows": rows}
+
+
+def metrics_from_cache(cache, evaluations, question_ids=None):
+    """Mesmas regras de ``group_metrics``, sem novas consultas ao banco."""
     evaluations = list(evaluations)
+    if not evaluations:
+        return _empty_group()
+    ids = {evaluation.pk for evaluation in evaluations}
+    response_count = sum(cache["response_counts"].get(pk, 0) for pk in ids)
+    if response_count < MINIMUM_DISCLOSURE_COUNT:
+        return _empty_group(response_count)
+    allowed = set(question_ids) if question_ids is not None else None
+    rows = [
+        row
+        for row in cache["rows"]
+        if row["sheet__evaluation_id"] in ids
+        and (allowed is None or row["question_id"] in allowed)
+    ]
+    question_metrics = _build_question_metrics(rows)
+    general = _general_summary(question_metrics)
+    return {
+        "released": any(question.get("released") for question in question_metrics),
+        "response_count": response_count,
+        "questions": question_metrics,
+        "general": general,
+        "distribution": general["distribution"],
+    }
+
+
+def enrollments_for(evaluations):
+    """Matrículas por turma em uma única consulta."""
     classroom_ids = {
         evaluation.teaching_assignment.classroom_id for evaluation in evaluations
     }
-    response_count = AnonymousAnswerSheet.objects.filter(evaluation__in=evaluations).count()
     enrollments_by_classroom = {}
     if classroom_ids:
         for classroom_id, student_id in (
@@ -152,6 +216,16 @@ def participation_metrics(evaluations):
             .distinct()
         ):
             enrollments_by_classroom.setdefault(classroom_id, set()).add(student_id)
+    return enrollments_by_classroom
+
+
+def participation_metrics(evaluations, response_count=None, enrollments_by_classroom=None):
+    """Participação agregada, sem identificar quem respondeu ou deixou de responder."""
+    evaluations = list(evaluations)
+    if response_count is None:
+        response_count = AnonymousAnswerSheet.objects.filter(evaluation__in=evaluations).count()
+    if enrollments_by_classroom is None:
+        enrollments_by_classroom = enrollments_for(evaluations)
     enrolled_count = len(
         {student_id for students in enrollments_by_classroom.values() for student_id in students}
     )
@@ -234,15 +308,41 @@ def school_general_metrics(evaluations, today=None):
     }
 
 
-def equivalence_key(period):
+def question_keys_by_period(periods):
+    """Chaves do questionário de vários ciclos em uma única consulta."""
+    periods = list(periods)
+    keys = {period.pk: [] for period in periods}
+    if keys:
+        for period_id, key in (
+            EvaluationPeriodQuestion.objects.filter(period_id__in=list(keys))
+            .order_by("position", "id")
+            .values_list("period_id", "question__key")
+        ):
+            keys[period_id].append(key)
+    fallback = None
+    result = {}
+    for period_id, selected in keys.items():
+        if selected:
+            result[period_id] = tuple(sorted(selected))
+        else:
+            if fallback is None:
+                fallback = tuple(
+                    sorted(active_catalog_questions().values_list("key", flat=True))
+                )
+            result[period_id] = fallback
+    return result
+
+
+def equivalence_key(period, keys=None):
     """Perguntas e escala que precisam coincidir para uma comparação válida."""
+    if keys is not None:
+        return keys[period.pk]
     return tuple(sorted(question.key for question in questions_for_period(period)))
 
 
 def comparable_periods(period, limit=6):
     """Ciclos encerrados, anteriores e com o mesmo questionário."""
-    key = equivalence_key(period)
-    candidates = (
+    candidates = list(
         period.__class__.objects.filter(
             school_id=period.school_id,
             is_published=True,
@@ -250,7 +350,11 @@ def comparable_periods(period, limit=6):
         )
         .order_by("-ends_on", "-pk")
     )
-    comparable = [candidate for candidate in candidates if equivalence_key(candidate) == key]
+    if not candidates:
+        return []
+    keys = question_keys_by_period([period] + candidates)
+    key = keys[period.pk]
+    comparable = [candidate for candidate in candidates if keys[candidate.pk] == key]
     return comparable[:limit]
 
 

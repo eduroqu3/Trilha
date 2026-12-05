@@ -39,13 +39,16 @@ from .cycle_config import (
 )
 from .evaluation_metrics import (
     MINIMUM_DISCLOSURE_COUNT,
+    answers_cache,
     comparable_periods,
     comparison_metrics,
     coordinator_metrics,
+    enrollments_for,
     equivalence_key,
     evaluation_metrics,
     group_metrics,
     line_chart_series,
+    metrics_from_cache,
     participation_metrics,
     previous_comparable_period,
     svg_line_chart,
@@ -521,13 +524,15 @@ def _filtered_evaluations(period, filters):
     return evaluations
 
 
-def _filtered_comparison(current, previous, filters):
+def _filtered_comparison(current, previous, filters, current_metrics=None, previous_metrics=None):
     if not previous:
         return comparison_metrics(current, previous)
     if equivalence_key(current) != equivalence_key(previous):
         return comparison_metrics(current, previous)
-    current_metrics = group_metrics(_filtered_evaluations(current, filters))
-    previous_metrics = group_metrics(_filtered_evaluations(previous, filters))
+    if current_metrics is None:
+        current_metrics = group_metrics(_filtered_evaluations(current, filters))
+    if previous_metrics is None:
+        previous_metrics = group_metrics(_filtered_evaluations(previous, filters))
     if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
         return {
             "valid": False,
@@ -547,7 +552,7 @@ def _filtered_comparison(current, previous, filters):
     }
 
 
-def _dimension_rows(evaluations, key, label):
+def _dimension_rows(evaluations, key, label, cache=None, question_ids=None, enrollments=None):
     groups = {}
     for evaluation in evaluations:
         assignment = evaluation.teaching_assignment
@@ -559,13 +564,22 @@ def _dimension_rows(evaluations, key, label):
             group_id, group_label = assignment.classroom_id, assignment.classroom.name
         groups.setdefault(group_id, {"id": group_id, "label": group_label, "evaluations": []})
         groups[group_id]["evaluations"].append(evaluation)
+    if enrollments is None:
+        enrollments = enrollments_for(evaluations)
     rows = []
     for group in groups.values():
-        metrics = group_metrics(group["evaluations"])
+        if cache is not None:
+            metrics = metrics_from_cache(cache, group["evaluations"], question_ids)
+        else:
+            metrics = group_metrics(group["evaluations"])
         rows.append({
             **group,
             "metrics": metrics,
-            "participation": participation_metrics(group["evaluations"]),
+            "participation": participation_metrics(
+                group["evaluations"],
+                response_count=metrics["response_count"],
+                enrollments_by_classroom=enrollments,
+            ),
             "evaluation_count": len(group["evaluations"]),
         })
     rows.sort(key=lambda row: row["label"].lower())
@@ -590,31 +604,61 @@ def _results_context(request, school):
         "disciplina": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
         "turma": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
     }
-    base = _filtered_evaluations(period, filters)
-    base_list = list(base)
-    previous = previous_comparable_period(period)
-    comparison = _filtered_comparison(period, previous, filters)
-    metrics = group_metrics(base_list)
-    participation = participation_metrics(base_list)
     selected_periods = comparable_periods(period, limit=5)
     chart_periods = list(reversed(selected_periods)) + [period]
+    previous = selected_periods[0] if selected_periods else None
+    all_periods = {item.pk: item for item in chart_periods + [previous, period] if item}
+    evals_by_period = {
+        pk: list(_filtered_evaluations(item, filters)) for pk, item in all_periods.items()
+    }
+    question_ids = {
+        pk: [question.pk for question in questions_for_period(item)]
+        for pk, item in all_periods.items()
+    }
+    cache = answers_cache(
+        [evaluation for evaluations in evals_by_period.values() for evaluation in evaluations]
+    )
+    base_list = evals_by_period[period.pk]
+    period_metrics_cache = {}
+
+    def period_metrics(item):
+        if item.pk not in period_metrics_cache:
+            period_metrics_cache[item.pk] = metrics_from_cache(
+                cache, evals_by_period[item.pk], question_ids[item.pk]
+            )
+        return period_metrics_cache[item.pk]
+
+    metrics = period_metrics(period)
+    enrollments = enrollments_for(base_list)
+    participation = participation_metrics(
+        base_list,
+        response_count=metrics["response_count"],
+        enrollments_by_classroom=enrollments,
+    )
     series = []
     for chart_period in chart_periods:
-        period_metrics = group_metrics(_filtered_evaluations(chart_period, filters))
-        general = period_metrics["general"]
+        general = period_metrics(chart_period)["general"]
         if general["released"]:
             series.append({"period": chart_period, "value": general["average"], "count": general["count"]})
     chart = svg_line_chart(series)
     compare_id = request.GET.get("comparar", "")
     compare_period = next((item for item in selected_periods if str(item.pk) == compare_id), previous)
-    compare_result = _filtered_comparison(period, compare_period, filters) if compare_period else comparison
-    compare_series = []
-    for chart_period in list(reversed(comparable_periods(period, limit=5))) + [period]:
-        period_metrics = group_metrics(_filtered_evaluations(chart_period, filters))
-        general = period_metrics["general"]
-        if general["released"]:
-            compare_series.append({"period": chart_period, "value": general["average"], "count": general["count"]})
-    compare_chart = svg_line_chart(compare_series)
+    compare_result = (
+        _filtered_comparison(
+            period,
+            compare_period,
+            filters,
+            current_metrics=metrics,
+            previous_metrics=period_metrics(compare_period),
+        )
+        if compare_period
+        else comparison_metrics(period, None)
+    )
+    comparison = _filtered_comparison(
+        period, previous, filters, current_metrics=metrics, previous_metrics=period_metrics(previous) if previous else None
+    )
+    compare_series = series
+    compare_chart = chart
     teachers = User.objects.filter(
         teaching_assignments__evaluations__period=period,
         role=User.Role.TEACHER,
@@ -656,13 +700,13 @@ def _results_context(request, school):
         "evaluation_rows": [
             {
                 "evaluation": evaluation,
-                "metrics": evaluation_metrics(evaluation),
+                "metrics": metrics_from_cache(cache, [evaluation], question_ids[period.pk]),
             }
             for evaluation in base_list
         ],
-        "teacher_rows": _dimension_rows(base_list, "teacher", "Professor"),
-        "subject_rows": _dimension_rows(base_list, "subject", "Disciplina"),
-        "classroom_rows": _dimension_rows(base_list, "classroom", "Turma"),
+        "teacher_rows": _dimension_rows(base_list, "teacher", "Professor", cache, question_ids[period.pk], enrollments),
+        "subject_rows": _dimension_rows(base_list, "subject", "Disciplina", cache, question_ids[period.pk], enrollments),
+        "classroom_rows": _dimension_rows(base_list, "classroom", "Turma", cache, question_ids[period.pk], enrollments),
         "pending_comments": pending_comments,
         "provisional": period.is_open,
         "coordinator_metrics": coordinator_metrics(school, timezone.localdate()),
