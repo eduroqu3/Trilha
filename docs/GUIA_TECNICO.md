@@ -105,7 +105,10 @@ As imagens ficam em `capturas/` e são histórico visual, não fonte de verdade 
 ## Performance e resposta
 
 - Evitar N+1: consultas de listas e painéis devem usar `select_related`/`prefetch_related` e agregações no banco.
-- Resultados e meus resultados usam `answers_cache`/`metrics_from_cache` (`accounts/evaluation_metrics.py`): duas consultas carregam respostas e contagens de todos os ciclos comparados e o restante é agregado em memória. A tela de resultados caiu de 123 para 12 consultas e de 16 s para cerca de 2 s no Render.
+- O Render roda em Ohio e o banco Supabase em São Paulo: cada ida ao banco custa cerca de 130 ms, então o tempo de tela acompanha o número de consultas. Priorizar a redução de consultas, não micro-otimizações de código.
+- Resultados e meus resultados usam `answers_cache`/`metrics_from_cache` (`accounts/evaluation_metrics.py`): duas consultas carregam respostas e contagens de todos os ciclos comparados e o restante é agregado em memória. A tela de resultados caiu de 123 para 11 consultas e de 16 s para cerca de 1,7 s no Render.
+- Painel da coordenação usa `school_dashboard_counts` (períodos, pessoas e comentários pendentes em uma consulta) e a comparação de ciclos reaproveita a lista de ciclos já carregada (`comparable_periods(..., periods=...)`).
+- Assistente de ciclo: seleção de perguntas, situação de respostas e escola ficam em cache no objeto do ciclo durante a requisição (`period_selections`, `reset_period_cache` em `accounts/cycle_config.py`); os vínculos elegíveis são carregados uma vez e passados a `participant_groups`. Não usar `.count()` de manager relacionado dentro de laço em template: com `prefetch_related`, usar `|length` sobre `.all`.
 - Listas extensas usam paginação no cliente com `data-paginated-list`; filtros e ordenação são locais e não recarregam a página.
 - Ações usam POST + redirect + `django.contrib.messages`; o Django devolve o estado atualizado na própria navegação, sem exigir reinício de servidor ou limpeza de cache.
 - O seed altera o banco diretamente; como o Django lê o banco a cada requisição, a interface reflete os dados novos imediatamente.

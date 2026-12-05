@@ -3,11 +3,34 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.forms.models import ModelChoiceIterator
 from django.utils.text import slugify
 
 from .models import Announcement, Classroom, EvaluationPeriod, EvaluationQuestion, School, Subject, TeachingAssignment
 
 User = get_user_model()
+
+
+class PlainChoiceIterator(ModelChoiceIterator):
+    """Carrega as opções em uma consulta simples.
+
+    O iterador padrão usa cursor com retenção do PostgreSQL, que custa várias
+    idas ao banco por campo; as listas daqui são pequenas e cabem na memória.
+    """
+
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        for obj in self.queryset:
+            yield self.choice(obj)
+
+
+class PlainChoiceField(forms.ModelChoiceField):
+    iterator = PlainChoiceIterator
+
+
+class PlainMultipleChoiceField(forms.ModelMultipleChoiceField):
+    iterator = PlainChoiceIterator
 
 
 class LoginForm(AuthenticationForm):
@@ -78,7 +101,7 @@ class InviteForm(forms.Form):
             (User.Role.STUDENT, "Aluno"),
         ],
     )
-    classroom = forms.ModelChoiceField(label="Turma", queryset=Classroom.objects.none(), required=False)
+    classroom = PlainChoiceField(label="Turma", queryset=Classroom.objects.none(), required=False)
 
     def __init__(self, *args, requesting_user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -186,6 +209,10 @@ class SubjectForm(forms.ModelForm):
 
 
 class TeachingAssignmentForm(forms.ModelForm):
+    teacher = PlainChoiceField(queryset=User.objects.none(), label="Professor")
+    classroom = PlainChoiceField(queryset=Classroom.objects.none(), label="Turma")
+    subject = PlainChoiceField(queryset=Subject.objects.none(), label="Disciplina")
+
     class Meta:
         model = TeachingAssignment
         fields = ["teacher", "classroom", "subject"]
@@ -281,7 +308,7 @@ class CoordinatorRatingForm(forms.Form):
 
 
 class FeedbackStartForm(forms.Form):
-    teacher = forms.ModelChoiceField(label="Professor destinatário", queryset=User.objects.none())
+    teacher = PlainChoiceField(label="Professor destinatário", queryset=User.objects.none())
     title = forms.CharField(label="Assunto da devolutiva", max_length=160)
     text = forms.CharField(label="Mensagem", max_length=3000, widget=forms.Textarea(attrs={"rows": 5}))
 
@@ -300,8 +327,8 @@ class AnnouncementForm(forms.Form):
     title = forms.CharField(label="Título", max_length=160)
     body = forms.CharField(label="Aviso", max_length=4000, widget=forms.Textarea(attrs={"rows": 5}))
     scope = forms.ChoiceField(label="Destinatários", choices=[(value, label) for value, label in Announcement.Scope.choices])
-    classrooms = forms.ModelMultipleChoiceField(label="Turmas", queryset=Classroom.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
-    students = forms.ModelMultipleChoiceField(label="Alunos", queryset=User.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
+    classrooms = PlainMultipleChoiceField(label="Turmas", queryset=Classroom.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
+    students = PlainMultipleChoiceField(label="Alunos", queryset=User.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
 
     def __init__(self, *args, school=None, **kwargs):
         super().__init__(*args, **kwargs)
