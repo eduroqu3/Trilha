@@ -71,7 +71,7 @@ O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou t
 | [Guia do administrador](docs/GUIA_DO_ADMINISTRADOR.md) | Administração | Cadastros, escolas e modo demonstrativo |
 | [Privacidade e anonimato](docs/PRIVACIDADE_E_ANONIMATO.md) | Todos | O que é protegido e como |
 | [Perguntas frequentes](docs/PERGUNTAS_FREQUENTES.md) | Todos | Dúvidas comuns em linguagem simples |
-| [Emails da TRILHA](docs/EMAILS.md) | Equipe técnica | Cada aviso, quando sai e para quem |
+| [Emails da TRILHA](docs/GUIA_EMAILS.md) | Equipe técnica | Cada aviso, quando sai e para quem |
 
 A documentação técnica detalhada — arquitetura, modelo de dados, operação e qualidade — fica no [Notion da equipe](https://app.notion.com/p/42c9a6467cfc81e88199f469377875d8), para não misturar o material de uso com o material de manutenção.
 
