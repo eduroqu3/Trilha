@@ -70,7 +70,10 @@ class PresentationActivityTests(TestCase):
         Enrollment.objects.create(student=cls.student, classroom=cls.classroom)
         cls.question = EvaluationQuestion.objects.create(
             key="apresentacao_clareza",
-            text="As explicações deste exemplo de aula foram claras?",
+            text=(
+                "Durante seus anos escolares e acadêmicos, o quanto sua opinião e "
+                "posicionamento foram levados em conta pelas instituições?"
+            ),
             position=1,
             is_general=True,
             is_active=False,
@@ -298,7 +301,10 @@ class PresentationActivityTests(TestCase):
     def test_qr_requires_a_public_https_address(self):
         self.open_session()
         panel = self.client.get(self.panel_url)
-        self.assertContains(panel, "endereço público HTTPS")
+        self.assertContains(panel, "QR Code está temporariamente indisponível")
+        self.assertNotContains(panel, "Endereço público validado")
+        self.assertNotContains(panel, "PUBLIC_BASE_URL")
+        self.assertNotContains(panel, "127.0.0.1")
         self.assertNotContains(panel, 'class="apresentacao-qr-image"')
 
     @override_settings(PUBLIC_BASE_URL=HTTPS_BASE)
@@ -307,9 +313,18 @@ class PresentationActivityTests(TestCase):
         panel = self.client.get(self.panel_url)
         self.assertContains(panel, f"{HTTPS_BASE}/conta/apresentacao/{token}/")
         self.assertContains(panel, 'class="apresentacao-qr-image"')
-        self.assertContains(panel, "aria-label=\"QR Code com o link desta atividade\"")
+        self.assertContains(panel, "aria-label=\"Ampliar QR Code em tela cheia\"")
+        self.assertContains(panel, "apresentacao-qr-dialog")
         self.assertTrue(panel.context["join_url"].startswith(f"{HTTPS_BASE}/"))
         self.assertNotIn("127.0.0.1", panel.context["join_url"])
+
+    def test_qr_svg_uses_high_contrast_and_a_large_quiet_zone(self):
+        self.open_session()
+        svg = activity.qr_svg(f"{HTTPS_BASE}/participar")
+        self.assertIn('transform="scale(10)"', svg)
+        self.assertRegex(svg, r'<svg width="\d+" height="\d+"')
+        self.assertIn('fill="#fff"', svg)
+        self.assertIn('stroke="#000"', svg)
 
     # -- duplicidade por navegador ----------------------------------------
 
@@ -384,7 +399,9 @@ class PresentationActivityTests(TestCase):
         self.assertNotIn('name="name"', page)
         self.assertNotIn('name="phone"', page)
         self.assertNotIn("<textarea", page)
-        self.assertIn("Atividade demonstrativa", page)
+        self.assertIn("Sua opinião importa", page)
+        self.assertNotIn("A escola, o ciclo e o vínculo", page)
+        self.assertNotIn("contas temporárias são pseudônimas", page)
 
     # -- limiar ------------------------------------------------------------
 
@@ -408,12 +425,19 @@ class PresentationActivityTests(TestCase):
         client = Client()
         client.post(self.join_url(token), {"score": "4"})
         hidden = client.get(self.join_url(token))
-        self.assertContains(hidden, "pelo menos 5 respostas")
+        self.assertContains(hidden, "Aguarde o mínimo de 5 avaliações")
+        self.assertContains(hidden, "atualize esta página")
 
         self.add_responses(4, score=4)
         released = client.get(self.join_url(token))
         self.assertContains(released, "Resultado do grupo")
         self.assertContains(released, "Nota 4")
+
+    def test_participant_scale_has_requested_endpoints(self):
+        _, token = self.open_session()
+        page = Client().get(self.join_url(token)).content.decode()
+        self.assertIn("1 = Nenhuma vez", page)
+        self.assertIn("5 = Muitas vezes", page)
 
     # -- limpeza -----------------------------------------------------------
 

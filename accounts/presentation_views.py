@@ -16,11 +16,11 @@ from .utils import log_event
 
 TOKEN_SESSION_KEY = "trilha_apresentacao_token"
 SCALE_OPTIONS = (
-    {"value": 1, "label": "Discordo totalmente"},
-    {"value": 2, "label": "Discordo em parte"},
-    {"value": 3, "label": "Indiferente"},
-    {"value": 4, "label": "Concordo em parte"},
-    {"value": 5, "label": "Concordo totalmente"},
+    {"value": 1, "label": "Nenhuma vez"},
+    {"value": 2, "label": "Raramente"},
+    {"value": 3, "label": "Algumas vezes"},
+    {"value": 4, "label": "Frequentemente"},
+    {"value": 5, "label": "Muitas vezes"},
 )
 
 

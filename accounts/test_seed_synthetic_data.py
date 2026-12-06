@@ -80,7 +80,8 @@ class SyntheticSeedCommandTests(TestCase):
         names = set(Subject.objects.values_list("name", flat=True))
         self.assertIn("Matemática", names)
         self.assertIn("Língua Portuguesa", names)
-        self.assertIn("9º ano A", set(Classroom.objects.values_list("name", flat=True)))
+        self.assertIn("Desenvolvimento de Sistemas", names)
+        self.assertIn("SENAI", set(Classroom.objects.values_list("name", flat=True)))
 
         # Indicadores agregados liberados nos ciclos encerrados.
         released = 0
@@ -117,19 +118,22 @@ class SyntheticSeedCommandTests(TestCase):
             DEMO_QUESTION_KEY,
         )
         evaluations = list(demo_evaluations(demo_school, demo_periods[0]))
-        self.assertEqual(len(evaluations), 2)
-        self.assertEqual(demo_question(evaluations[0]).text, "As explicações deste exemplo de aula foram claras?")
-        first, second = sorted(
-            (metrics_for(evaluation) for evaluation in evaluations),
-            key=lambda item: item["response_count"],
-            reverse=True,
+        self.assertEqual(len(evaluations), 1)
+        self.assertEqual(
+            demo_question(evaluations[0]).text,
+            "Durante seus anos escolares e acadêmicos, o quanto sua opinião e "
+            "posicionamento foram levados em conta pelas instituições?",
         )
-        self.assertTrue(first["released"])
-        self.assertEqual(first["response_count"], 6)
-        self.assertEqual(first["average"], 4.17)
-        self.assertEqual([bar["count"] for bar in first["bars"]], [0, 0, 1, 3, 2])
-        self.assertFalse(second["released"])
-        self.assertEqual(second["response_count"], 3)
+        evaluation = evaluations[0]
+        self.assertEqual(evaluation.teaching_assignment.classroom.name, "SENAI")
+        self.assertEqual(evaluation.teaching_assignment.subject.name, "Desenvolvimento de Sistemas")
+        self.assertEqual(evaluation.teaching_assignment.teacher.get_full_name(), "Equipe Trilha")
+        self.assertEqual(TeachingAssignment.objects.filter(classroom__school=demo_school).count(), 1)
+        result = metrics_for(evaluation)
+        self.assertTrue(result["released"])
+        self.assertEqual(result["response_count"], 6)
+        self.assertEqual(result["average"], 4.17)
+        self.assertEqual([bar["count"] for bar in result["bars"]], [0, 0, 1, 3, 2])
 
         self.assertNotIn("student", {field.name for field in AnonymousAnswerSheet._meta.fields})
         self.assertNotIn("student", {field.name for field in AnonymousAnswer._meta.fields})

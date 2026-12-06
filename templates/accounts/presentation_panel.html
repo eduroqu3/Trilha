@@ -1,10 +1,10 @@
 {% extends "accounts/internal_base.html" %}
 {% load static %}
 {% block title %}Atividade de apresentação — TRILHA{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/apresentacao.css' %}?v=1">{% if live %}<meta http-equiv="refresh" content="8">{% endif %}<meta name="robots" content="noindex">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/apresentacao.css' %}?v=2"><script src="{% static 'js/apresentacao.js' %}?v=1" defer></script>{% if live %}<meta http-equiv="refresh" content="8">{% endif %}<meta name="robots" content="noindex">{% endblock %}
 {% block eyebrow %}ATIVIDADE DE APRESENTAÇÃO{% endblock %}
 {% block heading %}Sessão por QR Code{% endblock %}
-{% block intro %}Recurso isolado da apresentação: escola, ciclo e vínculo fictícios, uma única pergunta de escala e resultado divulgado apenas a partir de cinco respostas.{% endblock %}
+{% block intro %}Uma pergunta rápida para o público; os resultados do grupo são apresentados a partir de cinco respostas.{% endblock %}
 {% block page_actions %}
   {% if live %}<a class="button button-secondary" href="{% url 'accounts:presentation_panel' %}">Parar atualização</a>
   {% else %}<a class="button button-secondary" href="{% url 'accounts:presentation_panel' %}?ao-vivo=1">Atualizar a cada 8 s</a>{% endif %}
@@ -16,7 +16,7 @@
     <div class="card-head-copy">
       <p class="result-kicker">SESSÃO ATUAL</p>
       <h2 id="apresentacao-sessao">{% if status.key == 'empty' %}Nenhuma sessão aberta{% else %}Sessão {{ status.label|lower }}{% endif %}</h2>
-      <p class="card-sub">Ao encerrar, o link e as sessões já abertas deixam de aceitar respostas. Nenhum nome, email, telefone, IP ou comentário é coletado.</p>
+      <p class="card-sub">Ao encerrar, o link deixa de aceitar novas respostas.</p>
     </div>
     {% if status.key != 'empty' %}<span class="status-pill {% if status.key == 'open' %}is-open{% elif status.key == 'expired' %}is-expired{% else %}is-waiting{% endif %}">{{ status.label }}</span>{% endif %}
   </div>
@@ -25,24 +25,36 @@
     <div class="context-row">
       <span class="context-chip"><span>Escola</span>{{ session_school.name }}</span>
       <span class="context-chip"><span>Ciclo</span>{{ session_period.name }}</span>
-      <span class="context-chip"><span>Vínculo</span>{{ session_evaluation.teaching_assignment.classroom.name }} · {{ session_evaluation.teaching_assignment.subject.name }}</span>
-      <span class="context-chip"><span>Professor fictício</span>{{ session_evaluation.teaching_assignment.teacher.get_full_name|default:session_evaluation.teaching_assignment.teacher.email }}</span>
+      <span class="context-chip"><span>Turma · disciplina</span>{{ session_evaluation.teaching_assignment.classroom.name }} · {{ session_evaluation.teaching_assignment.subject.name }}</span>
+      <span class="context-chip"><span>Professor</span>{{ session_evaluation.teaching_assignment.teacher.get_full_name|default:session_evaluation.teaching_assignment.teacher.email }}</span>
     </div>
 
     {% if status.key == 'open' %}
       {% if qr_svg %}
         <div class="apresentacao-qr">
-          <div class="apresentacao-qr-image" role="img" aria-label="QR Code com o link desta atividade">{{ qr_svg|safe }}</div>
+          <button class="apresentacao-qr-trigger" type="button" data-qr-open aria-haspopup="dialog" aria-controls="apresentacao-qr-dialog" aria-label="Ampliar QR Code em tela cheia">
+            <span class="apresentacao-qr-image" role="img" aria-label="QR Code para participar">
+              {{ qr_svg|safe }}
+              <span class="apresentacao-qr-hint">Toque ou clique para ampliar</span>
+            </span>
+          </button>
           <div class="apresentacao-qr-copy">
             <h3>Aponte a câmera do celular</h3>
-            <p class="card-sub">Cada pessoa responde uma única vez por navegador, sem cadastro. O código não abre a área interna.</p>
+            <p class="card-sub">Cada pessoa pode responder uma única vez neste navegador.</p>
             <p class="apresentacao-timer" role="timer">Expira às {{ expires_at|date:"H:i" }} · {{ seconds_left }} segundo{{ seconds_left|pluralize }} restante{{ seconds_left|pluralize }}</p>
-            <p class="apresentacao-link"><a href="{{ join_url }}">{{ join_url }}</a></p>
-            <p class="inline-note"><strong>Endereço público validado.</strong> {{ base_url }} responde em HTTPS; nunca use 127.0.0.1 para a plateia.</p>
+            <p class="apresentacao-link"><a href="{{ join_url }}">Abrir link de participação</a></p>
           </div>
         </div>
+        <dialog class="apresentacao-qr-dialog" id="apresentacao-qr-dialog" aria-labelledby="apresentacao-qr-dialog-titulo" data-qr-dialog>
+          <div class="apresentacao-qr-dialog-head">
+            <h2 id="apresentacao-qr-dialog-titulo">Escaneie para participar</h2>
+            <button class="button button-secondary" type="button" data-qr-close autofocus>Fechar</button>
+          </div>
+          <div class="apresentacao-qr-dialog-code">{{ qr_svg|safe }}</div>
+          <p class="apresentacao-qr-dialog-help">Aponte a câmera do celular para o código.</p>
+        </dialog>
       {% else %}
-        <p class="threshold-note">O QR Code só é gerado quando a aplicação tem um endereço público HTTPS (PUBLIC_BASE_URL). Endereços locais como 127.0.0.1 não funcionam no celular da plateia.</p>
+        <p class="threshold-note">O QR Code está temporariamente indisponível.</p>
       {% endif %}
       <div class="apresentacao-actions">
         <form method="post" action="{% url 'accounts:presentation_rotate' %}">{% csrf_token %}<button class="button button-secondary" type="submit">Gerar novo QR</button></form>
@@ -63,8 +75,8 @@
   <div class="card-head">
     <div class="card-head-copy">
       <p class="result-kicker">RESULTADO DO GRUPO</p>
-      <h2 id="apresentacao-metricas">{% if question %}{{ question.text }}{% else %}Pergunta do exemplo{% endif %}</h2>
-      <p class="card-sub">Média geral e quantidade de respostas por opção, de 1 a 5. O resultado só aparece com o mínimo de {{ minimum }} respostas.</p>
+      <h2 id="apresentacao-metricas">{% if question %}{{ question.text }}{% else %}Pergunta{% endif %}</h2>
+      <p class="card-sub">Média geral e quantidade de respostas por opção. Resultados a partir de {{ minimum }} respostas.</p>
     </div>
     {% if live %}<span class="status-pill is-open">Atualizando</span>{% endif %}
   </div>
@@ -111,22 +123,22 @@
 <section class="panel-card apresentacao-card" aria-labelledby="apresentacao-escolha">
   <div class="card-head">
     <div class="card-head-copy">
-      <p class="result-kicker">DADOS FICTÍCIOS</p>
+      <p class="result-kicker">DADOS DA APRESENTAÇÃO</p>
       <h2 id="apresentacao-escolha">Escolher escola, ciclo e vínculo</h2>
-      <p class="card-sub">Somente escolas dedicadas à apresentação aparecem nesta lista. Os demais dados do sistema ficam fora do alcance desta atividade.</p>
+      <p class="card-sub">Escolha o cenário reservado para esta atividade.</p>
     </div>
   </div>
 
   {% if schools %}
     <form method="get" class="apresentacao-seletor">
       <div class="form-field">
-        <label for="apresentacao-escola">Escola de demonstração</label>
+        <label for="apresentacao-escola">Escola</label>
         <select name="escola" id="apresentacao-escola">
           {% for school in schools %}<option value="{{ school.pk }}"{% if selected_school.pk == school.pk %} selected{% endif %}>{{ school.name }}</option>{% endfor %}
         </select>
       </div>
       <div class="form-field">
-        <label for="apresentacao-ciclo">Ciclo publicado</label>
+        <label for="apresentacao-ciclo">Ciclo</label>
         <select name="ciclo" id="apresentacao-ciclo">
           {% for period in periods %}<option value="{{ period.pk }}"{% if selected_period.pk == period.pk %} selected{% endif %}>{{ period.name }} ({{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }})</option>{% empty %}<option value="">Nenhum ciclo publicado</option>{% endfor %}
         </select>
@@ -140,12 +152,12 @@
         <input type="hidden" name="escola" value="{{ selected_school.pk }}">
         <input type="hidden" name="ciclo" value="{{ selected_period.pk }}">
         <fieldset class="evaluation-field apresentacao-fieldset">
-          <legend>Vínculo docente fictício</legend>
+          <legend>Vínculo</legend>
           <div class="apresentacao-opcoes">
             {% for evaluation in evaluations %}
               <label class="apresentacao-opcao">
                 <input type="radio" name="vinculo" value="{{ evaluation.pk }}"{% if forloop.first %} checked{% endif %} required>
-                <span><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><small>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</small></span>
+                <span><strong>Turma: {{ evaluation.teaching_assignment.classroom.name }} · Disciplina: {{ evaluation.teaching_assignment.subject.name }}</strong><small>Professor: {{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</small></span>
               </label>
             {% endfor %}
           </div>
@@ -153,10 +165,10 @@
         <button class="button button-primary" type="submit">{% if status.key == 'open' %}Trocar para esta seleção{% else %}Abrir sessão e gerar QR{% endif %}</button>
       </form>
     {% else %}
-      <p class="empty-state">Este ciclo não tem vínculos docentes fictícios configurados.</p>
+      <p class="empty-state">Este ciclo não tem vínculos configurados.</p>
     {% endif %}
   {% else %}
-    <p class="threshold-note">Nenhuma escola dedicada à apresentação foi encontrada. Rode o seed de apresentação para preparar o cenário.</p>
+    <p class="threshold-note">Não há dados de apresentação disponíveis.</p>
   {% endif %}
 </section>
 {% endblock %}

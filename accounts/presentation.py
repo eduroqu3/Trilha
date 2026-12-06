@@ -410,4 +410,4 @@ def qr_svg(url):
     import segno
 
     qr = segno.make(url, error="m")
-    return qr.svg_inline(scale=6, border=2, dark="#1d4a3d", light="#ffffff")
+    return qr.svg_inline(scale=10, border=4, dark="#000000", light="#ffffff")

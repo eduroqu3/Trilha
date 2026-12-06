@@ -62,7 +62,10 @@ SUPABASE_POOLER_HOST = "aws-1-sa-east-1.pooler.supabase.com"
 
 DEMO_SCHOOL_SLUG = "apresentacao-escola-estadual-vila-esperanca"
 DEMO_QUESTION_KEY = "apresentacao_clareza"
-DEMO_QUESTION_TEXT = "As explicações deste exemplo de aula foram claras?"
+DEMO_QUESTION_TEXT = (
+    "Durante seus anos escolares e acadêmicos, o quanto sua opinião e "
+    "posicionamento foram levados em conta pelas instituições?"
+)
 DEMO_EMAIL_DOMAIN = "trilha.demo"
 
 SCHOOL_SPECS = (
@@ -129,12 +132,9 @@ SCHOOL_SPECS = (
         "slug": DEMO_SCHOOL_SLUG,
         "name": "Escola Estadual Vila Esperança",
         "coordinators": [("Helena", "Prado")],
-        "classrooms": [("9º ano A", "2026")],
-        "subjects": ["Matemática", "Língua Portuguesa"],
-        "teachers": [
-            ("Rafael", "Moretti", "Matemática"),
-            ("Beatriz", "Nogueira", "Língua Portuguesa"),
-        ],
+        "classrooms": [("SENAI", "2026")],
+        "subjects": ["Desenvolvimento de Sistemas"],
+        "teachers": [("Equipe", "Trilha", "Desenvolvimento de Sistemas")],
         "students_per_class": 8,
         "closed_cycles": [],
         "open_cycle": ("Aula-exemplo · escuta rápida", 1, 30),
@@ -343,7 +343,7 @@ class Command(BaseCommand):
         )
 
     def _demo_question(self):
-        question, _ = EvaluationQuestion.objects.get_or_create(
+        question, _ = EvaluationQuestion.objects.update_or_create(
             key=DEMO_QUESTION_KEY,
             defaults={
                 "text": DEMO_QUESTION_TEXT,
