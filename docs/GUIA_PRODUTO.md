@@ -55,7 +55,7 @@ A fotografia de 05/12/2026 registra 78 testes automatizados aprovados e verifica
 
 ## 7. Limites conhecidos
 
-- **Cron de lembretes:** declarado na configuração de deploy, ainda não criado na conta do Render; o envio automático diário depende disso.
+- **Lembretes:** o envio é manual, sob demanda, pela tela da coordenação; não existe cron de lembretes.
 - **Email real:** o envio pelo Brevo depende de remetente verificado e acompanhamento das entregas.
 - **Cold start:** o plano gratuito hiberna o serviço; a primeira visita após inatividade pode demorar.
 - **Acessibilidade:** a última auditoria não encontrou ocorrências críticas, mas a validação com leitor de tela ainda precisa ser concluída.
@@ -64,11 +64,10 @@ A fotografia de 05/12/2026 registra 78 testes automatizados aprovados e verifica
 
 ## 8. Próximos passos
 
-1. Criar o cron diário de lembretes no Render.
-2. Validar a entrega real de emails em produção.
-3. Revisar os textos com uma escola parceira.
-4. Concluir a auditoria de acessibilidade com NVDA.
-5. Publicar a política de privacidade institucional.
+1. Validar a entrega real de emails em produção.
+2. Revisar os textos com uma escola parceira.
+3. Concluir a auditoria de acessibilidade com NVDA.
+4. Publicar a política de privacidade institucional.
 
 ## 9. Documentação relacionada
 

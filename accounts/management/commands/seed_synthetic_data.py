@@ -381,8 +381,6 @@ class Command(BaseCommand):
             approval_status=School.ApprovalStatus.APPROVED,
             approved_at=now - timedelta(days=400),
             approved_by=admin,
-            reminders_enabled=True,
-            reminder_offsets=[7, 3, 1],
         )
 
         user_rows = [

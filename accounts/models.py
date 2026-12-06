@@ -31,6 +31,7 @@ class School(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="approved_schools")
     review_note = models.CharField(max_length=300, blank=True)
+    # Campos antigos de agendamento mantidos no banco por compatibilidade; o envio atual é manual e não os consulta.
     reminders_enabled = models.BooleanField(default=True)
     reminder_days_before = models.PositiveSmallIntegerField(default=3)
     reminder_offsets = models.JSONField(default=list, blank=True)
@@ -61,22 +62,6 @@ class School(models.Model):
     @property
     def is_rejected(self):
         return self.approval_status == self.ApprovalStatus.REJECTED
-
-    @property
-    def effective_reminder_offsets(self):
-        """Antecedências configuradas, com compatibilidade ao campo antigo."""
-        offsets = []
-        for value in self.reminder_offsets or []:
-            try:
-                offset = int(value)
-            except (TypeError, ValueError):
-                continue
-            if 0 <= offset <= 30 and offset not in offsets:
-                offsets.append(offset)
-        if not offsets:
-            offsets = [self.reminder_days_before]
-        return sorted(offsets, reverse=True)
-
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):

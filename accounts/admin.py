@@ -17,9 +17,17 @@ class TrilhaUserAdmin(UserAdmin):
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
     list_display = ("name", "approval_status", "is_active", "created_by", "approved_by", "created_at")
-    list_filter = ("approval_status", "is_active", "reminders_enabled")
+    list_filter = ("approval_status", "is_active")
     search_fields = ("name", "slug", "created_by__email")
-    readonly_fields = ("created_at", "approved_at", "last_reminder_run_at")
+    readonly_fields = ("created_at", "approved_at")
+    exclude = (
+        "reminders_enabled",
+        "reminder_days_before",
+        "reminder_offsets",
+        "reminder_send_time",
+        "reminder_timezone",
+        "last_reminder_run_at",
+    )
 admin.site.register(Invitation)
 admin.site.register(AuditLog)
 admin.site.register(Classroom)

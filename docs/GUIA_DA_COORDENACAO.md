@@ -147,4 +147,4 @@ No cartão da conta, em **Escola**, a coordenação ajusta nome, endereço e dad
 
 **Posso excluir um ciclo com respostas?** Não. O sistema bloqueia a exclusão quando há respostas ou comentários e preserva o histórico; restam ajustar as datas ou manter o ciclo encerrado.
 
-**Como sei que os lembretes estão funcionando?** A tela **Lembretes** mostra o histórico de envios e falhas. O disparo automático diário depende do cron configurado no Render.
+**Como envio lembretes?** Acesse **Lembretes** e selecione **Enviar lembretes agora**. O TRILHA não dispara esses emails automaticamente; a tela mostra o histórico dos envios e falhas.

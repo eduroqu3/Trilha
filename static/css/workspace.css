@@ -2176,17 +2176,9 @@ body.has-modal { overflow: hidden; }
 .check-fieldset { margin: 18px 0 0; padding: 0; background: transparent; border: 0; }
 .check-fieldset legend { margin-bottom: 0; }
 .check-fieldset .form-help { margin: 3px 0 9px; }
-#id_reminder_offsets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
-#id_reminder_offsets > div { min-width: 0; }
-#id_reminder_offsets label { height: 100%; }
-.internal-content form label.reminder-toggle { align-items: center; padding: 10px 12px; }
-.internal-content form label.reminder-toggle span { color: var(--dark); font-weight: 600; }
-.reminder-summary { margin-top: 18px; margin-bottom: 0; }
-.reminder-summary span { display: block; margin-top: 3px; line-height: 1.6; }
 .form-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 0; padding-top: 18px; border-top: 1px solid var(--line); }
 .form-meta { color: var(--muted); font-size: 11px; }
 @media (max-width: 560px) {
-  #id_reminder_offsets { grid-template-columns: minmax(0, 1fr); }
   .page-actions form { width: 100%; }
   .page-actions form .button { width: 100%; }
 }

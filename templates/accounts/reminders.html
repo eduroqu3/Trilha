@@ -2,118 +2,56 @@
 {% block title %}Lembretes — TRILHA{% endblock %}
 {% block eyebrow %}COMUNICAÇÃO COM OS ESTUDANTES{% endblock %}
 {% block heading %}Lembretes{% endblock %}
-{% block intro %}Escolha quando e a que horas a escola envia lembretes por email para quem ainda não participou de um ciclo perto do encerramento.{% endblock %}
+{% block intro %}Os lembretes não são enviados automaticamente. A coordenação pode revisar um exemplo e disparar agora as mensagens pertinentes.{% endblock %}
 {% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong></p>{% endblock %}
 {% block page_actions %}
   <div class="workspace-actions">
     <a class="button button-secondary" href="{% url 'accounts:reminder_preview' %}" target="_blank" rel="noopener">Ver exemplo do email</a>
-    <form method="post" action="{% url 'accounts:reminders_send' %}" data-confirm="Enviar agora os lembretes desta escola? Apenas quem ainda não respondeu recebe o email.">{% csrf_token %}<button class="button button-primary" type="submit">Enviar lembretes agora</button></form>
+    <form method="post" action="{% url 'accounts:reminders_send' %}" data-confirm="Enviar agora os lembretes desta escola? As mensagens elegíveis serão encaminhadas por email.">{% csrf_token %}<button class="button button-primary" type="submit">Enviar lembretes agora</button></form>
   </div>
 {% endblock %}
 {% block card %}
-<div class="panel-columns">
-  <section class="panel-card" aria-labelledby="reminders-settings-title">
+<div class="panel-stack">
+  <section class="panel-card" aria-labelledby="reminders-manual-title">
     <div class="card-head">
       <div class="card-head-copy">
-        <p class="result-kicker">QUANDO AVISAR</p>
-        <h2 id="reminders-settings-title">Momentos e horário</h2>
-        <p class="card-sub">Você pode combinar mais de um momento. O lembrete vai apenas para alunos com avaliação pendente nos ciclos que estão terminando.</p>
+        <p class="result-kicker">ENVIO SOB DEMANDA</p>
+        <h2 id="reminders-manual-title">Somente quando você solicitar</h2>
+        <p class="card-sub">O botão envia avisos pertinentes a estudantes com avaliações pendentes, ciclos próximos do encerramento e outras pendências de comunicação. Envios repetidos são controlados pelo histórico para evitar duplicidades.</p>
       </div>
     </div>
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-      <label class="check-line reminder-toggle" for="{{ form.reminders_enabled.id_for_label }}">{{ form.reminders_enabled }} <span>{{ form.reminders_enabled.label }}</span></label>
-      {% for error in form.reminders_enabled.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-      <fieldset class="check-fieldset">
-        <legend>{{ form.reminder_offsets.label }}</legend>
-        <p class="form-help">Marque um ou mais momentos antes do encerramento do ciclo.</p>
-        {{ form.reminder_offsets }}
-        {% for error in form.reminder_offsets.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-      </fieldset>
-      <div class="form-row">
-        <div class="form-field">
-          <label for="{{ form.reminder_send_time.id_for_label }}">{{ form.reminder_send_time.label }}</label>
-          {{ form.reminder_send_time }}
-          <p class="form-help">{{ form.reminder_send_time.help_text }} Horário local da escola.</p>
-          {% for error in form.reminder_send_time.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-        </div>
-        <div class="form-field">
-          <label for="{{ form.reminder_timezone.id_for_label }}">{{ form.reminder_timezone.label }}</label>
-          {{ form.reminder_timezone }}
-          <p class="form-help">Usado também quando o horário de verão mudar.</p>
-          {% for error in form.reminder_timezone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-        </div>
-      </div>
-      <div class="inline-note reminder-summary">
-        <strong>Como vai funcionar</strong>
-        <span>{% if rule.active %}Envios {% if rule.moments %}{{ rule.moments }}{% else %}sem momentos escolhidos{% endif %}, às {{ rule.time }} ({{ rule.timezone }}).{% else %}Os lembretes automáticos estão desligados; o botão “Enviar lembretes agora” continua disponível para uma ação pontual.{% endif %}</span>
-      </div>
-      <div class="form-actions-bar">
-        <button class="button button-primary" type="submit">Salvar preferências</button>
-        <span class="form-meta">Último processamento: {% if school.last_reminder_run_at %}{{ school.last_reminder_run_at|date:"d/m/Y H:i" }}{% else %}ainda não registrado{% endif %}</span>
-      </div>
-    </form>
+    <p class="threshold-note">Nenhuma mensagem é agendada. Cada disparo é iniciado pela coordenação no botão “Enviar lembretes agora”.</p>
   </section>
 
-  <div class="panel-stack">
-    <section class="panel-card" aria-labelledby="reminders-cycles-title">
-      <div class="card-head">
-        <div class="card-head-copy">
-          <p class="result-kicker">PRÓXIMOS ENCERRAMENTOS</p>
-          <h2 id="reminders-cycles-title">Datas previstas</h2>
-          <p class="card-sub">A configuração da escola vale para todos os ciclos abaixo.</p>
-        </div>
+  <section class="panel-card" aria-labelledby="reminders-history-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">ÚLTIMOS 7 DIAS</p>
+        <h2 id="reminders-history-title">Envios e falhas</h2>
+        <p class="card-sub">Cada envio é registrado para evitar duplicidade por pessoa e aviso.</p>
       </div>
-      {% if rule.periods %}
-        <div class="list-toolbar collection-list-controls" data-list-controls>
-          <label class="search-field"><span class="sr-only">Pesquisar ciclos previstos</span><input class="filter-input" type="search" placeholder="Pesquisar por ciclo ou data" aria-label="Pesquisar ciclos previstos" data-list-search></label>
-          <label class="list-sort-control"><span>Ordenar encerramentos</span><select data-list-sort aria-label="Ordenar encerramentos"><option value="asc">Mais próximos</option><option value="desc">Mais distantes</option></select></label>
-        </div>
-        <ul class="data-list reminder-period-list" data-paginated-list data-page-size="4" data-empty-text="Nenhum ciclo corresponde à pesquisa." id="reminder-period-list" data-item-label="ciclos" data-item-label-one="ciclo">
-          {% for item in rule.periods %}
-            <li class="reminder-period-row" data-list-item data-sort-value="{{ item.period.ends_on|date:'Y-m-d' }}" data-filter-value="{{ item.period.name }} {{ item.period.ends_on|date:'d/m/Y' }} {% for moment in item.moments %}{{ moment }} {% endfor %}">
-              <span class="data-main"><strong>{{ item.period.name }}</strong><small>Encerra em {{ item.period.ends_on|date:"d/m/Y" }}</small><small>Envios previstos: {% for moment in item.moments %}{{ moment }}{% if not forloop.last %}; {% endif %}{% endfor %}</small></span>
-              <span class="data-meta"><a class="text-button" href="{% url 'accounts:cycle_detail' item.period.pk %}">Abrir ciclo</a></span>
-            </li>
-          {% endfor %}
-        </ul>
-        <nav class="list-pagination" data-list-pagination aria-label="Paginação de ciclos previstos" aria-controls="reminder-period-list" hidden><button type="button" data-page-previous aria-label="Página anterior de ciclos previstos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></button><span data-page-status role="status" aria-live="polite"></span><button type="button" data-page-next aria-label="Próxima página de ciclos previstos"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6"/></svg></button></nav>
-      {% else %}
-        <p class="empty-state">Nenhum ciclo em andamento ou futuro. Os lembretes ficam sem destinatários até a abertura de um ciclo.</p>
-      {% endif %}
-    </section>
-
-    <section class="panel-card" aria-labelledby="reminders-history-title">
-      <div class="card-head">
-        <div class="card-head-copy">
-          <p class="result-kicker">ÚLTIMOS 7 DIAS</p>
-          <h2 id="reminders-history-title">Envios e falhas</h2>
-          <p class="card-sub">Cada envio é registrado uma única vez por pessoa, tipo de aviso e data do ciclo.</p>
-        </div>
-        <span class="status-pill is-open">{{ sent_count }} {% if sent_count == 1 %}enviado{% else %}enviados{% endif %} · {{ failed_count }} {% if failed_count == 1 %}falha{% else %}falhas{% endif %}</span>
+      <span class="status-pill is-open">{{ sent_count }} {% if sent_count == 1 %}enviado{% else %}enviados{% endif %} · {{ failed_count }} {% if failed_count == 1 %}falha{% else %}falhas{% endif %}</span>
+    </div>
+    {% if deliveries %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">Resumo de envios de lembrete nos últimos sete dias</caption>
+          <thead><tr><th scope="col">Tipo de aviso</th><th scope="col">Situação</th><th scope="col">Total</th></tr></thead>
+          <tbody>
+            {% for row in deliveries %}
+              <tr>
+                <td>{{ row.label }}</td>
+                <td><span class="status-pill {% if row.status == 'sent' %}is-open{% else %}status-closed{% endif %}">{% if row.status == 'sent' %}Enviado{% else %}Falhou{% endif %}</span></td>
+                <td>{{ row.total }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-      {% if deliveries %}
-        <div class="table-wrap">
-          <table class="data-table">
-            <caption class="sr-only">Resumo de envios de lembrete nos últimos sete dias</caption>
-            <thead><tr><th scope="col">Tipo de aviso</th><th scope="col">Situação</th><th scope="col">Total</th></tr></thead>
-            <tbody>
-              {% for row in deliveries %}
-                <tr>
-                  <td>{{ row.label }}</td>
-                  <td><span class="status-pill {% if row.status == 'sent' %}is-open{% else %}status-closed{% endif %}">{% if row.status == 'sent' %}Enviado{% else %}Falhou{% endif %}</span></td>
-                  <td>{{ row.total }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p class="empty-state">Nenhum envio registrado nos últimos sete dias.</p>
-      {% endif %}
-      {% if failed_count %}<p class="threshold-note">Falhas podem ser tentadas novamente no próximo envio. O conteúdo do erro fica registrado internamente para a administração.</p>{% endif %}
-    </section>
-  </div>
+    {% else %}
+      <p class="empty-state">Nenhum envio registrado nos últimos sete dias.</p>
+    {% endif %}
+    {% if failed_count %}<p class="threshold-note">Falhas podem ser tentadas novamente no próximo disparo. O conteúdo do erro fica registrado internamente para a administração.</p>{% endif %}
+  </section>
 </div>
 {% endblock %}

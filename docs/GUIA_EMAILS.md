@@ -38,17 +38,18 @@ inteira.
 | `feedback_reply` | Chega uma nova mensagem na devolutiva | A outra parte da conversa |
 | `announcement_new` | Um aviso é publicado | Alunos alcançados pelo aviso |
 
-## Lembretes automáticos
+## Lembretes sob demanda
 
-Disparados por `manage.py send_trilha_reminders` (cron diário, respeitando as
-preferências de cada escola) e pela tela **Lembretes** da coordenação, que usa o
-mesmo `send_once` com a prévia do email.
+Enviados somente quando a coordenação aciona **Enviar lembretes agora** na tela
+**Lembretes**. Não há envio automático nem cron. O sistema seleciona os avisos
+pertinentes naquele momento e registra cada entrega com `send_once` para evitar
+duplicidades.
 
 | `kind` | Quando é enviado | Para quem |
 | --- | --- | --- |
-| `evaluation_opened` | Um ciclo entra em andamento | Alunos que ainda não participaram |
-| `evaluation_closing` | Faltam 14, 7, 3 ou 0 dias para o fim | Alunos que ainda não participaram |
-| `evaluation_closing_coordinator` | Faltam 14, 7, 3 ou 0 dias para o fim | Coordenação |
+| `evaluation_opened` | Ciclo publicado iniciado há até três dias | Alunos que ainda não participaram |
+| `evaluation_closing` | Ciclo publicado termina em até três dias | Alunos que ainda não participaram |
+| `evaluation_closing_coordinator` | Ciclo publicado termina em até três dias | Coordenação |
 | `feedback_reply_reminder` | Devolutiva parada há sete dias | Professor |
 | `moderation_pending` | Há comentário pendente de moderação | Coordenação |
 | `coordinator_rating_available` | A janela de 90 dias libera a avaliação da coordenação | Aluno |

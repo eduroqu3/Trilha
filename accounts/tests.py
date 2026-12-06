@@ -902,26 +902,15 @@ class CommunicationFlowTests(TestCase):
         self.assertNotIn("event-1", mail.outbox[0].body)
         self.assertEqual(EmailDelivery.objects.filter(user=self.teacher, sent_at__isnull=False).count(), 1)
 
-    def test_reminder_dry_run_does_not_send_or_create_deliveries(self):
-        from datetime import timedelta
-        from io import StringIO
-
-        from django.core.management import call_command
-        from .models import EmailDelivery, EvaluationPeriod, TeacherEvaluation
-
-        today = timezone.localdate()
-        period = EvaluationPeriod.objects.create(
-            school=self.school, name="Ciclo de lembrete sintético",
-            starts_on=today - timedelta(days=3), ends_on=today + timedelta(days=2), created_by=self.coordinator,
-        )
-        TeacherEvaluation.objects.create(
-            teaching_assignment=self.teacher.teaching_assignments.get(), period=period,
-        )
-        output = StringIO()
-        call_command("send_trilha_reminders", "--dry-run", "--days-before", "2", stdout=output)
-        self.assertIn("3 verificação(ões), 0 enviado(s)", output.getvalue())
-        self.assertEqual(len(mail.outbox), 0)
-        self.assertFalse(EmailDelivery.objects.exists())
+    def test_reminders_page_only_offers_manual_dispatch(self):
+        self.client.force_login(self.coordinator)
+        response = self.client.get(reverse("accounts:reminders"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enviar lembretes agora")
+        self.assertContains(response, "não são enviados automaticamente")
+        self.assertNotContains(response, "Momentos e horário")
+        self.assertNotContains(response, "Horário de envio")
+        self.assertNotContains(response, "Fuso horário da escola")
 
     def test_reminder_preview_has_complete_cta_and_preview_context(self):
         self.client.force_login(self.coordinator)
@@ -931,7 +920,8 @@ class CommunicationFlowTests(TestCase):
         self.assertContains(response, "LEMBRETE DE PARTICIPAÇÃO")
         self.assertContains(response, "Prévia do email — TRILHA")
         self.assertContains(response, "Voltar aos lembretes")
-        self.assertContains(response, "A participação dos estudantes continua anônima.")
+        self.assertContains(response, "A participação continua anônima.")
+        self.assertContains(response, "sob demanda")
         self.assertContains(response, "Você recebeu este email porque tem uma avaliação pendente")
 
 
@@ -1519,34 +1509,6 @@ class AdministrationAndCrudTests(TestCase):
         self.assertContains(dashboard, "Avaliação da escola")
         self.assertContains(dashboard, "4,0")
 
-    def test_reminder_command_respects_school_settings(self):
-        from datetime import timedelta
-        from io import StringIO
-
-        from django.core.management import call_command
-
-        self.period.ends_on = self.today + timedelta(days=2)
-        self.period.starts_on = self.today - timedelta(days=10)
-        self.period.save(update_fields=["starts_on", "ends_on"])
-        self.school.reminder_offsets = [1]
-        self.school.reminder_send_time = time(0, 0)
-        self.school.save(update_fields=["reminder_offsets", "reminder_send_time"])
-        output = StringIO()
-        call_command("send_trilha_reminders", "--dry-run", stdout=output)
-        self.assertIn("0 verificação(ões), 0 enviado(s)", output.getvalue())
-
-        self.school.reminder_offsets = [2]
-        self.school.save(update_fields=["reminder_offsets"])
-        output = StringIO()
-        call_command("send_trilha_reminders", "--dry-run", stdout=output)
-        self.assertIn("2 verificação(ões), 0 enviado(s)", output.getvalue())
-
-        self.school.reminders_enabled = False
-        self.school.save(update_fields=["reminders_enabled"])
-        output = StringIO()
-        call_command("send_trilha_reminders", "--dry-run", stdout=output)
-        self.assertIn("Nenhuma escola ativa", output.getvalue())
-
 class CycleConfigurationAndResultsTests(TestCase):
     def setUp(self):
         from datetime import timedelta
@@ -1554,7 +1516,7 @@ class CycleConfigurationAndResultsTests(TestCase):
         self.today = timezone.localdate()
         self.school = School.objects.create(
             name="Escola de ciclos configuráveis", slug="escola-ciclos-configuraveis",
-            approval_status=School.ApprovalStatus.APPROVED, reminder_send_time=time(0, 0),
+            approval_status=School.ApprovalStatus.APPROVED,
         )
         self.coordinator = User.objects.create_user(
             email="coord-ciclos@example.test", password="SenhaSegura123!", first_name="Coordenação",
@@ -1777,28 +1739,29 @@ class CycleConfigurationAndResultsTests(TestCase):
         self.assertEqual(previous_comparable_period(self.period).pk, equivalent.pk)
         self.assertTrue(comparison_metrics(self.period, equivalent)["valid"])
 
-    def test_reminder_command_deduplicates_offsets_and_records_status(self):
+    def test_manual_reminder_button_sends_now_and_deduplicates(self):
         from datetime import timedelta
-        from io import StringIO
-        from django.core.management import call_command
         from .models import EmailDelivery
 
         self.period.ends_on = self.today + timedelta(days=2)
         self.period.starts_on = self.today - timedelta(days=10)
         self.period.save(update_fields=["starts_on", "ends_on"])
-        self.school.reminder_offsets = [2]
-        self.school.save(update_fields=["reminder_offsets"])
-        output = StringIO()
-        call_command("send_trilha_reminders", stdout=output)
-        self.assertIn("2 enviado(s), 0 falha(s)", output.getvalue())
+        self.school.reminders_enabled = False
+        self.school.reminder_send_time = time(23, 59)
+        self.school.reminder_offsets = []
+        self.school.save(update_fields=["reminders_enabled", "reminder_send_time", "reminder_offsets"])
+        self.client.force_login(self.coordinator)
+        response = self.client.post(reverse("accounts:reminders_send"))
+        self.assertRedirects(response, reverse("accounts:reminders"))
+        self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(EmailDelivery.objects.filter(kind="evaluation_closing").count(), 1)
         self.assertTrue(all(
             status == EmailDelivery.Status.SENT
             for status in EmailDelivery.objects.values_list("status", flat=True)
         ))
-        second = StringIO()
-        call_command("send_trilha_reminders", stdout=second)
-        self.assertIn("0 enviado(s), 0 falha(s)", second.getvalue())
+        response = self.client.post(reverse("accounts:reminders_send"))
+        self.assertRedirects(response, reverse("accounts:reminders"))
+        self.assertEqual(len(mail.outbox), 2)
         self.assertEqual(EmailDelivery.objects.filter(kind="evaluation_closing").count(), 1)
 
     def test_failed_email_is_recorded_and_retried(self):

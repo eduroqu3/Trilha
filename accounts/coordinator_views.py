@@ -1,11 +1,6 @@
-from datetime import datetime, time
-from io import StringIO
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
@@ -55,8 +50,9 @@ from .evaluation_metrics import (
     question_ids_by_period,
     svg_line_chart,
 )
-from .forms import CycleDataForm, CycleQuestionnaireForm, SchoolReminderForm, UserEditForm
+from .forms import CycleDataForm, CycleQuestionnaireForm, UserEditForm
 from .email_notifications import send_once
+from .reminder_delivery import send_school_reminders_now
 from .models import (
     AnonymousComment,
     Classroom,
@@ -820,69 +816,9 @@ def moderation_view(request):
     })
 
 
-def _local_now(school):
-    try:
-        zone = ZoneInfo(school.reminder_timezone)
-    except ZoneInfoNotFoundError:
-        zone = ZoneInfo("America/Sao_Paulo")
-    return timezone.now().astimezone(zone)
-
-
-REMINDER_TIMEZONE_LABELS = {
-    "America/Sao_Paulo": "Brasília / São Paulo",
-    "America/Manaus": "Manaus",
-    "America/Belem": "Belém",
-    "America/Fortaleza": "Fortaleza",
-    "America/Recife": "Recife",
-    "America/Cuiaba": "Cuiabá",
-    "America/Porto_Velho": "Porto Velho",
-    "America/Rio_Branco": "Rio Branco",
-    "America/Noronha": "Fernando de Noronha",
-}
-
-
-def _timezone_label(value):
-    return REMINDER_TIMEZONE_LABELS.get(value, "horário local da escola")
-
-
-def _reminder_rule_summary(school, periods):
-    offsets = school.effective_reminder_offsets
-    offset_labels = {0: "no dia do encerramento", 7: "uma semana antes", 14: "duas semanas antes", 3: "três dias antes"}
-    moments = ", ".join(offset_labels.get(offset, f"{offset} dias antes") for offset in offsets)
-    local_now = _local_now(school)
-    send_time = school.reminder_send_time or time(8, 0)
-    lines = []
-    for period in periods:
-        dates = []
-        for offset in offsets:
-            target = period.ends_on - timezone.timedelta(days=offset)
-            dates.append(f"{offset_labels.get(offset, f'{offset} dias antes')} ({target.strftime('%d/%m/%Y')})")
-        lines.append({"period": period, "moments": dates})
-    return {
-        "offsets": offsets,
-        "moments": moments,
-        "time": send_time.strftime("%H:%M"),
-        "timezone": _timezone_label(school.reminder_timezone),
-        "local_now": local_now,
-        "periods": lines,
-        "active": school.reminders_enabled,
-    }
-
-
 @login_required
 def reminders_view(request):
     school = _coordinator_school(request)
-    form = SchoolReminderForm(request.POST or None, instance=school)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        log_event("reminder_settings_updated", actor=request.user, object_type="school", object_id=school.pk)
-        messages.success(request, "Preferências de lembrete salvas.")
-        return redirect("accounts:reminders")
-    next_cycles = list(
-        EvaluationPeriod.objects.filter(
-            school=school, is_published=True, ends_on__gte=timezone.localdate()
-        ).order_by("ends_on")[:5]
-    )
     since = timezone.now() - timezone.timedelta(days=7)
     deliveries = list(
         EmailDelivery.objects.filter(user__school=school, last_attempt_at__gte=since)
@@ -897,9 +833,6 @@ def reminders_view(request):
     sent = sum(row["total"] for row in deliveries if row["status"] == EmailDelivery.Status.SENT)
     return render(request, "accounts/reminders.html", {
         "school": school,
-        "form": form,
-        "next_cycles": next_cycles,
-        "rule": _reminder_rule_summary(school, next_cycles),
         "deliveries": deliveries,
         "sent_count": sent,
         "failed_count": failures,
@@ -911,10 +844,7 @@ def reminders_send_view(request):
     if request.method != "POST":
         raise Http404
     school = _coordinator_school(request)
-    output = StringIO()
-    call_command("send_trilha_reminders", school_id=school.pk, force=True, stdout=output)
-    summary = output.getvalue().strip()
-    school.refresh_from_db()
+    summary = send_school_reminders_now(school)
     log_event("reminders_sent_manually", actor=request.user, object_type="school", object_id=school.pk)
     if "falha" in summary.lower() and "0 falha" not in summary.lower():
         messages.warning(request, summary)
@@ -926,25 +856,10 @@ def reminders_send_view(request):
 @login_required
 def reminder_preview_view(request):
     school = _coordinator_school(request)
-    next_cycle = EvaluationPeriod.objects.filter(
-        school=school, is_published=True, ends_on__gte=timezone.localdate()
-    ).order_by("ends_on").first()
-    cycle_name = next_cycle.name if next_cycle else "Exemplo de ciclo"
-    end_date = next_cycle.ends_on.strftime("%d/%m/%Y") if next_cycle else "15/12/2026"
-    offsets = school.effective_reminder_offsets
-    first_offset = offsets[-1] if offsets else 0
-    send_date = next_cycle.ends_on - timezone.timedelta(days=first_offset) if next_cycle else None
     detail = (
-        f"O ciclo “{cycle_name}” da {school.name} termina em {end_date}. "
-        f"Este é um exemplo do lembrete configurado para {school.reminder_send_time.strftime('%H:%M')} "
-        f"no fuso de {_timezone_label(school.reminder_timezone)}. A participação dos estudantes continua anônima."
+        f"A coordenação da {school.name} envia este lembrete sob demanda para estudantes com avaliação pendente. "
+        "A participação continua anônima."
     )
-    if send_date:
-        detail = (
-            f"O ciclo “{cycle_name}” da {school.name} termina em {end_date}. "
-            f"Este é um exemplo do lembrete que será enviado em {send_date.strftime('%d/%m/%Y')}, "
-            f"às {school.reminder_send_time.strftime('%H:%M')}. A participação dos estudantes continua anônima."
-        )
     html = render_to_string("accounts/email_notification.html", {
         "subject": "Lembrete: avaliação próxima do encerramento na TRILHA",
         "heading": "O ciclo está perto de encerrar.",

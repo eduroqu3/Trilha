@@ -82,11 +82,11 @@ A documentação técnica detalhada — arquitetura, modelo de dados, operação
 - Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados e exportações implementados.
 - Interface interna em creme, branco, verde profundo e dourado, com listas pesquisáveis, foco visível e navegação por teclado.
 - Banco PostgreSQL no Supabase, com RLS habilitado e acesso apenas pelo backend.
-- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
+- Envio transacional pela API do Brevo, com registro de entregas por email, lembretes sob demanda e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
 - 86 testes automatizados aprovados e verificação de configuração sem apontamentos.
 - Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
 
-**Próximos passos:** criar o cron diário de lembretes no Render, validar a entrega real de emails em produção, revisar os textos com uma escola parceira, concluir a auditoria de acessibilidade com leitor de tela e publicar a política de privacidade institucional.
+**Próximos passos:** validar a entrega real de emails em produção, revisar os textos com uma escola parceira, concluir a auditoria de acessibilidade com leitor de tela e publicar a política de privacidade institucional.
 
 ## Estrutura do repositório
 

@@ -17,9 +17,8 @@
       <div><dt>Nome</dt><dd>{{ school.name }}</dd></div>
       <div><dt>Situação</dt><dd>{{ school.get_approval_status_display }}{% if not school.is_active %} · acesso inativo{% endif %}</dd></div>
       <div><dt>Coordenação responsável</dt><dd>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Não informada{% endif %}</dd></div>
-      <div><dt>Lembretes</dt><dd>{% if school.reminders_enabled %}Ativos · {{ school.reminder_days_before }} dias antes do encerramento{% else %}Desativados{% endif %}</dd></div>
     </dl>
-    <p class="threshold-note">Para alterar o nome, os lembretes ou excluir a escola, fale com a coordenação que criou este cadastro.</p>
+    <p class="threshold-note">Para alterar o nome ou excluir a escola, fale com a coordenação que criou este cadastro.</p>
   {% else %}
     <form method="post" class="form-narrow">{% csrf_token %}
       {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
