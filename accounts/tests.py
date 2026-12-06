@@ -158,6 +158,10 @@ class AuthenticationFlowTests(TestCase):
         self.assertIn("https://app.trilha.example/conta/senha/redefinir/", message.body)
         self.assertTrue(message.alternatives)
         self.assertIn("text/html", message.alternatives[0][1])
+        html = message.alternatives[0][0]
+        self.assertIn('href="https://app.trilha.example/conta/senha/redefinir/', html)
+        self.assertIn("border-bottom:3px solid #E6A447", html)
+        self.assertIn("ESCUTA QUE VIRA CAMINHO", html)
 
     @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
     def test_invitation_email_is_multipart_and_uses_public_domain(self):
@@ -170,7 +174,11 @@ class AuthenticationFlowTests(TestCase):
         message = mail.outbox[-1]
         self.assertIn("https://app.trilha.example/conta/ativar/", message.body)
         self.assertTrue(message.alternatives)
-        self.assertIn("Professor", message.alternatives[0][0])
+        html = message.alternatives[0][0]
+        self.assertIn("Professor", html)
+        self.assertIn('href="https://app.trilha.example/conta/ativar/', html)
+        self.assertIn("border-bottom:3px solid #E6A447", html)
+        self.assertIn("ESCUTA QUE VIRA CAMINHO", html)
 
     @override_settings(PUBLIC_BASE_URL="https://app.trilha.example")
     def test_invitation_provider_failure_is_audited_without_exposing_error(self):

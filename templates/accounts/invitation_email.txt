@@ -1,8 +1,8 @@
 TRILHA — convite para participar
 
-Você recebeu um convite para participar da TRILHA na escola {{ school_name }}, como {{ role_label }}.
+Olá! Você recebeu um convite para participar da TRILHA na escola {{ school_name }}, como {{ role_label }}.
 
 Ative seu acesso neste endereço:
 {{ invite_url }}
 
-Este link expira em três dias e só pode ser usado uma vez.
+Este link expira em três dias e só pode ser usado uma vez. Se não esperava este convite, ignore esta mensagem.
