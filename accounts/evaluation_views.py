@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from .cycle_config import questions_for_period
 from .evaluation_metrics import (
+    MINIMUM_DISCLOSURE_COUNT,
     answers_cache,
     change_signal,
     coordinator_metrics,
@@ -23,6 +24,7 @@ from .evaluation_metrics import (
     school_general_metrics,
     svg_line_chart,
 )
+from .email_notifications import send_once
 from .forms import CoordinatorRatingForm, TeacherEvaluationForm
 from .models import (
     AnonymousAnswer,
@@ -126,9 +128,30 @@ def student_evaluation_view(request, evaluation_id):
                 comment = form.cleaned_data.get("comment", "").strip()
                 if comment:
                     AnonymousComment.objects.create(evaluation=locked_evaluation, text=comment)
+                released_now = locked_evaluation.answer_sheets.count() == MINIMUM_DISCLOSURE_COUNT
         except IntegrityError:
             messages.info(request, "Sua participação neste ciclo já foi registrada.")
             return redirect("accounts:dashboard")
+        if released_now:
+            send_once(
+                user=locked_evaluation.teaching_assignment.teacher,
+                kind="results_released",
+                target_type="teacher_evaluation",
+                target_id=locked_evaluation.pk,
+                subject="Seus resultados foram liberados na TRILHA",
+                heading="Já é possível ler os resultados deste ciclo.",
+                detail=(
+                    f"O ciclo “{locked_evaluation.period.name}” alcançou o mínimo de "
+                    f"{MINIMUM_DISCLOSURE_COUNT} respostas na avaliação de "
+                    f"{locked_evaluation.teaching_assignment.subject.name} em "
+                    f"{locked_evaluation.teaching_assignment.classroom.name}. "
+                    "Os indicadores continuam agregados, sem identificar estudantes."
+                ),
+                route_name="accounts:teacher_results",
+                cta_label="Ver meus resultados",
+                eyebrow="RESULTADOS LIBERADOS",
+                footer="Você recebeu este aviso porque leciona nesta turma. Nenhuma resposta individual é enviada por email.",
+            )
         messages.success(request, "Sua participação foi registrada. O conteúdo das respostas não fica associado ao seu nome.")
         return redirect("accounts:dashboard")
     return render(request, "accounts/teacher_evaluation_form.html", {
@@ -470,6 +493,25 @@ def moderate_comment_view(request, comment_id):
     comment.moderated_at = timezone.now()
     comment.save(update_fields=["status", "moderated_by", "moderated_at"])
     log_event("anonymous_comment_moderated", actor=request.user, object_type="anonymous_comment", object_id=comment.pk)
+    if status == AnonymousComment.Status.APPROVED:
+        teacher = comment.evaluation.teaching_assignment.teacher
+        send_once(
+            user=teacher,
+            kind="comment_published",
+            target_type="anonymous_comment",
+            target_id=comment.pk,
+            subject="Um novo comentário foi publicado nos seus resultados",
+            heading="Há um comentário novo na sua escuta.",
+            detail=(
+                "A coordenação revisou e liberou um comentário anônimo do ciclo "
+                f"“{comment.evaluation.period.name}”. O texto aparece na leitura dos resultados; "
+                "o estudante não é identificado em nenhum momento."
+            ),
+            route_name="accounts:teacher_results",
+            cta_label="Ler meus resultados",
+            eyebrow="COMENTÁRIO PUBLICADO",
+            footer="Você recebeu este aviso porque é o professor desta avaliação. Comentários passam por moderação antes da publicação.",
+        )
     messages.success(request, "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado.")
     if request.POST.get("next") == "moderation":
         return redirect("accounts:moderation")

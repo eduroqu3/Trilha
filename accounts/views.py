@@ -244,6 +244,25 @@ def admin_email_change_view(request):
         request.user.save(update_fields=["email"])
         update_session_auth_hash(request, request.user)
         log_event("admin_email_changed", actor=request.user, object_type="user", object_id=request.user.pk)
+        send_once(
+            user=request.user,
+            kind="email_changed",
+            target_type="user",
+            target_id=request.user.pk,
+            subject="Seu email de acesso foi atualizado na TRILHA",
+            heading="Este é o seu novo email de acesso.",
+            detail=(
+                "A partir de agora, entre na TRILHA com este endereço. "
+                "Se você não pediu a troca, fale com a administração da TRILHA."
+            ),
+            route_name="accounts:profile",
+            cta_label="Abrir meu perfil",
+            eyebrow="SEGURANÇA DA CONTA",
+            footer="Este é um aviso automático de segurança. Nenhuma senha é enviada por email.",
+            force=True,
+            require_school=False,
+            email_type="security",
+        )
         messages.success(request, "Seu email de acesso foi atualizado.")
         return redirect("accounts:profile")
     return render(request, "accounts/email_change.html", {"form": form})
@@ -279,6 +298,24 @@ def password_change_view(request):
             request.user.save(update_fields=["must_change_password"])
         update_session_auth_hash(request, request.user)
         log_event("password_changed", actor=request.user, object_type="user", object_id=request.user.pk)
+        send_once(
+            user=request.user,
+            kind="password_changed",
+            target_type="user",
+            target_id=request.user.pk,
+            subject="Sua senha foi alterada na TRILHA",
+            heading="Sua senha foi alterada.",
+            detail=(
+                "A troca foi registrada agora há pouco. Se não foi você quem alterou, "
+                "use “Esqueci minha senha” para recuperar o acesso e avise a coordenação da escola."
+            ),
+            route_name="accounts:profile",
+            cta_label="Revisar meu perfil",
+            eyebrow="SEGURANÇA DA CONTA",
+            footer="Este é um aviso automático de segurança. Nenhuma senha é enviada por email.",
+            force=True,
+            email_type="security",
+        )
         messages.success(request, "Sua senha foi alterada com segurança.")
         return redirect("accounts:profile")
     return render(request, "accounts/password_change.html", {"form": form})
@@ -336,6 +373,24 @@ def invite_view(request):
                 defaults={"created_by": request.user},
             )
             log_event("student_enrolled", actor=request.user, object_type="enrollment", object_id=enrollment.pk)
+            if created:
+                send_once(
+                    user=form.existing_student,
+                    kind="student_enrolled",
+                    target_type="enrollment",
+                    target_id=enrollment.pk,
+                    subject="Você foi incluído em uma turma na TRILHA",
+                    heading="Uma nova turma no seu caminho.",
+                    detail=(
+                        f"Seu acesso foi vinculado à turma {enrollment.classroom.name} por "
+                        f"{request.user.get_full_name() or 'sua escola'}. As avaliações abertas para essa "
+                        "turma já aparecem no seu painel."
+                    ),
+                    route_name="accounts:dashboard",
+                    cta_label="Abrir meu painel",
+                    eyebrow="NOVA TURMA",
+                    footer="Você recebeu este aviso porque sua escola vinculou seu acesso a uma turma.",
+                )
             messages.success(request, "Aluno incluído na turma." if created else "Esse aluno já está vinculado à turma.")
             return redirect("accounts:dashboard")
         invitation, raw_token = create_invitation(email=form.cleaned_data["email"], school=request.user.school, role=form.cleaned_data["role"], invited_by=request.user, classroom=form.cleaned_data["classroom"])
@@ -388,6 +443,24 @@ def activate_view(request, token):
             invitation.accepted_at = timezone.now()
             invitation.save(update_fields=["accepted_at"])
             log_event("invitation_accepted", actor=user, object_type="invitation", object_id=invitation.pk)
+            inviter = invitation.invited_by
+        if inviter and inviter.pk != user.pk:
+            send_once(
+                user=inviter,
+                kind="invitation_accepted",
+                target_type="invitation",
+                target_id=invitation.pk,
+                subject="Seu convite da TRILHA foi aceito",
+                heading="O convite foi aceito.",
+                detail=(
+                    f"{user.get_full_name() or user.email} ativou o acesso à TRILHA"
+                    + (f" e já faz parte da turma {invitation.classroom.name}." if invitation.classroom_id else ".")
+                ),
+                route_name="accounts:dashboard",
+                cta_label="Abrir meu painel",
+                eyebrow="CONVITE ACEITO",
+                footer="Você recebeu este aviso porque convidou esta pessoa para a TRILHA.",
+            )
         login(request, user)
         return redirect("accounts:dashboard")
     return render(request, "accounts/activate.html", {"form": form, "email": invitation.email})
@@ -637,6 +710,23 @@ def temporary_credential_view(request, user_id):
             target.must_change_password = True
             target.save(update_fields=["password", "must_change_password"])
             log_event("temporary_credential_issued", actor=request.user, object_type="user", object_id=target.pk)
+            send_once(
+                user=target,
+                kind="temporary_credential",
+                target_type="user",
+                target_id=f"{target.pk}:{timezone.now().isoformat()}",
+                subject="Uma nova credencial provisória foi gerada na TRILHA",
+                heading="Sua coordenação gerou um novo acesso provisório.",
+                detail=(
+                    "Peça a credencial provisória a quem gerou o acesso e troque a senha "
+                    "no primeiro login. Por segurança, a senha provisória nunca é enviada por email."
+                ),
+                route_name="accounts:password_change",
+                cta_label="Trocar minha senha",
+                eyebrow="ACESSO PROVISÓRIO",
+                footer="Você recebeu este aviso porque a coordenação da sua escola redefiniu seu acesso.",
+                email_type="security",
+            )
         messages.success(request, "Credencial provisória gerada. Ela aparece uma única vez nesta tela.")
     return render(request, "accounts/temporary_credential.html", {"target": target, "temporary_password": temporary_password})
 

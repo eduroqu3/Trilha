@@ -290,7 +290,10 @@ class AcademicAccessTests(TestCase):
         })
         self.assertRedirects(response, reverse("accounts:dashboard"))
         self.assertTrue(Enrollment.objects.filter(student=self.student, classroom=self.classroom, created_by=self.teacher).exists())
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.student.email])
+        self.assertEqual(mail.outbox[0].extra_headers["X-Trilha-Email-Type"], "notification")
+        self.assertIn("Turma A", mail.outbox[0].body)
 
     def test_teacher_can_invite_new_student_only_into_owned_classroom(self):
         self.client.force_login(self.teacher)
@@ -1818,3 +1821,180 @@ class CycleConfigurationAndResultsTests(TestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, EmailDelivery.Status.SENT)
         self.assertEqual(delivery.error_message, "")
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    PUBLIC_BASE_URL="https://trilha.example",
+)
+class EmailNotificationCoverageTests(TestCase):
+    """Garante que ações importantes disparam o aviso por email correspondente."""
+
+    def setUp(self):
+        from .models import EmailDelivery  # noqa: F401  (garante migração aplicada)
+
+        self.school = School.objects.create(name="Escola de Notificações", slug="escola-notificacoes")
+        self.admin = User.objects.create_user(
+            email="admin-notificacoes@example.test", password="SenhaSegura123!", first_name="Admin",
+            role=User.Role.ADMIN, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.coordinator = User.objects.create_user(
+            email="coord-notificacoes@example.test", password="SenhaSegura123!", first_name="Coordenação",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.teacher = User.objects.create_user(
+            email="docente-notificacoes@example.test", password="SenhaSegura123!", first_name="Docente",
+            school=self.school, role=User.Role.TEACHER, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.classroom = Classroom.objects.create(school=self.school, name="Turma Notificações", academic_year="2026")
+        self.subject = Subject.objects.create(school=self.school, name="Projeto")
+        self.assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=self.classroom, subject=self.subject, created_by=self.coordinator,
+        )
+        self.students = [
+            User.objects.create_user(
+                email=f"aluno{index}-notificacoes@example.test", password="SenhaSegura123!", first_name=f"Aluno {index}",
+                school=self.school, role=User.Role.STUDENT, status=User.Status.ACTIVE, email_verified=True,
+            )
+            for index in range(1, 7)
+        ]
+        for student in self.students:
+            Enrollment.objects.create(student=student, classroom=self.classroom, created_by=self.coordinator)
+
+    def _delivery(self, kind):
+        from .models import EmailDelivery
+
+        return EmailDelivery.objects.filter(kind=kind)
+
+    def _open_period(self, name="Ciclo Notificações"):
+        today = timezone.localdate()
+        period = EvaluationPeriod.objects.create(
+            school=self.school, name=name, starts_on=today - timezone.timedelta(days=1),
+            ends_on=today + timezone.timedelta(days=10), created_by=self.coordinator,
+        )
+        evaluation = TeacherEvaluation.objects.create(teaching_assignment=self.assignment, period=period)
+        ensure_default_questions()
+        from .cycle_config import default_selection
+
+        default_selection(period)
+        return period, evaluation
+
+    def _release_evaluation(self, evaluation):
+        questions = list(EvaluationQuestion.objects.filter(is_active=True))
+        for student in self.students[:4]:
+            EvaluationParticipation.objects.create(student=student, evaluation=evaluation)
+            AnonymousAnswerSheet.objects.create(evaluation=evaluation)
+        payload = {**{question.key: "4" for question in questions}, "comment": ""}
+        self.client.force_login(self.students[4])
+        response = self.client.post(reverse("accounts:student_evaluation", args=[evaluation.pk]), payload)
+        self.assertEqual(response.status_code, 302)
+        return questions
+
+    def test_password_change_notifies_user(self):
+        self.client.force_login(self.teacher)
+        response = self.client.post(reverse("accounts:password_change"), {
+            "old_password": "SenhaSegura123!",
+            "new_password1": "NovaSenhaSegura456!",
+            "new_password2": "NovaSenhaSegura456!",
+        })
+        self.assertEqual(response.status_code, 302)
+        delivery = self._delivery("password_changed").get()
+        self.assertEqual(delivery.status, "sent")
+        self.assertEqual(delivery.user, self.teacher)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.teacher.email])
+        self.assertEqual(mail.outbox[0].extra_headers["X-Trilha-Email-Type"], "security")
+
+    def test_temporary_credential_never_sends_password(self):
+        self.client.force_login(self.coordinator)
+        response = self.client.post(reverse("accounts:temporary_credential", args=[self.students[0].pk]))
+        self.assertEqual(response.status_code, 200)
+        temporary_password = response.context["temporary_password"]
+        self.assertTrue(temporary_password)
+        delivery = self._delivery("temporary_credential").get()
+        self.assertEqual(delivery.user, self.students[0])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn(temporary_password, mail.outbox[0].body)
+        self.assertNotIn(temporary_password, mail.outbox[0].alternatives[0][0])
+
+    def test_user_toggle_status_notifies_person(self):
+        self.client.force_login(self.coordinator)
+        url = reverse("accounts:user_toggle_status", args=[self.teacher.pk])
+        self.client.post(url)
+        self.assertEqual(self._delivery("access_disabled").get().status, "sent")
+        self.client.post(url)
+        self.assertEqual(self._delivery("access_reactivated").get().status, "sent")
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_cycle_activation_notifies_teachers(self):
+        period, _evaluation = self._open_period()
+        period.is_published = False
+        period.save(update_fields=["is_published"])
+        self.client.force_login(self.coordinator)
+        response = self.client.post(
+            reverse("accounts:cycle_wizard", args=[period.pk, "revisao"]), {"action": "activate"},
+        )
+        self.assertEqual(response.status_code, 302)
+        period.refresh_from_db()
+        self.assertTrue(period.is_published)
+        delivery = self._delivery("cycle_activated").get()
+        self.assertEqual(delivery.user, self.teacher)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(period.name, mail.outbox[0].subject)
+
+    def test_results_release_and_comment_publication_notify_teacher(self):
+        _period, evaluation = self._open_period()
+        self._release_evaluation(evaluation)
+        delivery = self._delivery("results_released").get()
+        self.assertEqual(delivery.user, self.teacher)
+        self.assertEqual(delivery.target_id, str(evaluation.pk))
+        comment = AnonymousComment.objects.create(evaluation=evaluation, text="Comentário sintético sem identificação.")
+        self.client.force_login(self.coordinator)
+        response = self.client.post(
+            reverse("accounts:moderate_comment", args=[comment.pk]), {"status": AnonymousComment.Status.APPROVED},
+        )
+        self.assertEqual(response.status_code, 302)
+        comment.refresh_from_db()
+        self.assertEqual(comment.status, AnonymousComment.Status.APPROVED)
+        self.assertEqual(self._delivery("comment_published").get().status, "sent")
+
+    def test_admin_school_status_and_removal_notify_coordinators(self):
+        self.client.force_login(self.admin)
+        toggle = reverse("accounts:admin_school_toggle", args=[self.school.pk])
+        self.client.post(toggle)
+        self.assertEqual(self._delivery("school_deactivated").get().user, self.coordinator)
+        self.client.post(toggle)
+        self.assertEqual(self._delivery("school_reactivated").get().user, self.coordinator)
+        response = self.client.post(reverse("accounts:admin_school_delete", args=[self.school.pk]), {
+            "confirm_name": self.school.name, "confirm_danger": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self._delivery("school_removed").get().user, self.coordinator)
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_invitation_accepted_notifies_inviter(self):
+        from .utils import create_invitation
+
+        invitation, raw_token = create_invitation(
+            email="nova-pessoa@example.test", school=self.school, role=User.Role.STUDENT,
+            invited_by=self.teacher, classroom=self.classroom,
+        )
+        response = self.client.post(reverse("accounts:activate", args=[raw_token]), {
+            "new_password1": "SenhaNovaSegura123!",
+            "new_password2": "SenhaNovaSegura123!",
+        })
+        self.assertEqual(response.status_code, 302)
+        delivery = self._delivery("invitation_accepted").get()
+        self.assertEqual(delivery.user, self.teacher)
+        self.assertEqual(delivery.target_id, str(invitation.pk))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_admin_email_change_notifies_user(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("accounts:email_change"), {
+            "current_password": "SenhaSegura123!", "email": "admin-novo@example.test",
+        })
+        self.assertEqual(response.status_code, 302)
+        delivery = self._delivery("email_changed").get()
+        self.assertEqual(delivery.user, self.admin)
+        self.assertEqual(mail.outbox[0].to, ["admin-novo@example.test"])

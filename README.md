@@ -6,8 +6,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-E6A447?style=flat-square" alt="Status: em desenvolvimento">
-  <img src="https://img.shields.io/badge/Django-5.2-1F6B56?style=flat-square" alt="Django 5.2">
-  <img src="https://img.shields.io/badge/Deploy-Render-1E3A30?style=flat-square" alt="Deploy no Render">
+  <img src="https://img.shields.io/badge/Plataforma-Web%20responsiva-216B58?style=flat-square" alt="Plataforma web responsiva">
+  <img src="https://img.shields.io/badge/Foco-Escuta%20pedag%C3%B3gica-243A31?style=flat-square" alt="Foco em escuta pedagógica">
 </p>
 
 <p align="center">
@@ -18,101 +18,96 @@
 
 > Sua experiência pode melhorar a próxima aula.
 
-O TRILHA é uma plataforma web de escuta pedagógica: estudantes avaliam professores e a coordenação; professores e coordenação consultam informações agregadas adequadas ao seu papel, para apoiar conversas sobre aprendizagem sem ranking ou veredito.
+O TRILHA é uma plataforma web de escuta pedagógica. Estudantes avaliam professores e a coordenação; professores e coordenação consultam informações agregadas adequadas ao seu papel, para apoiar conversas sobre aprendizagem sem transformar os dados em ranking ou veredito.
+
+A proposta é simples: transformar a escuta em um ciclo contínuo. A coordenação organiza uma rodada de avaliação, os estudantes respondem com segurança, os resultados só aparecem quando há respostas suficientes para preservar o anonimato e, a partir daí, a escola conversa sobre o que melhorar.
 
 ## Acesso online
 
 - Aplicação: https://trilhaatual.onrender.com
-- Área interna: https://trilhaatual.onrender.com/conta/painel/
-- Deploy automático no Render a partir da branch `master`.
+- Área interna (após o login): https://trilhaatual.onrender.com/conta/painel/
 
-O plano free pode hibernar a instância; a primeira visita após inatividade pode levar alguns segundos.
+A versão publicada roda em um serviço gratuito que pode hibernar quando fica algum tempo sem visitas. Por isso, a primeira página após um período de inatividade pode levar alguns segundos para abrir; as seguintes são rápidas.
 
-## Estado atual (05/12/2026)
+## Como funciona
 
-- Fluxos de cadastro/aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados e exportações.
-- Área interna reformulada em creme, branco, verde profundo e dourado; listas com busca, ordenação e paginação; badges padronizadas; foco visível e navegação por teclado.
-- Banco PostgreSQL no Supabase Trilha de testes, com RLS habilitado e seed sintético.
-- Envio transacional pela API do Brevo, com registro de entregas.
-- `manage.py check` sem apontamentos e **78 testes** aprovados.
-- Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
+O TRILHA organiza a escuta em quatro momentos:
 
-## Perfis
+1. **A escola prepara a rodada.** A coordenação cria um ciclo de avaliação com período, perguntas e participantes, e o sistema calcula os lembretes de abertura e encerramento.
+2. **O estudante responde.** Cada aluno avalia os professores das suas turmas em uma escala de 1 a 5, com a opção “Não se aplica” e um comentário opcional. A participação é registrada, mas as respostas não ficam ligadas a ela.
+3. **A escola lê o conjunto.** Resultados, perguntas, comentários, filtros e exportações só são liberados a partir de cinco respostas. Abaixo disso, o sistema oculta o dado e explica o motivo.
+4. **A conversa continua.** A coordenação modera comentários, registra devolutivas com cada professor e publica avisos. O que foi escutado vira plano de ação, não nota de ranking.
 
-| Perfil | Papel |
+Três princípios sustentam o produto: **anonimato por desenho**, **divulgação responsável** e **conversa pedagógica**.
+
+## Para quem é
+
+| Perfil | O que faz no TRILHA |
 | --- | --- |
-| Aluno | Responde avaliações das próprias matrículas e acompanha avisos e indicadores liberados |
-| Professor | Consulta resultados agregados próprios, devolutivas e inclui alunos nas suas turmas |
-| Coordenação | Administra escola, usuários, estrutura, ciclos, questionários, lembretes, moderação, avisos e resultados |
-| Administrador | Modera cadastros, gerencia escolas e usa o modo demonstrativo |
+| **Aluno** | Responde às avaliações das próprias matrículas, lê avisos e acompanha os indicadores liberados |
+| **Professor** | Consulta os próprios resultados agregados, conversa por devolutivas e inclui alunos nas turmas sob sua responsabilidade |
+| **Coordenação** | Administra a escola, usuários, turmas, ciclos, questionários, lembretes, moderação, devolutivas, avisos e resultados |
+| **Administrador** | Analisa cadastros de escolas, ativa ou desativa acessos e conduz apresentações no modo demonstrativo |
 
-Regras centrais: mínimo de cinco respostas para divulgar qualquer indicador; respostas anônimas sem vínculo com participações; comparações apenas entre ciclos equivalentes e encerrados; nenhuma lista de quem respondeu.
+## Regras de privacidade
 
-## Stack
+- Nenhum indicador é exibido com menos de **cinco respostas**.
+- Respostas, comentários e participações não têm vínculo relacional entre si.
+- Nenhuma tela mostra quem respondeu ou quem deixou de responder.
+- Comentários passam por moderação antes de chegar ao professor.
+- Comparações só acontecem entre ciclos equivalentes e encerrados.
+- Não há ranking de professores, de turmas ou de escolas.
 
-- Python 3.12 + Django 5.2
-- PostgreSQL (Supabase)
-- Templates Django, HTML, CSS (Tailwind 4) e JavaScript
-- Gunicorn + WhiteNoise no Render
-- Brevo para email transacional
-
-## Estrutura
-
-```text
-accounts/     domínio, views, formulários, métricas, email, testes e comandos
-config/       settings, URLs, WSGI e páginas de erro
-templates/    landing, autenticação, área interna e emails
-static/       CSS, JS, imagens e fonte Tailwind
-scripts/      captura e auditoria visual com Playwright
-capturas/     histórico visual (não é fonte de código)
-docs/         guia de produto e guia técnico
-```
-
-## Execução local
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-Copy-Item .env.local.example .env   # preencha DATABASE_URL, chave e email
-.\.venv\Scripts\python manage.py migrate --settings=config.settings.local
-.\.venv\Scripts\python manage.py runserver --settings=config.settings.local
-```
-
-Acesse `http://127.0.0.1:8000`.
-
-## Seed e credenciais de teste
-
-O seed só roda no Supabase Trilha de testes e exige confirmação explícita:
-
-```powershell
-.\.venv\Scripts\python manage.py seed_synthetic_data --reset-all `
-  --confirm-project-ref jgslsdtuzocjldwxnztw --settings=config.settings.local
-```
-
-Senha de todas as contas: `Trilha`.
-
-- Coordenação: `seed-coordenacao@example.test`
-- Professores: `seed-docente-1@example.test` a `seed-docente-6@example.test`
-- Alunos: `seed-aluno-1@example.test` a `seed-aluno-7@example.test`
-
-Contas administrativas são criadas por `seed_auth`. Use apenas dados sintéticos.
-
-## Testes
-
-```powershell
-.\.venv\Scripts\python manage.py check --settings=config.settings.local
-.\.venv\Scripts\python manage.py test --noinput --settings=config.settings.local
-```
+O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou textos livres ainda podem permitir inferência. Por isso, o produto combina o limiar de respostas, a separação dos dados e a moderação. As orientações completas estão em [Privacidade e anonimato](docs/PRIVACIDADE_E_ANONIMATO.md).
 
 ## Documentação
 
-- [Guia de produto](docs/GUIA_PRODUTO.md) — fluxos, regras, perfis e limitações.
-- [Guia técnico](docs/GUIA_TECNICO.md) — setup, banco, email, deploy, testes e performance.
-- [Índice histórico de capturas](capturas/INDICE.md).
+| Documento | Para quem | Conteúdo |
+| --- | --- | --- |
+| [Visão do produto](docs/GUIA_PRODUTO.md) | Todos | Problema, proposta, princípios e limites |
+| [Guia do aluno](docs/GUIA_DO_ALUNO.md) | Estudantes | Como responder e acompanhar avisos |
+| [Guia do professor](docs/GUIA_DO_PROFESSOR.md) | Professores | Resultados, devolutivas e turmas |
+| [Guia da coordenação](docs/GUIA_DA_COORDENACAO.md) | Coordenação | Ciclos, pessoas, moderação e relatórios |
+| [Guia do administrador](docs/GUIA_DO_ADMINISTRADOR.md) | Administração | Cadastros, escolas e modo demonstrativo |
+| [Privacidade e anonimato](docs/PRIVACIDADE_E_ANONIMATO.md) | Todos | O que é protegido e como |
+| [Perguntas frequentes](docs/PERGUNTAS_FREQUENTES.md) | Todos | Dúvidas comuns em linguagem simples |
+| [Emails da TRILHA](docs/EMAILS.md) | Equipe técnica | Cada aviso, quando sai e para quem |
 
-## Próximos passos
+A documentação técnica detalhada — arquitetura, modelo de dados, operação e qualidade — fica no [Notion da equipe](https://app.notion.com/p/42c9a6467cfc81e88199f469377875d8), para não misturar o material de uso com o material de manutenção.
 
-- Padronizar estados vazios de cards e painéis.
-- Criar o cron `trilha-lembretes` no Render.
-- Validar entrega real de email pelo Brevo em produção.
-- Manter comparações institucionais fora do escopo até validação com escolas reais e revisão de privacidade.
+## Modelo de dados
+
+O [DER da versão básica](docs/DER_VersaoBasica.jpg) apresenta as entidades centrais da escuta; o [DER da versão completa](docs/DER_VersaoCompleta.png) detalha as áreas de escola, avaliação, comunicação e a infraestrutura do Django. As duas versões foram conferidas com o banco em uso e estão disponíveis também no quadro do Miro da equipe.
+
+## Estado atual (06/12/2026)
+
+- Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados e exportações implementados.
+- Interface interna em creme, branco, verde profundo e dourado, com listas pesquisáveis, foco visível e navegação por teclado.
+- Banco PostgreSQL no Supabase, com RLS habilitado e acesso apenas pelo backend.
+- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/EMAILS.md)).
+- 86 testes automatizados aprovados e verificação de configuração sem apontamentos.
+- Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
+
+**Próximos passos:** criar o cron diário de lembretes no Render, validar a entrega real de emails em produção, revisar os textos com uma escola parceira, concluir a auditoria de acessibilidade com leitor de tela e publicar a política de privacidade institucional.
+
+## Estrutura do repositório
+
+```text
+accounts/     domínio, views, formulários, métricas, email, comandos e testes
+config/       configurações, URLs, WSGI e páginas de erro
+templates/    landing, autenticação, área interna e emails
+static/       CSS, JavaScript, imagens e fonte Tailwind
+scripts/      captura e auditoria visual com Playwright
+capturas/     histórico visual e material do Miro (não é fonte de código)
+docs/         guias de uso, DERs e material de planejamento
+```
+
+## Dados de demonstração
+
+As imagens e os exemplos deste repositório usam dados sintéticos, criados apenas para demonstração. O TRILHA não deve receber dados pessoais reais sem a validação da escola e a revisão da política de privacidade.
+
+## Créditos
+
+Projeto acadêmico do curso de Desenvolvimento de Sistemas do SENAI Morvan Figueiredo (SESI DEV4), orientado pelo professor Johnny Braga, com os integrantes Eduardo Vieira Roque, Gustavo Costa Trindade, Guilherme Vilares, Aron Maesta e Diogo Ferrata.
+
+A foto da seção “A proposta” é de Vitaly Gariev (`@silverkblack`) na Unsplash, imagem `TB5HpfJf7mA`, salva em `static/img/proposta-estudantes-vitaly-gariev.jpg`, com atribuição visível na landing.

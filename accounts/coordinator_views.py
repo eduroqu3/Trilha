@@ -56,6 +56,7 @@ from .evaluation_metrics import (
     svg_line_chart,
 )
 from .forms import CycleDataForm, CycleQuestionnaireForm, SchoolReminderForm, UserEditForm
+from .email_notifications import send_once
 from .models import (
     AnonymousComment,
     Classroom,
@@ -188,6 +189,44 @@ def user_toggle_status_view(request, user_id):
         message = "Acesso reativado."
     person.save(update_fields=["status", "is_active", "email_verified"])
     log_event("user_status_changed", actor=request.user, object_type="user", object_id=person.pk, result=result)
+    if result == "inactive":
+        send_once(
+            user=person,
+            kind="access_disabled",
+            target_type="user",
+            target_id=f"{person.pk}:{timezone.now().date().isoformat()}",
+            subject="Seu acesso à TRILHA foi desativado",
+            heading="Seu acesso foi desativado.",
+            detail=(
+                f"A coordenação de {school.name} desativou seu acesso à área interna. "
+                "O histórico da sua participação continua preservado."
+            ),
+            route_name="home",
+            cta_label="Conhecer a TRILHA",
+            eyebrow="ACESSO DESATIVADO",
+            footer="Se você acredita que isto foi um engano, fale com a coordenação da sua escola.",
+            allow_inactive=True,
+            require_school=False,
+            email_type="security",
+        )
+    else:
+        send_once(
+            user=person,
+            kind="access_reactivated",
+            target_type="user",
+            target_id=f"{person.pk}:{timezone.now().date().isoformat()}",
+            subject="Seu acesso à TRILHA foi reativado",
+            heading="Seu acesso voltou.",
+            detail=(
+                f"A coordenação de {school.name} reativou seu acesso. "
+                "Entre com sua senha atual; se ela não funcionar, peça uma credencial provisória."
+            ),
+            route_name="accounts:login",
+            cta_label="Entrar na TRILHA",
+            eyebrow="ACESSO REATIVADO",
+            footer="Você recebeu este aviso porque seu acesso foi reativado na TRILHA.",
+            email_type="security",
+        )
     messages.success(request, message)
     return redirect("accounts:users")
 
@@ -426,6 +465,27 @@ def cycle_wizard_view(request, period_id=None, step="dados"):
             period.is_published = True
             period.save(update_fields=["is_published"])
             log_event("evaluation_period_activated", actor=request.user, object_type="evaluation_period", object_id=period.pk)
+            teacher_ids = set(
+                period.teacher_evaluations.values_list("teaching_assignment__teacher_id", flat=True)
+            )
+            for teacher in User.objects.filter(pk__in=teacher_ids, school=school):
+                send_once(
+                    user=teacher,
+                    kind="cycle_activated",
+                    target_type="evaluation_period",
+                    target_id=period.pk,
+                    subject=f"Ciclo aberto na TRILHA: {period.name}",
+                    heading="Um ciclo de escuta foi aberto.",
+                    detail=(
+                        f"O ciclo “{period.name}” está aberto de "
+                        f"{period.starts_on.strftime('%d/%m/%Y')} a {period.ends_on.strftime('%d/%m/%Y')}. "
+                        "Acompanhe a participação e os resultados liberados na sua área."
+                    ),
+                    route_name="accounts:teacher_results",
+                    cta_label="Ver meus resultados",
+                    eyebrow="CICLO ABERTO",
+                    footer="Você recebeu este aviso porque leciona em turmas participantes deste ciclo.",
+                )
             messages.success(request, "Ciclo ativado. Ele já aparece para os alunos das turmas participantes.")
             return redirect("accounts:cycle_detail", period_id=period.pk)
         if action == "draft":

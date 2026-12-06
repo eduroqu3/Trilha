@@ -345,6 +345,45 @@ def admin_school_toggle_view(request, school_id):
         "school_status_changed", actor=admin, object_type="school", object_id=school.pk,
         result="active" if school.is_active else "inactive",
     )
+    for coordinator in User.objects.filter(school=school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE):
+        if school.is_active:
+            send_once(
+                user=coordinator,
+                kind="school_reactivated",
+                target_type="school",
+                target_id=f"{school.pk}:{timezone.now().date().isoformat()}",
+                subject=f"O acesso da escola {school.name} foi reativado na TRILHA",
+                heading="A escola voltou a operar na TRILHA.",
+                detail=(
+                    "A administração reativou o acesso da escola. Ciclos, resultados, "
+                    "devolutivas e avisos voltaram a funcionar para todos os perfis."
+                ),
+                route_name="accounts:dashboard",
+                cta_label="Abrir o painel",
+                eyebrow="ESCOLA REATIVADA",
+                footer="Você recebeu este aviso porque coordena esta escola na TRILHA.",
+                email_type="school-status",
+            )
+        else:
+            send_once(
+                user=coordinator,
+                kind="school_deactivated",
+                target_type="school",
+                target_id=f"{school.pk}:{timezone.now().date().isoformat()}",
+                subject=f"O acesso da escola {school.name} foi desativado na TRILHA",
+                heading="O acesso da escola está pausado.",
+                detail=(
+                    "A administração desativou temporariamente o acesso da escola. "
+                    "Enquanto isso, a área interna fica indisponível para todos os perfis, "
+                    "e o histórico permanece preservado."
+                ),
+                route_name="home",
+                cta_label="Conhecer a TRILHA",
+                eyebrow="ESCOLA DESATIVADA",
+                footer="Se você precisa de mais informações, responda à administração da TRILHA.",
+                require_school=False,
+                email_type="school-status",
+            )
     messages.success(request, f"{school.name} foi {'ativada' if school.is_active else 'desativada'}.")
     return redirect("accounts:admin_school_detail", school_id=school.pk)
 
@@ -367,8 +406,30 @@ def admin_school_delete_view(request, school_id):
         school.deleted_at = timezone.now()
         school.deleted_by = admin
         school.save(update_fields=["is_active", "deleted_at", "deleted_by"])
+        coordinators = list(User.objects.filter(school=school, role=User.Role.COORDINATOR).select_related("school"))
         User.objects.filter(school=school).update(status=User.Status.DISABLED, is_active=False)
         log_event("school_deleted_by_admin", actor=admin, object_type="school", object_id=school.pk)
+    for coordinator in coordinators:
+        send_once(
+            user=coordinator,
+            kind="school_removed",
+            target_type="school",
+            target_id=school.pk,
+            subject=f"A escola {school.name} foi removida da TRILHA",
+            heading="A escola foi removida da operação.",
+            detail=(
+                "A administração removeu esta escola da TRILHA e desativou os acessos. "
+                "O histórico de ciclos e respostas permanece preservado no banco, "
+                "sem exibição na área interna."
+            ),
+            route_name="home",
+            cta_label="Conhecer a TRILHA",
+            eyebrow="ESCOLA REMOVIDA",
+            footer="Este é um aviso automático sobre a operação da TRILHA.",
+            allow_inactive=True,
+            require_school=False,
+            email_type="school-status",
+        )
     messages.success(request, f"{school.name} foi removida da operação. O histórico permanece preservado no banco.")
     return redirect("accounts:admin_schools")
 
