@@ -1,7 +1,14 @@
 from django.contrib.auth.views import PasswordResetCompleteView, PasswordResetDoneView
 from django.urls import path
 
-from . import admin_views, communication_views, coordinator_views, evaluation_views, views
+from . import (
+    admin_views,
+    communication_views,
+    coordinator_views,
+    evaluation_views,
+    presentation_views,
+    views,
+)
 
 app_name = "accounts"
 
@@ -53,6 +60,12 @@ urlpatterns = [
     path("administracao/escolas/<int:school_id>/status/", admin_views.admin_school_toggle_view, name="admin_school_toggle"),
     path("administracao/escolas/<int:school_id>/excluir/", admin_views.admin_school_delete_view, name="admin_school_delete"),
     path("administracao/cadastros/", admin_views.admin_registrations_view, name="admin_registrations"),
+    path("apresentacao/", presentation_views.presentation_panel_view, name="presentation_panel"),
+    path("apresentacao/abrir/", presentation_views.presentation_open_view, name="presentation_open"),
+    path("apresentacao/encerrar/", presentation_views.presentation_close_view, name="presentation_close"),
+    path("apresentacao/novo-qr/", presentation_views.presentation_rotate_view, name="presentation_rotate"),
+    path("apresentacao/limpar/", presentation_views.presentation_cleanup_view, name="presentation_cleanup"),
+    path("apresentacao/<str:token>/", presentation_views.presentation_join_view, name="presentation_join"),
     path("demonstracao/sair/", admin_views.demo_exit_view, name="demo_exit"),
     path("gestao-escolar/", views.school_management_view, name="school_management"),
     path("gestao-escolar/turmas/criar/", views.create_classroom_view, name="classroom_create_legacy"),

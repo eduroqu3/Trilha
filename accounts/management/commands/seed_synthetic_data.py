@@ -1,15 +1,29 @@
+"""Popula a base com um cenário escolar realista para a apresentação.
+
+O comando sempre limpa as tabelas da aplicação antes de semear:
+
+* ``--reset-all --confirm-project-ref jgslsdtuzocjldwxnztw`` faz ``flush`` nas
+  tabelas geridas pelo Django (schema e migrations preservados) e repovoa o
+  cenário completo. É o caminho usado no Supabase Trilha, autorizado para a
+  apresentação.
+* Sem ``--reset-all`` o comando só roda no banco temporário de testes.
+
+O cenário inclui três escolas fictícias com nomes, turmas, disciplinas e
+ciclos plausíveis, além da escola dedicada à atividade por QR Code
+(``apresentacao-*``), com um ciclo de pergunta única.
+"""
+
+import random
 from datetime import timedelta
 from hashlib import sha256
 
 from django.contrib.admin.models import ADDITION, LogEntry
-from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
-from django.contrib.sessions.backends.db import SessionStore
-from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from accounts.cycle_config import default_selection
@@ -26,9 +40,10 @@ from accounts.models import (
     CoordinatorRating,
     EmailDelivery,
     Enrollment,
-    EvaluationQuestion,
     EvaluationParticipation,
     EvaluationPeriod,
+    EvaluationPeriodQuestion,
+    EvaluationQuestion,
     FeedbackMessage,
     FeedbackThread,
     Invitation,
@@ -39,27 +54,132 @@ from accounts.models import (
     User,
 )
 
-
-PASSWORD = "Trilha"
-SCHOOL_SLUG = "seed-trilha-sintetica"
-STUDENT_EMAILS = [f"seed-aluno-{index}@example.test" for index in range(1, 8)]
-TEACHER_EMAILS = [f"seed-docente-{index}@example.test" for index in range(1, 7)]
-COORDINATOR_EMAIL = "seed-coordenacao@example.test"
-GROUP_NAMES = [f"seed-grupo-{index}" for index in range(1, 8)]
-ADMIN_LOG_MARKER = "Registro sintético de demonstração."
+PASSWORD = "Trilha123"
+SUPERUSER_EMAIL = "eduardo.v.roque@aluno.senai.br"
 SUPABASE_PROJECT_REF = "jgslsdtuzocjldwxnztw"
 SUPABASE_DIRECT_HOST = f"db.{SUPABASE_PROJECT_REF}.supabase.co"
 SUPABASE_POOLER_HOST = "aws-1-sa-east-1.pooler.supabase.com"
 
+DEMO_SCHOOL_SLUG = "apresentacao-escola-estadual-vila-esperanca"
+DEMO_QUESTION_KEY = "apresentacao_clareza"
+DEMO_QUESTION_TEXT = "As explicações deste exemplo de aula foram claras?"
+DEMO_EMAIL_DOMAIN = "trilha.demo"
+
+SCHOOL_SPECS = (
+    {
+        "slug": "colegio-estadual-dom-pedro-ii",
+        "name": "Colégio Estadual Dom Pedro II",
+        "coordinators": [("Regina", "Albuquerque"), ("Paulo", "Siqueira")],
+        "classrooms": [
+            ("6º ano A", "2026"),
+            ("7º ano B", "2026"),
+            ("8º ano A", "2026"),
+            ("9º ano B", "2026"),
+            ("1º ano do Ensino Médio", "2026"),
+            ("2º ano do Ensino Médio", "2026"),
+        ],
+        "subjects": [
+            "Língua Portuguesa",
+            "Matemática",
+            "Ciências",
+            "História",
+            "Geografia",
+            "Língua Inglesa",
+            "Arte",
+            "Educação Física",
+        ],
+        "teachers": [
+            ("Fernanda", "Cavalcanti", "Língua Portuguesa"),
+            ("Marcos", "Andrade", "Matemática"),
+            ("Juliana", "Ferreira", "Ciências"),
+            ("Roberto", "Nascimento", "História"),
+            ("Camila", "Ribeiro", "Geografia"),
+            ("Thiago", "Barros", "Língua Inglesa"),
+            ("Patrícia", "Gonçalves", "Arte"),
+            ("André", "Figueiredo", "Educação Física"),
+        ],
+        "students_per_class": 6,
+        "closed_cycles": [
+            ("Ciclo de escuta · 1º bimestre", 300, 240),
+            ("Ciclo de escuta · 2º bimestre", 200, 140),
+            ("Ciclo de escuta · 3º bimestre", 120, 60),
+        ],
+        "open_cycle": ("Ciclo de escuta · 4º bimestre", 15, 25),
+        "response_rate": 0.85,
+    },
+    {
+        "slug": "escola-municipal-monteiro-lobato",
+        "name": "Escola Municipal Monteiro Lobato",
+        "coordinators": [("Luciana", "Teixeira")],
+        "classrooms": [("4º ano A", "2026"), ("5º ano B", "2026"), ("6º ano C", "2026")],
+        "subjects": ["Língua Portuguesa", "Matemática", "Ciências", "História", "Arte"],
+        "teachers": [
+            ("Sônia", "Machado", "Língua Portuguesa"),
+            ("Eduardo", "Pereira", "Matemática"),
+            ("Renata", "Vasconcelos", "Ciências"),
+            ("Cláudio", "Moraes", "História"),
+            ("Vanessa", "Pinto", "Arte"),
+        ],
+        "students_per_class": 6,
+        "closed_cycles": [("Ciclo de escuta · 2º trimestre", 210, 150)],
+        "open_cycle": ("Ciclo de escuta · 3º trimestre", 12, 30),
+        "response_rate": 0.8,
+    },
+    {
+        "slug": DEMO_SCHOOL_SLUG,
+        "name": "Escola Estadual Vila Esperança",
+        "coordinators": [("Helena", "Prado")],
+        "classrooms": [("9º ano A", "2026")],
+        "subjects": ["Matemática", "Língua Portuguesa"],
+        "teachers": [
+            ("Rafael", "Moretti", "Matemática"),
+            ("Beatriz", "Nogueira", "Língua Portuguesa"),
+        ],
+        "students_per_class": 8,
+        "closed_cycles": [],
+        "open_cycle": ("Aula-exemplo · escuta rápida", 1, 30),
+        "response_rate": 0.0,
+    },
+)
+
+FIRST_NAMES = (
+    "Ana", "Bruno", "Carla", "Diego", "Eduarda", "Felipe", "Gabriela", "Henrique",
+    "Isabela", "João", "Karina", "Lucas", "Mariana", "Nicolas", "Olívia", "Pedro",
+    "Queren", "Rafaela", "Samuel", "Tainá", "Uriel", "Vitória", "Wesley", "Yasmin",
+    "Alice", "Bernardo", "Clara", "Daniel", "Elisa", "Fábio", "Giovana", "Hugo",
+    "Ingrid", "Júlia", "Kaique", "Larissa", "Miguel", "Natália", "Otávio", "Priscila",
+)
+LAST_NAMES = (
+    "Almeida", "Barbosa", "Cardoso", "Duarte", "Esteves", "Fonseca", "Gomes",
+    "Henriques", "Ibrahim", "Junqueira", "Lima", "Mendes", "Nunes", "Oliveira",
+    "Pacheco", "Queiroz", "Rezende", "Santos", "Tavares", "Uchoa", "Valente",
+    "Werneck", "Xavier", "Yamamoto", "Zanetti",
+)
+COMMENTS = (
+    "As aulas práticas ajudaram muito a entender o conteúdo.",
+    "Gostaria de mais tempo para tirar dúvidas antes das provas.",
+    "As explicações no quadro ficaram mais claras neste bimestre.",
+    "Os trabalhos em grupo deixaram a matéria mais leve.",
+    "Senti falta de exemplos ligados ao nosso dia a dia.",
+    "A professora retomou o conteúdo quando a turma ficou em dúvida.",
+)
+ANNOUNCEMENTS = (
+    ("Reunião de pais e responsáveis", "A reunião do bimestre acontece na próxima quinta-feira, às 18h30, no auditório da escola. A presença de todos é importante."),
+    ("Semana de provas e recuperação", "Confira no mural o calendário das avaliações da semana. A recuperação paralela acontece às terças e quintas, no contraturno."),
+    ("Feira de ciências: inscrições abertas", "As equipes podem se inscrever até sexta-feira com a coordenação. Os projetos serão apresentados no pátio central."),
+    ("Ajustes no horário das aulas", "A partir da próxima segunda-feira, a segunda aula começa às 7h20. O horário completo está afixado em cada sala."),
+)
+RANDOM = random.Random(20261206)
+
 
 class Command(BaseCommand):
-    help = "Popula dados sintéticos; permite reset total apenas no Supabase Trilha autorizado."
+    help = "Limpa e popula um cenário escolar realista, incluindo a escola da apresentação."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--reset-all",
             action="store_true",
-            help="Apaga os dados das tabelas geridas pelo Django e repovoa o cenário sintético.",
+            help="Apaga os dados das tabelas geridas pelo Django e repovoa o cenário.",
         )
         parser.add_argument(
             "--confirm-project-ref",
@@ -74,8 +194,8 @@ class Command(BaseCommand):
             self._reset_all_and_populate()
             self.stdout.write(
                 self.style.SUCCESS(
-                    "Reset sintético concluído no Supabase Trilha. "
-                    "Schema e histórico de migrations preservados; nenhum email enviado."
+                    "Cenário de apresentação recriado no Supabase Trilha. "
+                    "Schema e migrations preservados; nenhum email enviado."
                 )
             )
             return
@@ -99,9 +219,11 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                "Seed sintético concluído no banco temporário; nenhuma mensagem foi enviada."
+                "Cenário escolar criado no banco temporário; nenhuma mensagem foi enviada."
             )
         )
+
+    # -- proteções ---------------------------------------------------------
 
     def _assert_authorized_supabase_target(self, confirmed_project_ref):
         if confirmed_project_ref != SUPABASE_PROJECT_REF:
@@ -168,286 +290,450 @@ class Command(BaseCommand):
             self._populate()
 
     def _remove_previous_seed(self):
-        # Remove somente as contas sintéticas reservadas por este comando.
-        user_ids = list(
-            User.objects.filter(
-                email__in=[COORDINATOR_EMAIL, *TEACHER_EMAILS, *STUDENT_EMAILS]
-            ).values_list("pk", flat=True)
-        )
-        session_keys = [self._session_key(user_id) for user_id in user_ids]
-        Session.objects.filter(session_key__in=session_keys).delete()
-        LogEntry.objects.filter(
-            user_id__in=user_ids, change_message=ADMIN_LOG_MARKER
-        ).delete()
-        Group.objects.filter(name__in=GROUP_NAMES).delete()
-        User.objects.filter(
-            email__in=[COORDINATOR_EMAIL, *TEACHER_EMAILS, *STUDENT_EMAILS]
-        ).delete()
-        Classroom.objects.filter(school__slug=SCHOOL_SLUG).delete()
-        Subject.objects.filter(school__slug=SCHOOL_SLUG).delete()
-        School.objects.filter(slug=SCHOOL_SLUG).delete()
+        """Remove somente o cenário reservado por este comando."""
+        slugs = [spec["slug"] for spec in SCHOOL_SPECS]
+        User.objects.filter(email=SUPERUSER_EMAIL).delete()
+        User.objects.filter(school__slug__in=slugs).delete()
+        Classroom.objects.filter(school__slug__in=slugs).delete()
+        Subject.objects.filter(school__slug__in=slugs).delete()
+        School.objects.filter(slug__in=slugs).delete()
+        Group.objects.filter(name__in=["Coordenação pedagógica", "Corpo docente"]).delete()
 
-    @staticmethod
-    def _session_key(user_id):
-        return sha256(f"trilha-seed-session-{user_id}".encode()).hexdigest()[:32]
-
-    def _new_user(self, *, email, first_name, role, school, last_name="Demo"):
-        user = User.objects.create_user(
-            email=email,
-            password=PASSWORD,
-            first_name=first_name,
-            last_name=last_name,
-            school=school,
-            role=role,
-            status=User.Status.ACTIVE,
-            email_verified=True,
-            is_active=True,
-        )
-        return user
+    # -- população ---------------------------------------------------------
 
     def _populate(self):
         today = timezone.localdate()
         now = timezone.now()
-        school = School.objects.create(name="Escola Sintética", slug=SCHOOL_SLUG)
-        coordinator = self._new_user(
-            email=COORDINATOR_EMAIL,
-            first_name="Coordenação",
-            role=User.Role.COORDINATOR,
-            school=school,
+        ensure_default_questions()
+        password_hash = make_password(PASSWORD)
+        catalog = list(EvaluationQuestion.objects.filter(is_active=True).order_by("position", "id"))
+        demo_question = self._demo_question()
+
+        admin = self._create_users(
+            [
+                {
+                    "email": SUPERUSER_EMAIL,
+                    "first_name": "Eduardo",
+                    "last_name": "Roque",
+                    "role": User.Role.ADMIN,
+                    "school": None,
+                    "is_superuser": True,
+                    "is_staff": True,
+                }
+            ],
+            password_hash,
+        )[0]
+
+        stats = {"respostas": 0, "avaliacoes": 0, "participacoes": 0}
+        for spec in SCHOOL_SPECS:
+            stats = self._populate_school(
+                spec, today, now, password_hash, catalog, demo_question, admin, stats
+            )
+
+        self._populate_support(admin, now)
+        self.stdout.write(
+            f"Escolas: {School.objects.count()}; usuários: {User.objects.count()}; "
+            f"turmas: {Classroom.objects.count()}; disciplinas: {Subject.objects.count()}; "
+            f"ciclos: {EvaluationPeriod.objects.count()}; "
+            f"avaliações: {stats['avaliacoes']}; "
+            f"participações: {stats['participacoes']}; "
+            f"respostas anônimas: {stats['respostas']}; "
+            f"comentários: {AnonymousComment.objects.count()}; "
+            f"avisos: {Announcement.objects.count()}."
         )
-        school.created_by = coordinator
+
+    def _demo_question(self):
+        question, _ = EvaluationQuestion.objects.get_or_create(
+            key=DEMO_QUESTION_KEY,
+            defaults={
+                "text": DEMO_QUESTION_TEXT,
+                "position": 99,
+                "is_general": True,
+                "is_active": False,
+            },
+        )
+        return question
+
+    def _create_users(self, rows, password_hash):
+        users = [
+            User(
+                email=row["email"],
+                password=password_hash,
+                first_name=row["first_name"],
+                last_name=row["last_name"],
+                school=row.get("school"),
+                role=row["role"],
+                status=User.Status.ACTIVE,
+                email_verified=True,
+                is_active=True,
+                is_staff=row.get("is_staff", False),
+                is_superuser=row.get("is_superuser", False),
+            )
+            for row in rows
+        ]
+        return User.objects.bulk_create(users)
+
+    def _populate_school(self, spec, today, now, password_hash, catalog, demo_question, admin, stats):
+        school = School.objects.create(
+            name=spec["name"],
+            slug=spec["slug"],
+            is_active=True,
+            approval_status=School.ApprovalStatus.APPROVED,
+            approved_at=now - timedelta(days=400),
+            approved_by=admin,
+            reminders_enabled=True,
+            reminder_offsets=[7, 3, 1],
+        )
+
+        user_rows = [
+            {
+                "email": f"coordenacao.{first.lower()}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                "first_name": first,
+                "last_name": last,
+                "role": User.Role.COORDINATOR,
+                "school": school,
+            }
+            for first, last in spec["coordinators"]
+        ]
+        user_rows += [
+            {
+                "email": f"{first.lower()}.{last.lower()}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                "first_name": first,
+                "last_name": last,
+                "role": User.Role.TEACHER,
+                "school": school,
+            }
+            for first, last, _subject in spec["teachers"]
+        ]
+        student_rows = []
+        for index in range(len(spec["classrooms"]) * spec["students_per_class"]):
+            first = FIRST_NAMES[(index * 7 + len(spec["slug"])) % len(FIRST_NAMES)]
+            last = LAST_NAMES[(index * 5 + 3) % len(LAST_NAMES)]
+            student_rows.append(
+                {
+                    "email": f"aluno.{first.lower()}.{last.lower()}{index + 1}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                    "first_name": first,
+                    "last_name": last,
+                    "role": User.Role.STUDENT,
+                    "school": school,
+                }
+            )
+        users = self._create_users(user_rows + student_rows, password_hash)
+        coordinators = users[: len(spec["coordinators"])]
+        teachers = users[len(spec["coordinators"]): len(user_rows)]
+        students = users[len(user_rows):]
+
+        school.created_by = coordinators[0]
         school.save(update_fields=["created_by"])
 
-        teachers = [
-            self._new_user(
-                email=email,
-                first_name=f"Docente {index}",
-                role=User.Role.TEACHER,
-                school=school,
-            )
-            for index, email in enumerate(TEACHER_EMAILS, start=1)
-        ]
-        students = [
-            self._new_user(
-                email=email,
-                first_name=f"Aluno {index}",
-                role=User.Role.STUDENT,
-                school=school,
-            )
-            for index, email in enumerate(STUDENT_EMAILS, start=1)
-        ]
-
-        classrooms = [
-            Classroom.objects.create(
-                school=school, name=f"Turma {index}", academic_year=str(today.year)
-            )
-            for index in range(1, 7)
-        ]
-        subjects = [
-            Subject.objects.create(school=school, name=f"Disciplina {index}")
-            for index in range(1, 7)
-        ]
-        for student in students:
-            Enrollment.objects.bulk_create(
-                [
-                    Enrollment(
-                        student=student,
-                        classroom=classroom,
-                        created_by=coordinator,
-                    )
-                    for classroom in classrooms
-                ]
-            )
-
-        assignments = [
-            TeachingAssignment.objects.create(
-                teacher=teacher,
-                classroom=classrooms[index],
-                subject=subjects[index],
-                created_by=coordinator,
-            )
-            for index, teacher in enumerate(teachers)
-        ]
-        period = EvaluationPeriod.objects.create(
-            school=school,
-            name="Ciclo sintético",
-            starts_on=today - timedelta(days=30),
-            ends_on=today + timedelta(days=30),
-            created_by=coordinator,
-        )
-        ensure_default_questions()
-        questions = list(
-            EvaluationQuestion.objects.filter(is_active=True).order_by("position", "id")
-        )
-        default_selection(period)
-
-        evaluations = []
-        for index, assignment in enumerate(assignments):
-            evaluation = TeacherEvaluation.objects.create(
-                teaching_assignment=assignment, period=period
-            )
-            evaluations.append(evaluation)
-            for student_index, student in enumerate(students[:6]):
-                EvaluationParticipation.objects.create(
-                    student=student, evaluation=evaluation
-                )
-                sheet = AnonymousAnswerSheet.objects.create(evaluation=evaluation)
-                AnonymousAnswer.objects.bulk_create(
-                    [
-                        AnonymousAnswer(
-                            sheet=sheet,
-                            question=question,
-                            score=3 + ((student_index + question_index + index) % 3),
-                        )
-                        for question_index, question in enumerate(questions)
-                    ]
-                )
-                AnonymousComment.objects.create(
-                    evaluation=evaluation,
-                    text="Aula sintética: atividade clara e acolhedora.",
-                    status=AnonymousComment.Status.APPROVED,
-                    moderated_by=coordinator,
-                    moderated_at=now,
-                )
-
-        for student in students[:6]:
-            CoordinatorEvaluationControl.objects.create(
-                student=student,
-                school=school,
-                next_available_at=now + timedelta(days=90),
-            )
-            CoordinatorRating.objects.create(
-                school=school,
-                score=3 + (student.pk % 3),
-                month=today.replace(day=1),
-            )
-
-        for index, teacher in enumerate(teachers, start=1):
-            thread = FeedbackThread.objects.create(
-                school=school,
-                coordinator=coordinator,
-                teacher=teacher,
-                title=f"Devolutiva {index}",
-            )
-            FeedbackMessage.objects.bulk_create(
-                [
-                    FeedbackMessage(
-                        thread=thread,
-                        author=coordinator,
-                        text="Registro pedagógico sintético.",
-                    ),
-                    FeedbackMessage(
-                        thread=thread,
-                        author=teacher,
-                        text="Resposta sintética recebida.",
-                    ),
-                ]
-            )
-
-        announcements = []
-        for index in range(1, 7):
-            announcement = Announcement.objects.create(
-                school=school,
-                author=coordinator,
-                title=f"Aviso {index}",
-                body="Comunicado sintético para demonstração.",
-                scope=Announcement.Scope.CLASSROOMS,
-                published_at=now,
-            )
-            announcement.classrooms.set(classrooms)
-            announcement.students.set(students)
-            announcements.append(announcement)
-        AnnouncementRead.objects.bulk_create(
+        classrooms = Classroom.objects.bulk_create(
             [
-                AnnouncementRead(announcement=announcement, student=student)
-                for announcement in announcements
-                for student in students
+                Classroom(school=school, name=name, academic_year=year)
+                for name, year in spec["classrooms"]
             ]
         )
+        subjects = Subject.objects.bulk_create(
+            [Subject(school=school, name=name) for name in spec["subjects"]]
+        )
+        subject_by_name = {subject.name: subject for subject in subjects}
+
+        enrollments = []
+        for index, student in enumerate(students):
+            classroom = classrooms[index // spec["students_per_class"]]
+            enrollments.append(
+                Enrollment(student=student, classroom=classroom, created_by=coordinators[0])
+            )
+        Enrollment.objects.bulk_create(enrollments)
+
+        assignments = []
+        for index, (first, last, subject_name) in enumerate(spec["teachers"]):
+            assignments.append(
+                TeachingAssignment(
+                    teacher=teachers[index],
+                    classroom=classrooms[index % len(classrooms)],
+                    subject=subject_by_name[subject_name],
+                    created_by=coordinators[0],
+                )
+            )
+        assignments = TeachingAssignment.objects.bulk_create(assignments)
+
+        cycles = []
+        for name, start_offset, end_offset in spec["closed_cycles"]:
+            cycles.append(
+                (name, today - timedelta(days=start_offset), today - timedelta(days=end_offset))
+            )
+        name, start_offset, end_offset = spec["open_cycle"]
+        cycles.append(
+            (name, today - timedelta(days=start_offset), today + timedelta(days=end_offset))
+        )
+        periods = EvaluationPeriod.objects.bulk_create(
+            [
+                EvaluationPeriod(
+                    school=school,
+                    name=name,
+                    starts_on=starts_on,
+                    ends_on=ends_on,
+                    is_published=True,
+                    created_by=coordinators[0],
+                )
+                for name, starts_on, ends_on in cycles
+            ]
+        )
+        for period in periods:
+            default_selection(period)
+        if school.slug == DEMO_SCHOOL_SLUG:
+            demo_period = periods[0]
+            EvaluationPeriodQuestion.objects.filter(period=demo_period).delete()
+            EvaluationPeriodQuestion.objects.create(
+                period=demo_period, question=demo_question, position=1
+            )
+
+        planned = [
+            (period, assignment) for period in periods for assignment in assignments
+        ]
+        TeacherEvaluation.objects.bulk_create(
+            [
+                TeacherEvaluation(teaching_assignment=assignment, period=period)
+                for period, assignment in planned
+            ]
+        )
+        evaluations = list(
+            TeacherEvaluation.objects.filter(period__school=school).select_related(
+                "period", "teaching_assignment"
+            )
+        )
+        evaluation_by_pair = {
+            (evaluation.period_id, evaluation.teaching_assignment_id): evaluation
+            for evaluation in evaluations
+        }
+        stats["avaliacoes"] += len(evaluations)
+
+        enrollments_by_classroom = {}
+        for enrollment in Enrollment.objects.filter(classroom__school=school):
+            enrollments_by_classroom.setdefault(enrollment.classroom_id, []).append(
+                enrollment.student_id
+            )
+
+        participations = []
+        sheets = []
+        sheet_meta = []
+        demo_scores = {0: [4, 5, 4, 3, 4, 5], 1: [4, 5, 4]}
+        for period, assignment in planned:
+            evaluation = evaluation_by_pair[(period.pk, assignment.pk)]
+            classmates = enrollments_by_classroom.get(assignment.classroom_id, [])
+            if school.slug == DEMO_SCHOOL_SLUG:
+                position = assignments.index(assignment)
+                answering = classmates[: len(demo_scores.get(position, []))]
+            elif evaluation.period.is_open:
+                answering = classmates[: max(1, round(len(classmates) * spec["response_rate"]))]
+            else:
+                answering = classmates
+            for student_id in answering:
+                participations.append(
+                    EvaluationParticipation(student_id=student_id, evaluation=evaluation)
+                )
+                sheets.append(AnonymousAnswerSheet(evaluation=evaluation))
+                sheet_meta.append((period, assignment))
+        EvaluationParticipation.objects.bulk_create(participations, ignore_conflicts=True)
+        sheets = AnonymousAnswerSheet.objects.bulk_create(sheets)
+        stats["participacoes"] += len(participations)
+
+        answers = []
+        demo_index = {}
+        for sheet, (period, assignment) in zip(sheets, sheet_meta):
+            if school.slug == DEMO_SCHOOL_SLUG:
+                position = assignments.index(assignment)
+                index = demo_index.get(position, 0)
+                demo_index[position] = index + 1
+                answers.append(
+                    AnonymousAnswer(
+                        sheet=sheet,
+                        question=demo_question,
+                        score=demo_scores[position][index],
+                    )
+                )
+                continue
+            for question in catalog:
+                answers.append(
+                    AnonymousAnswer(
+                        sheet=sheet,
+                        question=question,
+                        score=RANDOM.choices([1, 2, 3, 4, 5], weights=[2, 6, 16, 44, 32])[0],
+                    )
+                )
+        AnonymousAnswer.objects.bulk_create(answers)
+        stats["respostas"] += len(answers)
+
+        comments = []
+        for evaluation in evaluations:
+            for index in range(2):
+                comments.append(
+                    AnonymousComment(
+                        evaluation=evaluation,
+                        text=COMMENTS[(evaluation.pk + index) % len(COMMENTS)],
+                        status=(
+                            AnonymousComment.Status.APPROVED
+                            if index == 0
+                            else AnonymousComment.Status.PENDING
+                        ),
+                        moderated_by=coordinators[0] if index == 0 else None,
+                        moderated_at=now if index == 0 else None,
+                    )
+                )
+        AnonymousComment.objects.bulk_create(comments)
+
+        ratings = []
+        controls = []
+        for month_offset in range(4):
+            month = (today.replace(day=1) - timedelta(days=30 * month_offset)).replace(day=1)
+            for student in students[: max(5, len(students) // 4)]:
+                ratings.append(
+                    CoordinatorRating(
+                        school=school,
+                        score=RANDOM.choices([1, 2, 3, 4, 5], weights=[1, 4, 16, 46, 33])[0],
+                        month=month,
+                    )
+                )
+        CoordinatorRating.objects.bulk_create(ratings)
+        for student in students:
+            controls.append(
+                CoordinatorEvaluationControl(
+                    student=student,
+                    school=school,
+                    next_available_at=now + timedelta(days=90),
+                )
+            )
+        CoordinatorEvaluationControl.objects.bulk_create(controls)
+
+        threads = FeedbackThread.objects.bulk_create(
+            [
+                FeedbackThread(
+                    school=school,
+                    coordinator=coordinators[index % len(coordinators)],
+                    teacher=teacher,
+                    title=f"Devolutiva do ciclo · {teacher.get_full_name()}",
+                )
+                for index, teacher in enumerate(teachers)
+            ]
+        )
+        messages = []
+        for thread, teacher in zip(threads, teachers):
+            messages.append(
+                FeedbackMessage(
+                    thread=thread,
+                    author=thread.coordinator,
+                    text=(
+                        "Olá! Compartilho os sinais agregados do ciclo: a turma destacou "
+                        "clareza nas explicações e pediu mais tempo para dúvidas. "
+                        "Vamos conversar sobre um ajuste na retomada dos conteúdos?"
+                    ),
+                )
+            )
+            messages.append(
+                FeedbackMessage(
+                    thread=thread,
+                    author=teacher,
+                    text=(
+                        "Obrigado pela leitura. Vou reservar os últimos dez minutos de cada "
+                        "aula para dúvidas e trazer o plano de retomada na próxima reunião."
+                    ),
+                )
+            )
+        FeedbackMessage.objects.bulk_create(messages)
+
+        announcements = []
+        for index, (title, body) in enumerate(ANNOUNCEMENTS[: 3 if school.slug != DEMO_SCHOOL_SLUG else 1]):
+            announcements.append(
+                Announcement(
+                    school=school,
+                    author=coordinators[index % len(coordinators)],
+                    title=title,
+                    body=body,
+                    scope=Announcement.Scope.CLASSROOMS if index % 2 else Announcement.Scope.ALL,
+                    published_at=now - timedelta(days=index * 3),
+                )
+            )
+        announcements = Announcement.objects.bulk_create(announcements)
+        for announcement in announcements:
+            announcement.classrooms.set(classrooms)
+        reads = [
+            AnnouncementRead(announcement=announcement, student=student)
+            for announcement in announcements
+            for student in students[: max(1, len(students) // 2)]
+        ]
+        AnnouncementRead.objects.bulk_create(reads, ignore_conflicts=True)
 
         EmailDelivery.objects.bulk_create(
             [
                 EmailDelivery(
-                    user=student,
-                    kind="demo",
-                    target_type="aviso",
-                    target_id=str(index),
-                    sent_at=now,
+                    user=teacher,
+                    kind="evaluation_opened",
+                    target_type="evaluation_period",
+                    target_id=str(periods[-1].pk),
+                    sent_at=now - timedelta(days=3),
                     status=EmailDelivery.Status.SENT,
-                    last_attempt_at=now,
+                    last_attempt_at=now - timedelta(days=3),
                 )
-                for index, student in enumerate(students, start=1)
+                for teacher in teachers
             ]
         )
         Invitation.objects.bulk_create(
             [
                 Invitation(
-                    email=f"convite-{index}@example.test",
+                    email=f"convite.docente{index + 1}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
                     school=school,
-                    role=User.Role.STUDENT,
-                    classroom=classrooms[index - 1],
-                    invited_by=coordinator,
-                    token_hash=sha256(f"seed-trilha-{index}".encode()).hexdigest(),
-                    expires_at=now + timedelta(days=30),
+                    role=User.Role.TEACHER,
+                    invited_by=coordinators[0],
+                    token_hash=sha256(f"convite-{school.pk}-{index}".encode()).hexdigest(),
+                    expires_at=now + timedelta(days=5),
                 )
-                for index in range(1, 7)
+                for index in range(2)
             ]
         )
         AuditLog.objects.bulk_create(
             [
                 AuditLog(
-                    actor=coordinator,
-                    action="seed_demo",
-                    object_type="registro_sintetico",
-                    object_id=str(index),
+                    actor=coordinators[0],
+                    action="evaluation_period_created",
+                    object_type="evaluation_period",
+                    object_id=str(period.pk),
                 )
-                for index in range(1, 7)
+                for period in periods
             ]
         )
-        self._populate_django_support(coordinator, students, school, now)
+        return stats
 
-        released_evaluations = sum(
-            evaluation.answer_sheets.count() >= 6 for evaluation in evaluations
-        )
-        self.stdout.write(
-            f"Escola: 1; usuários: 14; turmas/matrículas: 6/42; "
-            f"avaliações liberáveis: {released_evaluations}; "
-            f"respostas anônimas: {AnonymousAnswer.objects.count()}; "
-            f"avisos/leitura: {Announcement.objects.count()}/"
-            f"{AnnouncementRead.objects.count()}."
-        )
-
-    def _populate_django_support(self, coordinator, students, school, now):
+    def _populate_support(self, admin, now):
+        """Grupos, permissões e registro administrativo de apoio."""
         permissions = list(
-            Permission.objects.filter(content_type__app_label="accounts")
-            .order_by("id")[:7]
+            Permission.objects.filter(content_type__app_label="accounts").order_by("id")[:6]
         )
-        if len(permissions) < 7:
+        if len(permissions) < 6:
             raise CommandError("As permissões padrão do Django ainda não foram criadas.")
 
-        content_type = ContentType.objects.get_for_model(School)
-        for index, (student, permission) in enumerate(
-            zip(students, permissions), start=1
-        ):
-            group = Group.objects.create(name=GROUP_NAMES[index - 1])
-            group.permissions.add(permission)
-            student.groups.add(group)
-            student.user_permissions.add(permission)
+        coordination_group = Group.objects.create(name="Coordenação pedagógica")
+        coordination_group.permissions.add(*permissions)
+        teaching_group = Group.objects.create(name="Corpo docente")
+        teaching_group.permissions.add(*permissions[:2])
 
-            session = SessionStore()
-            session[SESSION_KEY] = str(student.pk)
-            session[BACKEND_SESSION_KEY] = "django.contrib.auth.backends.ModelBackend"
-            session[HASH_SESSION_KEY] = student.get_session_auth_hash()
-            Session.objects.create(
-                session_key=self._session_key(student.pk),
-                session_data=session.encode(dict(session.items())),
-                expire_date=now + timedelta(days=14),
-            )
-            LogEntry.objects.create(
-                user=coordinator,
-                content_type=content_type,
-                object_id=str(school.pk),
-                object_repr=f"Escola Sintética {index}",
-                action_flag=ADDITION,
-                change_message=ADMIN_LOG_MARKER,
-            )
+        coordinators = User.objects.filter(role=User.Role.COORDINATOR)
+        teachers = User.objects.filter(role=User.Role.TEACHER)
+        for coordinator in coordinators:
+            coordinator.groups.add(coordination_group)
+        for teacher in teachers:
+            teacher.groups.add(teaching_group)
+
+        content_type = ContentType.objects.get_for_model(School)
+        LogEntry.objects.bulk_create(
+            [
+                LogEntry(
+                    user=admin,
+                    content_type=content_type,
+                    object_id=str(school.pk),
+                    object_repr=school.name,
+                    action_flag=ADDITION,
+                    change_message="Aprovação de cadastro da escola na TRILHA.",
+                )
+                for school in School.objects.all()
+            ]
+        )

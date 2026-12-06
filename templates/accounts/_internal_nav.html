@@ -38,6 +38,12 @@
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.5 4.5h13l2.5 8.5v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4l2.5-8.5Z"/></svg></span>
           <span>Cadastros</span>
         </a></li>
+        {% if request.user.is_superuser %}
+        <li><a href="{% url 'accounts:presentation_panel' %}"{% if current == 'presentation_panel' or current == 'presentation_join' %} class="is-current" aria-current="page"{% endif %}>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg></span>
+          <span>Apresentação</span>
+        </a></li>
+        {% endif %}
       </ul>
     </div>
 

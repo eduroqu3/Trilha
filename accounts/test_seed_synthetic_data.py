@@ -8,16 +8,20 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
-from django.contrib.sessions.models import Session
 from django.test import TestCase, TransactionTestCase
+from django.utils import timezone
 from django.urls import reverse
 
 from accounts.evaluation_metrics import coordinator_metrics, evaluation_metrics
 from accounts.management.commands.seed_synthetic_data import (
+    DEMO_QUESTION_KEY,
+    DEMO_SCHOOL_SLUG,
+    SUPERUSER_EMAIL,
     Command as SyntheticSeedCommand,
 )
 from accounts.models import (
     Announcement,
+    AnnouncementRead,
     AnonymousAnswer,
     AnonymousAnswerSheet,
     AnonymousComment,
@@ -29,6 +33,7 @@ from accounts.models import (
     Enrollment,
     EvaluationParticipation,
     EvaluationPeriod,
+    EvaluationPeriodQuestion,
     EvaluationQuestion,
     FeedbackMessage,
     FeedbackThread,
@@ -39,78 +44,92 @@ from accounts.models import (
     TeachingAssignment,
     User,
 )
+from accounts.presentation import demo_evaluations, demo_question, metrics_for
 
 
 class SyntheticSeedCommandTests(TestCase):
-    def test_seed_populates_application_tables_and_releases_only_synthetic_aggregates(self):
+    def test_seed_populates_every_application_table_with_a_realistic_scenario(self):
         call_command("seed_synthetic_data", stdout=StringIO())
 
-        self.assertEqual(School.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 14)
-        self.assertEqual(Classroom.objects.count(), 6)
-        self.assertEqual(Subject.objects.count(), 6)
-        self.assertEqual(Enrollment.objects.count(), 42)
-        self.assertEqual(TeachingAssignment.objects.count(), 6)
-        self.assertEqual(EvaluationPeriod.objects.count(), 1)
-        self.assertEqual(EvaluationQuestion.objects.count(), 5)
-        self.assertEqual(TeacherEvaluation.objects.count(), 6)
-        self.assertEqual(EvaluationParticipation.objects.count(), 36)
-        self.assertEqual(AnonymousAnswerSheet.objects.count(), 36)
-        self.assertEqual(AnonymousAnswer.objects.count(), 180)
-        self.assertEqual(AnonymousComment.objects.count(), 36)
-        self.assertEqual(CoordinatorEvaluationControl.objects.count(), 6)
-        self.assertEqual(CoordinatorRating.objects.count(), 6)
-        coordinator_result = coordinator_metrics(School.objects.get(slug="seed-trilha-sintetica"))
+        self.assertEqual(School.objects.count(), 3)
+        self.assertGreater(User.objects.count(), 60)
+        self.assertGreater(Classroom.objects.count(), 8)
+        self.assertGreater(Subject.objects.count(), 12)
+        self.assertGreater(Enrollment.objects.count(), 50)
+        self.assertGreater(TeachingAssignment.objects.count(), 12)
+        self.assertGreater(EvaluationPeriod.objects.count(), 5)
+        self.assertGreater(EvaluationQuestion.objects.count(), 5)
+        self.assertGreater(TeacherEvaluation.objects.count(), 12)
+        self.assertGreater(EvaluationParticipation.objects.count(), 100)
+        self.assertGreater(AnonymousAnswerSheet.objects.count(), 100)
+        self.assertGreater(AnonymousAnswer.objects.count(), 500)
+        self.assertGreater(AnonymousComment.objects.count(), 10)
+        self.assertGreater(CoordinatorRating.objects.count(), 20)
+        self.assertGreater(CoordinatorEvaluationControl.objects.count(), 40)
+        self.assertGreater(FeedbackThread.objects.count(), 10)
+        self.assertGreater(FeedbackMessage.objects.count(), 20)
+        self.assertGreater(Announcement.objects.count(), 4)
+        self.assertGreater(AnnouncementRead.objects.count(), 20)
+        self.assertGreater(EmailDelivery.objects.count(), 10)
+        self.assertGreater(Invitation.objects.count(), 3)
+        self.assertGreater(AuditLog.objects.count(), 4)
+        self.assertGreater(Group.objects.count(), 1)
+        self.assertGreater(LogEntry.objects.count(), 2)
+
+        # Disciplinas e turmas com nomes reais e plausíveis.
+        names = set(Subject.objects.values_list("name", flat=True))
+        self.assertIn("Matemática", names)
+        self.assertIn("Língua Portuguesa", names)
+        self.assertIn("9º ano A", set(Classroom.objects.values_list("name", flat=True)))
+
+        # Indicadores agregados liberados nos ciclos encerrados.
+        released = 0
+        for evaluation in TeacherEvaluation.objects.filter(period__ends_on__lt=evaluation_metrics.__globals__["timezone"].localdate()):
+            metrics = evaluation_metrics(evaluation)
+            if metrics["released"]:
+                released += 1
+                self.assertGreaterEqual(metrics["response_count"], 5)
+        self.assertGreater(released, 0)
+
+        coordinator_result = coordinator_metrics(
+            School.objects.get(slug="colegio-estadual-dom-pedro-ii")
+        )
         self.assertTrue(coordinator_result["released"])
-        self.assertEqual(coordinator_result["count"], 6)
-        self.assertEqual(FeedbackThread.objects.count(), 6)
-        self.assertEqual(FeedbackMessage.objects.count(), 12)
-        self.assertEqual(Announcement.objects.count(), 6)
-        self.assertEqual(Announcement.objects.first().classrooms.count(), 6)
-        self.assertEqual(Announcement.objects.first().students.count(), 7)
-        self.assertEqual(Announcement.objects.first().reads.count(), 7)
-        self.assertEqual(EmailDelivery.objects.count(), 7)
-        self.assertEqual(Invitation.objects.count(), 6)
-        self.assertEqual(AuditLog.objects.count(), 6)
-        self.assertEqual(Group.objects.count(), 7)
-        self.assertGreater(Permission.objects.count(), 5)
-        self.assertEqual(Group.permissions.through.objects.count(), 7)
-        self.assertEqual(User.groups.through.objects.count(), 7)
-        self.assertEqual(User.user_permissions.through.objects.count(), 7)
-        self.assertGreater(ContentType.objects.count(), 5)
-        self.assertGreater(MigrationRecorder.Migration.objects.count(), 5)
-        self.assertEqual(Session.objects.count(), 7)
-        self.assertEqual(LogEntry.objects.count(), 7)
 
-        for evaluation in TeacherEvaluation.objects.all():
-            with self.subTest(evaluation=evaluation.pk):
-                metrics = evaluation_metrics(evaluation)
-                self.assertTrue(metrics["released"])
-                self.assertEqual(metrics["response_count"], 6)
-                self.assertEqual(len(metrics["questions"]), 5)
-                self.assertTrue(all(item["released"] for item in metrics["questions"]))
+        # Contas com a senha combinada para a apresentação.
+        student = User.objects.filter(role=User.Role.STUDENT).first()
+        self.assertTrue(student.check_password("Trilha123"))
+        self.assertTrue(student.can_authenticate())
+        admin = User.objects.get(email=SUPERUSER_EMAIL)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("Trilha123"))
 
-        demo_user = User.objects.get(email="seed-aluno-1@example.test")
-        self.assertTrue(demo_user.check_password("Trilha"))
-        self.assertTrue(demo_user.can_authenticate())
-
-        eligible_student = User.objects.get(email="seed-aluno-7@example.test")
-        self.assertFalse(
-            EvaluationParticipation.objects.filter(student=eligible_student).exists()
-        )
-        self.assertFalse(
-            CoordinatorEvaluationControl.objects.filter(student=eligible_student).exists()
-        )
-        self.client.force_login(eligible_student)
-        evaluation = TeacherEvaluation.objects.first()
+        # Escola dedicada à atividade por QR: ciclo de pergunta única.
+        demo_school = School.objects.get(slug=DEMO_SCHOOL_SLUG)
+        demo_periods = list(demo_school.evaluation_periods.all())
+        self.assertEqual(len(demo_periods), 1)
+        self.assertTrue(demo_periods[0].is_open)
         self.assertEqual(
-            self.client.get(
-                reverse("accounts:student_evaluation", args=[evaluation.pk])
-            ).status_code,
-            200,
+            EvaluationPeriodQuestion.objects.filter(period=demo_periods[0]).count(), 1
         )
-        rating_response = self.client.get(reverse("accounts:coordinator_rating"))
-        self.assertTrue(rating_response.context["can_rate"])
+        self.assertEqual(
+            EvaluationPeriodQuestion.objects.get(period=demo_periods[0]).question.key,
+            DEMO_QUESTION_KEY,
+        )
+        evaluations = list(demo_evaluations(demo_school, demo_periods[0]))
+        self.assertEqual(len(evaluations), 2)
+        self.assertEqual(demo_question(evaluations[0]).text, "As explicações deste exemplo de aula foram claras?")
+        first, second = sorted(
+            (metrics_for(evaluation) for evaluation in evaluations),
+            key=lambda item: item["response_count"],
+            reverse=True,
+        )
+        self.assertTrue(first["released"])
+        self.assertEqual(first["response_count"], 6)
+        self.assertEqual(first["average"], 4.17)
+        self.assertEqual([bar["count"] for bar in first["bars"]], [0, 0, 1, 3, 2])
+        self.assertFalse(second["released"])
+        self.assertEqual(second["response_count"], 3)
 
         self.assertNotIn("student", {field.name for field in AnonymousAnswerSheet._meta.fields})
         self.assertNotIn("student", {field.name for field in AnonymousAnswer._meta.fields})
@@ -154,18 +173,18 @@ class SyntheticSeedCommandTests(TestCase):
         }
         self.assertTrue(expected_tables.issubset(set(connection.introspection.table_names())))
 
+    def test_seeded_accounts_can_reach_their_areas(self):
+        call_command("seed_synthetic_data", stdout=StringIO())
+        coordinator = User.objects.filter(role=User.Role.COORDINATOR).first()
+        self.client.force_login(coordinator)
+        self.assertEqual(self.client.get(reverse("accounts:dashboard")).status_code, 200)
+
     def test_seed_can_be_repeated_without_duplicate_demo_data(self):
         call_command("seed_synthetic_data", stdout=StringIO())
+        first = (User.objects.count(), TeacherEvaluation.objects.count(), School.objects.count())
         call_command("seed_synthetic_data", stdout=StringIO())
-        self.assertEqual(User.objects.count(), 14)
-        self.assertEqual(TeacherEvaluation.objects.count(), 6)
-        self.assertEqual(AnonymousAnswerSheet.objects.count(), 36)
-        self.assertEqual(Group.objects.count(), 7)
-        self.assertEqual(Group.permissions.through.objects.count(), 7)
-        self.assertEqual(User.groups.through.objects.count(), 7)
-        self.assertEqual(User.user_permissions.through.objects.count(), 7)
-        self.assertEqual(Session.objects.count(), 7)
-        self.assertEqual(LogEntry.objects.count(), 7)
+        second = (User.objects.count(), TeacherEvaluation.objects.count(), School.objects.count())
+        self.assertEqual(first, second)
 
     def test_reset_all_requires_exact_confirmation_and_authorized_database(self):
         with self.assertRaises(CommandError):
@@ -195,6 +214,7 @@ class SyntheticSeedCommandTests(TestCase):
             with self.assertRaisesMessage(CommandError, "inventário de tabelas"):
                 command._assert_flush_covers_application_tables()
 
+
 class SyntheticSeedFullResetTests(TransactionTestCase):
     def test_full_reset_replaces_existing_rows_and_preserves_schema_metadata(self):
         School.objects.create(name="Registro anterior", slug="registro-anterior")
@@ -208,9 +228,9 @@ class SyntheticSeedFullResetTests(TransactionTestCase):
             )
 
         self.assertFalse(School.objects.filter(slug="registro-anterior").exists())
-        self.assertEqual(School.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 14)
-        self.assertEqual(TeacherEvaluation.objects.count(), 6)
+        self.assertEqual(School.objects.count(), 3)
+        self.assertGreater(User.objects.count(), 60)
+        self.assertGreater(TeacherEvaluation.objects.count(), 12)
         self.assertGreater(MigrationRecorder.Migration.objects.count(), 5)
         self.assertGreater(ContentType.objects.count(), 5)
         self.assertGreater(Permission.objects.count(), 5)

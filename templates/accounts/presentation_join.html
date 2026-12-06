@@ -1,0 +1,76 @@
+{% extends "accounts/auth_base.html" %}
+{% load static %}
+{% block title %}Atividade de apresentação — TRILHA{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/apresentacao.css' %}?v=1"><meta name="robots" content="noindex">{% endblock %}
+{% block eyebrow %}ATIVIDADE DE APRESENTAÇÃO{% endblock %}
+{% block heading %}{% if closed %}Atividade encerrada{% elif answered %}Resposta registrada{% else %}Uma escala rápida, sem cadastro{% endif %}{% endblock %}
+{% block intro %}{% if closed %}Esta sessão não recebe mais respostas.{% elif answered %}Obrigado por participar.{% else %}Leia o aviso e marque uma única nota de 1 a 5.{% endif %}{% endblock %}
+{% block card %}
+{% if closed %}
+  <div class="apresentacao-aviso" role="status">
+    <p class="result-kicker">SESSÃO INDISPONÍVEL</p>
+    <h2>Obrigado por chegar até aqui</h2>
+    <p>{{ reason }}</p>
+    <p class="inline-note">Nenhum dado pessoal foi solicitado nesta atividade.</p>
+  </div>
+{% elif answered %}
+  <div class="apresentacao-confirmacao" role="status">
+    <p class="result-kicker">PARTICIPAÇÃO CONCLUÍDA</p>
+    <h2>Obrigado por participar.</h2>
+    <p>Sua resposta foi registrada em um conjunto anônimo. Ela não fica associada ao seu nome, ao seu aparelho ou a qualquer dado pessoal, e você não pode responder novamente neste navegador.</p>
+  </div>
+
+  {% if metrics.released %}
+    <section class="apresentacao-resultado" aria-labelledby="apresentacao-resultado-titulo">
+      <h3 id="apresentacao-resultado-titulo">Resultado do grupo</h3>
+      <p class="apresentacao-media"><strong>{{ metrics.average }}</strong><span>média geral em {{ metrics.response_count }} respostas</span></p>
+      <h4 class="apresentacao-subtitulo" id="apresentacao-grafico">Quantidade de respostas por opção</h4>
+      <div class="apresentacao-bars" role="img" aria-labelledby="apresentacao-grafico" aria-describedby="apresentacao-tabela">
+        {% for bar in metrics.bars %}
+          <div class="apresentacao-bar-row">
+            <span class="apresentacao-bar-label">Nota {{ bar.score }}</span>
+            <span class="apresentacao-bar-track"><span class="apresentacao-bar-fill" style="width:{{ bar.height }}%"></span></span>
+            <span class="apresentacao-bar-value">{{ bar.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <table class="apresentacao-tabela" id="apresentacao-tabela">
+        <caption>Respostas por opção da escala</caption>
+        <thead><tr><th scope="col">Opção</th><th scope="col">Respostas</th><th scope="col">Participação</th></tr></thead>
+        <tbody>
+          {% for bar in metrics.bars %}
+            <tr><th scope="row">{{ bar.score }}</th><td>{{ bar.count }}</td><td>{{ bar.share }}%</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% else %}
+    <p class="threshold-note">O resultado do grupo aparece quando houver pelo menos {{ minimum }} respostas. Obrigado por ajudar a chegar lá.</p>
+  {% endif %}
+{% else %}
+  <div class="apresentacao-aviso" role="note" aria-labelledby="apresentacao-aviso-titulo">
+    <p class="result-kicker">AVISO CURTO</p>
+    <h2 id="apresentacao-aviso-titulo">Atividade demonstrativa</h2>
+    <p>A escola, o ciclo e o vínculo desta atividade são fictícios. Não informe nome, email, telefone ou qualquer dado pessoal: não existe campo para isso.</p>
+    <p>Sua participação é registrada separadamente do conteúdo da resposta. A equipe vê apenas a média e a quantidade de respostas por nota, e somente a partir de cinco respostas. As contas temporárias são pseudônimas e podem ser removidas ao fim da apresentação.</p>
+  </div>
+
+  <form method="post" class="auth-form apresentacao-formulario" novalidate>
+    {% csrf_token %}
+    <fieldset class="evaluation-field apresentacao-fieldset">
+      <legend>{{ question.text }}</legend>
+      {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+      <div class="apresentacao-escala">
+        {% for option in scale_options %}
+          <label class="apresentacao-escala-opcao">
+            <input type="radio" name="score" value="{{ option.value }}" required{% if request.POST.score == option.value|stringformat:"s" %} checked{% endif %}>
+            <span><strong>{{ option.value }}</strong><small>{{ option.label }}</small></span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="form-help">1 = discordo totalmente · 5 = concordo totalmente. Não há comentário nesta atividade.</p>
+    </fieldset>
+    <button class="button button-primary" type="submit">Enviar resposta</button>
+  </form>
+{% endif %}
+{% endblock %}
