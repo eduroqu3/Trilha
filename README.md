@@ -75,16 +75,14 @@ O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou t
 
 A documentação técnica detalhada — arquitetura, modelo de dados, operação e qualidade — fica no [Notion da equipe](https://app.notion.com/p/42c9a6467cfc81e88199f469377875d8), para não misturar o material de uso com o material de manutenção.
 
-## Modelo de dados
 
-O [DER da versão básica](docs/DER_VersaoBasica.jpg) apresenta as entidades centrais da escuta; o [DER da versão completa](docs/DER_VersaoCompleta.png) detalha as áreas de escola, avaliação, comunicação e a infraestrutura do Django. As duas versões foram conferidas com o banco em uso e estão disponíveis também no quadro do Miro da equipe.
 
-## Estado atual (06/12/2026)
+## Estado atual
 
 - Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados e exportações implementados.
 - Interface interna em creme, branco, verde profundo e dourado, com listas pesquisáveis, foco visível e navegação por teclado.
 - Banco PostgreSQL no Supabase, com RLS habilitado e acesso apenas pelo backend.
-- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/EMAILS.md)).
+- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
 - 86 testes automatizados aprovados e verificação de configuração sem apontamentos.
 - Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
 
@@ -98,8 +96,7 @@ config/       configurações, URLs, WSGI e páginas de erro
 templates/    landing, autenticação, área interna e emails
 static/       CSS, JavaScript, imagens e fonte Tailwind
 scripts/      captura e auditoria visual com Playwright
-capturas/     histórico visual e material do Miro (não é fonte de código)
-docs/         guias de uso, DERs e material de planejamento
+docs/         guias de uso
 ```
 
 ## Dados de demonstração
