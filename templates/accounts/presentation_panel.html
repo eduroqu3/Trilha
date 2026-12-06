@@ -1,7 +1,7 @@
 {% extends "accounts/internal_base.html" %}
 {% load static %}
 {% block title %}Atividade de apresentação — TRILHA{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/apresentacao.css' %}?v=2"><script src="{% static 'js/apresentacao.js' %}?v=1" defer></script>{% if live %}<meta http-equiv="refresh" content="8">{% endif %}<meta name="robots" content="noindex">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/apresentacao.css' %}?v=3"><script src="{% static 'js/apresentacao.js' %}?v=2" defer></script>{% if live %}<meta http-equiv="refresh" content="8">{% endif %}<meta name="robots" content="noindex">{% endblock %}
 {% block eyebrow %}ATIVIDADE DE APRESENTAÇÃO{% endblock %}
 {% block heading %}Sessão por QR Code{% endblock %}
 {% block intro %}Uma pergunta rápida para o público; os resultados do grupo são apresentados a partir de cinco respostas.{% endblock %}
@@ -74,7 +74,7 @@
 <section class="panel-card apresentacao-card" aria-labelledby="apresentacao-metricas">
   <div class="card-head">
     <div class="card-head-copy">
-      <p class="result-kicker">RESULTADO DO GRUPO</p>
+      <p class="result-kicker">RESULTADO DO CICLO</p>
       <h2 id="apresentacao-metricas">{% if question %}{{ question.text }}{% else %}Pergunta{% endif %}</h2>
       <p class="card-sub">Média geral e quantidade de respostas por opção. Resultados a partir de {{ minimum }} respostas.</p>
     </div>
@@ -89,7 +89,7 @@
 
   {% if metrics.released %}
     <div class="dimension-card apresentacao-resultado">
-      <div class="dimension-head"><h3>Média geral do grupo</h3><strong>{{ metrics.average }}</strong></div>
+      <div class="dimension-head"><h3>Média geral do ciclo</h3><strong>{{ metrics.average }}</strong></div>
       <div class="dimension-track"><span style="width:{% widthratio metrics.average 5 100 %}%"></span></div>
       <p class="chart-caption">{{ metrics.response_count }} respostas válidas · limite de {{ limit }} participantes</p>
 
@@ -130,7 +130,7 @@
   </div>
 
   {% if schools %}
-    <form method="get" class="apresentacao-seletor">
+    <form method="get" class="apresentacao-seletor" data-auto-submit>
       <div class="form-field">
         <label for="apresentacao-escola">Escola</label>
         <select name="escola" id="apresentacao-escola">
@@ -143,7 +143,6 @@
           {% for period in periods %}<option value="{{ period.pk }}"{% if selected_period.pk == period.pk %} selected{% endif %}>{{ period.name }} ({{ period.starts_on|date:"d/m/Y" }} a {{ period.ends_on|date:"d/m/Y" }})</option>{% empty %}<option value="">Nenhum ciclo publicado</option>{% endfor %}
         </select>
       </div>
-      <button class="button button-secondary" type="submit">Carregar vínculos</button>
     </form>
 
     {% if evaluations %}
@@ -157,7 +156,7 @@
             {% for evaluation in evaluations %}
               <label class="apresentacao-opcao">
                 <input type="radio" name="vinculo" value="{{ evaluation.pk }}"{% if forloop.first %} checked{% endif %} required>
-                <span><strong>Turma: {{ evaluation.teaching_assignment.classroom.name }} · Disciplina: {{ evaluation.teaching_assignment.subject.name }}</strong><small>Professor: {{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</small></span>
+                <span><strong>{{ evaluation.teaching_assignment.classroom.name }} · {{ evaluation.teaching_assignment.subject.name }}</strong><small>{{ evaluation.teaching_assignment.teacher.get_full_name|default:evaluation.teaching_assignment.teacher.email }}</small></span>
               </label>
             {% endfor %}
           </div>

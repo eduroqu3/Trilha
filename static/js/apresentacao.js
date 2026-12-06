@@ -1,4 +1,8 @@
 (() => {
+  document.querySelectorAll("[data-auto-submit] select").forEach((select) => {
+    select.addEventListener("change", () => select.form?.requestSubmit());
+  });
+
   const openButton = document.querySelector("[data-qr-open]");
   const dialog = document.querySelector("[data-qr-dialog]");
   if (!openButton || !dialog || typeof dialog.showModal !== "function") return;

@@ -410,4 +410,9 @@ def qr_svg(url):
     import segno
 
     qr = segno.make(url, error="m")
-    return qr.svg_inline(scale=10, border=4, dark="#000000", light="#ffffff")
+    scale, border = 10, 4
+    width, height = qr.symbol_size(scale=scale, border=border)
+    svg = qr.svg_inline(scale=scale, border=border, dark="#000000", light="#ffffff")
+    return svg.replace(
+        "<svg ", f'<svg viewBox="0 0 {width} {height}" ', 1
+    )

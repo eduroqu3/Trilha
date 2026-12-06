@@ -25,7 +25,7 @@
   overflow: clip;
   background:
     radial-gradient(circle at 2% 0%, rgba(220, 232, 212, .9), transparent 34%),
-    radial-gradient(circle at 100% 100%, rgba(230, 164, 71, .16), transparent 30%),
+    radial-gradient(circle at 100% 100%, rgba(201, 154, 62, .16), transparent 30%),
     linear-gradient(180deg, #fbf8f1 0%, var(--cream) 62%, #f4eee2 100%);
 }
 .auth-shell::before {
@@ -156,7 +156,7 @@
   bottom: 8%;
   width: clamp(64px, 7vw, 98px);
   aspect-ratio: 1;
-  border: 1px dashed rgba(230, 164, 71, .45);
+  border: 1px dashed rgba(201, 154, 62, .45);
   border-radius: 50%;
 }
 .decor-dot {
@@ -166,7 +166,7 @@
   height: 9px;
   background: var(--mustard);
   border-radius: 50%;
-  box-shadow: 0 0 0 6px rgba(230, 164, 71, .14);
+  box-shadow: 0 0 0 6px rgba(201, 154, 62, .14);
 }
 
 /* Conteúdo escrito ----------------------------------------------------- */
@@ -249,7 +249,7 @@
 .auth-form input:focus {
   background: var(--white);
   border-color: var(--deep);
-  outline: 3px solid rgba(230, 164, 71, .45);
+  outline: 3px solid rgba(201, 154, 62, .45);
   outline-offset: 1px;
 }
 
