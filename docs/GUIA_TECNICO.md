@@ -126,7 +126,7 @@ As imagens ficam em `capturas/` e são histórico visual, não fonte de verdade 
 
 ## Interface
 
-Identidade atual: fundo creme `#F6EEDF`, superfícies brancas `#FFFFFF`, verde profundo `#1E3A30`, verde `#1F6B56`, dourado `#C99A3E`, areia `#EDE2D0`, texto `#5A675E` e linhas `#E0D9CC`. Títulos em Fraunces, corpo e controles em Manrope.
+Identidade atual: fundo creme claro `#FAF6EE`, superfícies marfim `#FFFDF8`, verde escuro `#243A31`, verde `#216B58`, dourado `#E6A447`, areia `#F0E9DA`, texto `#59685F` e linhas `#D7D2C7`. Cartões de métricas usam verde pálido e acento dourado; cartões internos têm sombra verde-clara visível. Títulos em Fraunces, corpo e controles em Manrope.
 
 - Área interna em três zonas no desktop (conta, navegação lateral, conteúdo) e empilhada no mobile.
 - Componentes compartilhados: `internal_base.html`, `_internal_nav.html`, `modal.js`, `toasts.js`, `password-toggle.js`, `list-navigation.js`.

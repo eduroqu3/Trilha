@@ -3,16 +3,16 @@
 @source "../../templates";
 
 @theme {
-  --color-cream: #F6EEDF;
-  --color-sand: #EDE2D0;
-  --color-deep: #1F6B56;
-  --color-dark: #1E3A30;
+  --color-cream: #faf6ee;
+  --color-sand: #f0e9da;
+  --color-deep: #216b58;
+  --color-dark: #243a31;
   --color-pale: #DCE8D4;
   --color-sage: #9DBBA1;
-  --color-mustard: #C99A3E;
-  --color-muted: #5A675E;
-  --color-line: #E0D9CC;
-  --color-white: #FFFFFF;
+  --color-mustard: #e6a447;
+  --color-muted: #59685f;
+  --color-line: #d7d2c7;
+  --color-white: #fffdf8;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Manrope", Arial, sans-serif;
 }
@@ -21,16 +21,16 @@
 /* Existing TRILHA page styles. */
 :root {
   color-scheme: light;
-  --cream: #F6EEDF;
-  --sand: #EDE2D0;
-  --deep: #1F6B56;
-  --dark: #1E3A30;
+  --cream: #faf6ee;
+  --sand: #f0e9da;
+  --deep: #216b58;
+  --dark: #243a31;
   --pale: #DCE8D4;
   --sage: #9DBBA1;
-  --mustard: #C99A3E;
-  --muted: #5A675E;
-  --line: #E0D9CC;
-  --white: #FFFFFF;
+  --mustard: #e6a447;
+  --muted: #59685f;
+  --line: #d7d2c7;
+  --white: #fffdf8;
   --serif: "Fraunces", Georgia, serif;
   --sans: "Manrope", Arial, sans-serif;
   /* Escala compartilhada de espaçamento e tipografia. */

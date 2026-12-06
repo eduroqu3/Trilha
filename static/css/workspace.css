@@ -66,10 +66,10 @@
 
 /* 1. Escopo e tokens locais ------------------------------------------------ */
 .internal-app {
-  --card-line: #e6e0d4;
-  --card-shadow: 5px 6px 0 rgba(220, 232, 212, .55);
-  --focus: #9c6f1e;
-  --forest: #14382e;
+  --card-line: #e5dfd4;
+  --card-shadow: 9px 10px 0 rgba(220, 232, 212, .8);
+  --focus: var(--mustard);
+  --forest: var(--dark);
   --gold-ink: #7a5410;
   --surface-soft: #fbf8f1;
   --sidebar-width: clamp(230px, 18vw, 268px);
@@ -318,8 +318,8 @@
   color: var(--sage);
 }
 .nav-icon svg { width: 17px; height: 17px; stroke-linecap: round; stroke-linejoin: round; }
-.internal-navigation a:hover { color: var(--deep); background: var(--cream); }
-.internal-navigation a:hover .nav-icon { color: var(--deep); }
+.internal-navigation a:hover { color: var(--deep); background: #fff7e8; }
+.internal-navigation a:hover .nav-icon { color: var(--mustard); }
 .internal-navigation a.is-current {
   color: var(--white);
   background: var(--deep);
@@ -555,7 +555,7 @@
 .internal-app .button-primary { color: var(--white); background: var(--deep); border-color: var(--deep); }
 .internal-app .button-primary:hover { color: var(--white); background: var(--forest); border-color: var(--forest); }
 .internal-app .button-secondary { color: var(--deep); background: var(--white); border-color: var(--line); }
-.internal-app .button-secondary:hover { color: var(--deep); background: var(--pale); border-color: var(--sage); }
+.internal-app .button-secondary:hover { color: var(--dark); background: #fff4dc; border-color: var(--mustard); }
 .internal-app .button-danger { color: var(--white); background: #9e3d30; border-color: #9e3d30; }
 .internal-app .button-danger:hover { background: #762b24; border-color: #762b24; }
 .internal-app .button-compact { min-height: 36px; gap: 6px; padding: 0 13px; font-size: 10.5px; }
@@ -675,9 +675,8 @@
   display: flex;
   flex-direction: column;
   padding: 16px 18px 15px;
-  background: var(--white);
-  border: 1px solid var(--card-line);
-  border-top: 3px solid var(--deep);
+  background: var(--pale);
+  border-top: 3px solid var(--mustard);
 }
 .metric-card > span {
   color: var(--deep);
@@ -697,7 +696,7 @@
   line-height: 1;
 }
 .metric-card small { display: block; margin-top: 5px; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
-.metric-card-accent { background: var(--deep); border-color: var(--deep); border-top-color: var(--mustard); }
+.metric-card-accent { background: var(--deep); border-top-color: var(--mustard); }
 .metric-card-accent > span { color: #d8e7d5; }
 .metric-card-accent strong { color: var(--white); }
 .metric-card-accent small { color: #c9dbcf; }
@@ -1198,7 +1197,7 @@
 }
 .notice-row:first-child { border-top: 0; padding-top: 4px; }
 .notice-row:last-child { padding-bottom: 4px; }
-.notice-row.is-new { border-left-color: var(--mustard); background: #fffdf7; }
+.notice-row.is-new { border-left-color: var(--mustard); background: #fff7e8; }
 .notice-main { min-width: 0; }
 .notice-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 3px; color: var(--muted); font-size: 10.5px; }
 .notice-row h3 { margin: 0; color: var(--dark); font-family: var(--serif); font-size: 20px; font-weight: 400; letter-spacing: -.025em; line-height: 1.2; }
@@ -2074,12 +2073,12 @@ body.has-modal { overflow: hidden; }
 }
 
 /* 27. Ciclos, badges neutras e zona de risco -------------------------------- */
-.status-draft { color: #58645b; background: var(--white); border-color: var(--line); }
-.status-draft::before { background: #9aa69c; }
+.status-draft { color: var(--gold-ink); background: #fff4dc; border-color: rgba(230, 164, 71, .55); }
+.status-draft::before { background: var(--mustard); }
 .status-closed { color: #58645b; background: var(--white); border-color: var(--line); }
 .status-closed::before { background: #9aa69c; }
-.histogram-bar { background: var(--deep); }
-.list-sort-control select:focus-visible { outline: 3px solid rgba(156, 111, 30, .35); }
+.histogram-bar { background: var(--mustard); }
+.list-sort-control select:focus-visible { outline: 3px solid rgba(230, 164, 71, .55); }
 
 .cycle-row .cycle-title h3 { font-size: clamp(19px, 1.5vw, 21px); }
 .cycle-row:hover .cycle-title h3 a { color: var(--deep); }
@@ -2129,10 +2128,11 @@ body.has-modal { overflow: hidden; }
 .catalog-row .catalog-meta { gap: 6px 12px; }
 .internal-content .catalog-list .order-field input { width: 50px; min-height: 32px; }
 .internal-content .threshold-note { background: var(--white); border-color: var(--card-line); border-left-color: var(--mustard); }
-.wizard-step a:hover { background: #f2f7ef; }
+.wizard-step a:hover { background: #fff7e8; }
 .wizard-step.is-current a,
-.wizard-step.is-current .wizard-step-static { background: #f2f7ef; border-color: #c8d9c2; color: var(--dark); }
+.wizard-step.is-current .wizard-step-static { background: #fff7e8; border-color: var(--mustard); color: var(--dark); }
 .wizard-step.is-current .wizard-step-copy small { color: #4f6055; }
+.wizard-step.is-current .wizard-step-number { border-color: var(--mustard); }
 .internal-content form .catalog-meta label.order-field {
   display: inline-flex;
   align-items: center;
@@ -2197,7 +2197,7 @@ body.has-modal { overflow: hidden; }
 .filter-card .context-row { margin-top: 18px; }
 .filter-card .inline-note { margin-top: 14px; margin-bottom: 0; }
 .count-badge { height: 26px; margin-left: 8px; background: var(--white); border: 1px solid #c8d9c2; }
-.status-scheduled { color: #6b5417; background: var(--white); border-color: rgba(201, 154, 62, .55); }
+.status-scheduled { color: var(--gold-ink); background: #fff4dc; border-color: rgba(230, 164, 71, .65); }
 .row-actions .text-button.danger-button { border-color: transparent; background: transparent; }
 .row-actions .text-button.danger-button:hover { border-color: #dfb8aa; background: #f7e4de; }
 @media (max-width: 1180px) {
