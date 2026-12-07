@@ -1,4 +1,4 @@
-﻿"""Painel analítico único de resultados e relatórios.
+"""Painel analítico único de resultados e relatórios.
 
 Concentra as seis leituras do painel (visão geral, perguntas, dimensões,
 matriz de calor, vínculos e comparação) em um contexto montado com poucas
@@ -661,10 +661,11 @@ def build_coordination_panel(request, school, today=None):
 
     link_rows = build_link_rows(base_evaluations, cache, question_ids[period.pk], enrollments)
     previous_links = {
-        row["id"]: row for row in build_link_rows(filtered_by_period[previous.pk], cache, question_ids[previous.pk], enrollments)
+        row["evaluation"].teaching_assignment_id: row
+        for row in build_link_rows(filtered_by_period[previous.pk], cache, question_ids[previous.pk], enrollments)
     } if previous else {}
     for row in link_rows:
-        before = previous_links.get(row["id"])
+        before = previous_links.get(row["evaluation"].teaching_assignment_id)
         delta = None
         if before and before["general"]["released"] and row["general"]["released"]:
             delta = round(row["general"]["average"] - before["general"]["average"], 2)
@@ -853,10 +854,11 @@ def build_teacher_panel(request, teacher, today=None):
     question_rows = build_question_rows(questions, metrics, previous_metrics if previous else None)
     link_rows = build_link_rows(base_evaluations, cache, question_ids[period.pk], enrollments)
     previous_links = {
-        row["id"]: row for row in build_link_rows(filtered_by_period[previous.pk], cache, question_ids[previous.pk], enrollments)
+        row["evaluation"].teaching_assignment_id: row
+        for row in build_link_rows(filtered_by_period[previous.pk], cache, question_ids[previous.pk], enrollments)
     } if previous else {}
     for row in link_rows:
-        before = previous_links.get(row["id"])
+        before = previous_links.get(row["evaluation"].teaching_assignment_id)
         delta = None
         if before and before["general"]["released"] and row["general"]["released"]:
             delta = round(row["general"]["average"] - before["general"]["average"], 2)

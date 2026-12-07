@@ -1401,6 +1401,7 @@ class AdministrationAndCrudTests(TestCase):
         self.assertEqual(self.coordinator.email, "coord-gestao@example.test")
         creator_change = self.client.get(reverse("accounts:email_change"))
         self.assertEqual(creator_change.status_code, 200)
+        self.assertContains(creator_change, self.coordinator.email)
         creator_saved = self.client.post(reverse("accounts:email_change"), {
             "current_password": "SenhaSegura123!", "email": "coord-criadora@example.test",
         })
@@ -1729,6 +1730,39 @@ class CycleConfigurationAndResultsTests(TestCase):
         self.assertEqual(teacher_export.status_code, 200)
         self.assertIn("text/csv", teacher_export["Content-Type"])
         self.assertNotIn(self.student.email, teacher_export.content.decode("utf-8-sig"))
+
+    def test_link_rows_compare_each_assignment_with_the_previous_cycle(self):
+        from datetime import timedelta
+
+        from .cycle_config import save_selection
+
+        previous = EvaluationPeriod.objects.create(
+            school=self.school, name="Ciclo anterior dos vínculos", starts_on=self.today - timedelta(days=40),
+            ends_on=self.today - timedelta(days=30), created_by=self.coordinator, is_published=False,
+        )
+        previous_evaluation = TeacherEvaluation.objects.create(
+            teaching_assignment=self.assignment, period=previous,
+        )
+        save_selection(previous, [question.pk for question in self.selection])
+        previous.is_published = True
+        previous.save(update_fields=["is_published"])
+        for _ in range(5):
+            sheet = AnonymousAnswerSheet.objects.create(evaluation=previous_evaluation)
+            AnonymousAnswer.objects.bulk_create([
+                AnonymousAnswer(sheet=sheet, question=question, score=3)
+                for question in self.selection
+            ])
+        for _ in range(5):
+            self.add_sheet(value=4)
+
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:results"), {"aba": "vinculos"})
+        self.assertEqual(page.status_code, 200)
+        link_rows = page.context["link_rows"]
+        self.assertTrue(link_rows)
+        self.assertIsNotNone(link_rows[0]["delta"])
+        self.assertEqual(link_rows[0]["delta"], 1.0)
+        self.assertContains(page, "+1,00")
 
     def test_questionnaire_selection_is_specific_to_each_cycle(self):
         self.client.force_login(self.student)
