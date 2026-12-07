@@ -39,6 +39,8 @@ Pendências encontradas e já resolvidas nesta rodada:
 - **Variação da aba Vínculos sempre vazia.** A coluna exibia “—” em todas as linhas porque as linhas do ciclo anterior eram indexadas pelo id da avaliação, que muda a cada ciclo, embora o vínculo (professor, turma e disciplina) permaneça o mesmo. A comparação passou a casar as linhas pelo id do vínculo, tanto no painel da coordenação quanto no do professor, e as exportações CSV de vínculos também passaram a trazer a variação. Um teste novo garante a diferença de um ponto entre dois ciclos.
 - **Página “Trocar email” não mostrava o endereço vigente.** O formulário agora exibe o email atual antes dos campos, tanto para o admin quanto para a coordenação criadora, reduzindo o risco de troca acidental.
 
+Depois do novo deploy (commit `cf9819b`), a hospedagem foi testada outra vez: a aba Vínculos da coordenação e a do professor passaram a mostrar a variação de todas as linhas, o CSV de vínculos trouxe a coluna preenchida, a página de troca de email exibiu o endereço vigente e o roteiro completo de páginas continuou respondendo 200. Nenhuma pendência ou ponto de melhoria adicional foi encontrado nesta rodada.
+
 Pontos de melhoria registrados e não pendentes:
 
 - A rota `/conta/avisos/` é exclusiva do estudante; coordenação e professor usam `/conta/avisos/gestao/` e `/conta/avisos/` responde 404 para eles, o que é intencional.
