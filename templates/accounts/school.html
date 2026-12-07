@@ -3,6 +3,7 @@
 {% block eyebrow %}ESCOLA{% endblock %}
 {% block heading %}Escola{% endblock %}
 {% block intro %}{% if read_only %}Dados da escola que você coordena. Somente a coordenação que criou a escola pode editar ou excluir este cadastro.{% else %}Identificação da escola que você criou e coordena.{% endif %}{% endblock %}
+{% block page_actions %}{% if not read_only %}<a class="button button-secondary" href="{% url 'accounts:email_change' %}">Alterar meu email</a>{% endif %}{% endblock %}
 {% block card %}
 <section class="panel-card" aria-labelledby="school-data-title">
   <div class="card-head">
@@ -16,12 +17,59 @@
     <dl class="fact-list fact-list-compact">
       <div><dt>Nome</dt><dd>{{ school.name }}</dd></div>
       <div><dt>Situação</dt><dd>{{ school.get_approval_status_display }}{% if not school.is_active %} · acesso inativo{% endif %}</dd></div>
+      <div><dt>Endereço</dt><dd>{% if school.has_address %}{{ school.address_summary }}{% else %}Não informado{% endif %}</dd></div>
       <div><dt>Coordenação responsável</dt><dd>{% if school.created_by %}{{ school.created_by.get_full_name|default:school.created_by.email }}{% else %}Não informada{% endif %}</dd></div>
     </dl>
-    <p class="threshold-note">Para alterar o nome ou excluir a escola, fale com a coordenação que criou este cadastro.</p>
+    <p class="threshold-note">Para alterar o nome, o endereço ou excluir a escola, fale com a coordenação que criou este cadastro.</p>
   {% else %}
-    <form method="post" class="form-narrow">{% csrf_token %}
-      {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+    <form method="post" class="form-narrow">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="inline-note" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-field">
+        <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+        {{ form.name }}
+        {% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      <h3 class="panel-subtitle">Endereço da escola</h3>
+      <p class="form-help">Opcional. Aparece na área da escola e ajuda a identificar o cadastro na rede.</p>
+      {% if school.has_address %}<p class="address-summary"><strong>Endereço atual:</strong> {{ school.address_summary }}</p>{% endif %}
+      <div class="address-grid">
+        <div class="form-field span-2">
+          <label for="{{ form.address_street.id_for_label }}">{{ form.address_street.label }}</label>
+          {{ form.address_street }}
+          {% for error in form.address_street.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_number.id_for_label }}">{{ form.address_number.label }}</label>
+          {{ form.address_number }}
+          {% for error in form.address_number.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_complement.id_for_label }}">{{ form.address_complement.label }}</label>
+          {{ form.address_complement }}
+          {% for error in form.address_complement.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_district.id_for_label }}">{{ form.address_district.label }}</label>
+          {{ form.address_district }}
+          {% for error in form.address_district.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_city.id_for_label }}">{{ form.address_city.label }}</label>
+          {{ form.address_city }}
+          {% for error in form.address_city.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_state.id_for_label }}">{{ form.address_state.label }}</label>
+          {{ form.address_state }}
+          {% for error in form.address_state.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.address_postal_code.id_for_label }}">{{ form.address_postal_code.label }}</label>
+          {{ form.address_postal_code }}
+          {% for error in form.address_postal_code.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+      </div>
       <button class="button button-primary" type="submit">Salvar escola</button>
     </form>
   {% endif %}

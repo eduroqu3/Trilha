@@ -1,4 +1,4 @@
-from django.contrib.auth.views import PasswordResetCompleteView, PasswordResetDoneView
+﻿from django.contrib.auth.views import PasswordResetCompleteView, PasswordResetDoneView
 from django.urls import path
 
 from . import (
@@ -45,10 +45,8 @@ urlpatterns = [
     path("ciclos/<int:period_id>/editar/", coordinator_views.cycle_edit_view, name="cycle_edit"),
     path("ciclos/<int:period_id>/excluir/", coordinator_views.cycle_delete_view, name="cycle_delete"),
     path("resultados/", coordinator_views.results_view, name="results"),
+    path("resultados/exportar.csv", coordinator_views.results_export_view, name="results_export"),
     path("moderacao/", coordinator_views.moderation_view, name="moderation"),
-    path("lembretes/", coordinator_views.reminders_view, name="reminders"),
-    path("lembretes/enviar/", coordinator_views.reminders_send_view, name="reminders_send"),
-    path("lembretes/previa/", coordinator_views.reminder_preview_view, name="reminder_preview"),
     path("administracao/", admin_views.admin_dashboard_view, name="admin_dashboard"),
     path("administracao/escolas/", admin_views.admin_schools_view, name="admin_schools"),
     path("administracao/modo-demonstrativo/", admin_views.admin_demo_accounts_view, name="admin_demo_accounts"),
@@ -77,6 +75,7 @@ urlpatterns = [
     path("avaliacoes/professor/<int:evaluation_id>/resultados/", evaluation_views.evaluation_results_view, name="evaluation_results"),
     path("avaliacoes/minhas/", evaluation_views.student_evaluations_view, name="student_evaluations"),
     path("meus-resultados/", evaluation_views.teacher_results_view, name="teacher_results"),
+    path("meus-resultados/exportar.csv", evaluation_views.teacher_results_export_view, name="teacher_results_export"),
     path("turmas-e-alunos/", views.teacher_classes_view, name="teacher_classes"),
     path("relatorios/avaliacao/<int:evaluation_id>.csv", evaluation_views.evaluation_csv_view, name="evaluation_csv"),
     path("relatorios/avaliacao/<int:evaluation_id>.pdf", evaluation_views.evaluation_pdf_view, name="evaluation_pdf"),

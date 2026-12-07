@@ -1,0 +1,177 @@
+{% load l10n %}
+<div class="metric-grid metric-grid-4 results-metrics">
+  <div class="metric-card">
+    <span>Nota geral</span>
+    <strong>{% if metrics.general.released %}{{ metrics.general.average|floatformat:2 }}{% else %}—{% endif %}</strong>
+    <small>{% if metrics.general.released %}{{ metrics.general.count }} respostas na pergunta geral{% else %}Aguardando o mínimo de {{ minimum }} respostas{% endif %}</small>
+  </div>
+  <div class="metric-card">
+    <span>Respostas</span>
+    <strong>{{ participation.response_count }}</strong>
+    <small>{{ base_evaluations|length }} vínculo{{ base_evaluations|length|pluralize }} no recorte</small>
+  </div>
+  <div class="metric-card">
+    <span>Participação</span>
+    <strong>{% if participation.rate is not None %}{{ participation.rate|floatformat:1 }}%{% else %}—{% endif %}</strong>
+    <small>{% if participation.rate is not None %}{{ participation.response_count }} de {{ participation.possible_responses }} respostas esperadas{% else %}Só é exibida com amostra segura{% endif %}</small>
+  </div>
+  {% if teacher_scope %}
+    <div class="metric-card metric-card-accent">
+      <span>Média da escola</span>
+      <strong>{% if school_metrics.released %}{{ school_metrics.average|floatformat:2 }}{% else %}—{% endif %}</strong>
+      <small>{% if school_metrics.released %}{{ school_metrics.count }} respostas liberadas{% else %}Aguardando amostra mínima{% endif %}</small>
+    </div>
+  {% else %}
+    <div class="metric-card metric-card-accent">
+      <span>Comentários pendentes</span>
+      <strong>{{ pending_comments|default:0 }}</strong>
+      <small>{% if pending_comments %}<a class="text-link" href="{% url 'accounts:moderation' %}">Revisar na moderação</a>{% else %}Nada aguardando revisão{% endif %}</small>
+    </div>
+  {% endif %}
+</div>
+
+<div class="results-columns">
+  <section class="panel-card results-card" aria-labelledby="trend-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">EVOLUÇÃO</p>
+        <h2 id="trend-title">Média geral por ciclo</h2>
+        <p class="card-sub">Ciclos equivalentes já encerrados e o ciclo em leitura, na mesma escala de 1 a 5.</p>
+      </div>
+    </div>
+    {% if trend.points %}
+      <figure class="chart-figure">
+        <svg viewBox="0 0 {{ trend.width }} {{ trend.height }}" role="img" aria-labelledby="trend-svg-title trend-svg-desc">
+          <title id="trend-svg-title">Média geral por ciclo</title>
+          <desc id="trend-svg-desc">{% for point in trend.points %}{{ point.period.name }}: {{ point.value|floatformat:2 }}{% if not forloop.last %}; {% endif %}{% endfor %}.</desc>
+          {% for line in trend.grid %}
+            <line class="chart-grid-line" x1="{{ trend.first_x }}" y1="{{ line.y|unlocalize }}" x2="{{ trend.last_x }}" y2="{{ line.y|unlocalize }}"></line>
+            <text class="chart-axis-label" x="{{ trend.first_x|unlocalize }}" y="{{ line.y|unlocalize }}" dy="-4">{{ line.label }}</text>
+          {% endfor %}
+          {% if trend.has_line %}<polyline class="chart-line" points="{{ trend.polyline }}"></polyline>{% endif %}
+          {% for point in trend.points %}
+            <circle class="chart-point" cx="{{ point.x|unlocalize }}" cy="{{ point.y|unlocalize }}" r="5">
+              <title>{{ point.period.name }}: média {{ point.value|floatformat:2 }} com {{ point.count }} respostas</title>
+            </circle>
+          {% endfor %}
+        </svg>
+        <figcaption>{% for point in trend.points %}{{ point.period.starts_on|date:"d/m/Y" }}: {{ point.value|floatformat:2 }}{% if not forloop.last %} · {% endif %}{% endfor %}</figcaption>
+      </figure>
+    {% else %}
+      <p class="empty-state">Ainda não há ciclo com o mínimo de respostas para desenhar a evolução.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card results-card" aria-labelledby="participation-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">PARTICIPAÇÃO</p>
+        <h2 id="participation-title">Quanto da turma respondeu</h2>
+        <p class="card-sub">Calculada apenas quando o denominador também é seguro.</p>
+      </div>
+    </div>
+    <div class="participation-figure">
+      <svg class="participation-ring" viewBox="0 0 140 140" role="img" aria-labelledby="ring-title">
+        <title id="ring-title">{% if ring.released %}Participação de {{ ring.rate|floatformat:1 }} por cento{% else %}Participação não liberada{% endif %}</title>
+        <circle class="ring-track" cx="70" cy="70" r="{{ ring.radius }}" fill="none" stroke-width="12"></circle>
+        {% if ring.released %}
+          <circle class="ring-value" cx="70" cy="70" r="{{ ring.radius }}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ ring.circumference|unlocalize }}" stroke-dashoffset="{{ ring.offset|unlocalize }}" transform="rotate(-90 70 70)"></circle>
+        {% endif %}
+        <text class="ring-label" x="70" y="70" text-anchor="middle" dominant-baseline="middle">{% if ring.released %}{{ ring.rate|floatformat:0 }}%{% else %}—{% endif %}</text>
+      </svg>
+      <dl class="participation-facts">
+        <div><dt>Respostas</dt><dd>{{ participation.response_count }}</dd></div>
+        <div><dt>Esperadas</dt><dd>{{ participation.possible_responses }}</dd></div>
+        <div><dt>Estudantes</dt><dd>{{ participation.enrolled_count }}</dd></div>
+      </dl>
+    </div>
+    {% if not participation.denominator_reliable %}
+      <p class="inline-note" role="note">O total de matrículas é pequeno; o percentual fica oculto para não revelar quem respondeu.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="results-columns">
+  <section class="panel-card results-card" aria-labelledby="distribution-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">DISTRIBUIÇÃO</p>
+        <h2 id="distribution-title">Notas da pergunta geral</h2>
+        <p class="card-sub">Quantas respostas em cada ponto da escala.</p>
+      </div>
+    </div>
+    {% if general_bars %}
+      <div class="histogram" role="img" aria-label="Distribuição das notas de 5 a 1">
+        {% for bar in general_bars reversed %}
+          <div class="histogram-column" title="Nota {{ bar.score }}: {{ bar.count }} respostas">
+            <span class="histogram-bar" style="height: {{ bar.height|unlocalize }}%"></span>
+            <small>{{ bar.score }} · {{ bar.count }}</small>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="chart-caption">Nota 5 (muito bom) à esquerda; nota 1 à direita. O número ao lado indica quantas respostas.</p>
+    {% else %}
+      <p class="empty-state">A distribuição aparece quando o recorte reúne {{ minimum }} respostas.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card results-card" aria-labelledby="comparison-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">COMPARAÇÃO</p>
+        <h2 id="comparison-title">Ciclo anterior equivalente</h2>
+        <p class="card-sub">Mesma pergunta geral e mesmo questionário; mudanças não indicam causalidade.</p>
+      </div>
+    </div>
+    {% if comparison.valid %}
+      <div class="compare-pair">
+        <div class="compare-side">
+          <span>{{ comparison.previous.period.name }}</span>
+          <strong>{{ comparison.previous.average|floatformat:2 }}</strong>
+          <small>{{ comparison.previous.count }} respostas</small>
+        </div>
+        <div class="compare-arrow" aria-hidden="true">→</div>
+        <div class="compare-side is-current">
+          <span>{{ comparison.current.period.name }}</span>
+          <strong>{{ comparison.current.average|floatformat:2 }}</strong>
+          <small>{{ comparison.current.count }} respostas</small>
+        </div>
+      </div>
+      <p class="compare-delta signal-{{ comparison.signal|slugify }}">Variação de {% if comparison.delta > 0 %}+{% endif %}{{ comparison.delta|floatformat:2 }} pontos — {{ comparison.signal }}.</p>
+      <a class="text-link" href="{{ results_url }}&aba=comparar">Abrir a comparação completa</a>
+    {% else %}
+      <p class="empty-state">{{ comparison.reason }}</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="results-columns">
+  <section class="panel-card results-card" aria-labelledby="coordinator-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">ACOMPANHAMENTO</p>
+        <h2 id="coordinator-title">Avaliação da coordenação</h2>
+        <p class="card-sub">Média dos últimos 12 meses, com o mesmo mínimo de {{ minimum }} avaliações.</p>
+      </div>
+    </div>
+    {% if coordinator_metrics.released %}
+      <p class="aggregate-score">{{ coordinator_metrics.average|floatformat:2 }}<span>{{ coordinator_metrics.count }} avaliações da coordenação</span></p>
+    {% else %}
+      <p class="empty-state">Ainda não há avaliações suficientes da coordenação neste período.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel-card results-card" aria-labelledby="privacy-title">
+    <div class="card-head">
+      <div class="card-head-copy">
+        <p class="result-kicker">PRIVACIDADE</p>
+        <h2 id="privacy-title">Como ler este painel</h2>
+      </div>
+    </div>
+    <ul class="privacy-list">
+      <li>Recortes com menos de {{ minimum }} respostas aparecem como ocultos, inclusive nas exportações.</li>
+      <li>O painel mostra apenas agregados: nunca respostas individuais, nomes de estudantes ou quem respondeu.</li>
+      <li>Comentários só chegam aqui depois da moderação e da checagem de amostra mínima.</li>
+    </ul>
+  </section>
+</div>

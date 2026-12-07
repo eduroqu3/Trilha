@@ -2,14 +2,13 @@ import json
 import os
 import subprocess
 import sys
-from datetime import time
 from unittest.mock import patch
 from urllib import error
 
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from .email_backend import BrevoEmailBackend
@@ -555,6 +554,41 @@ class EvaluationPrivacyTests(TestCase):
         comment.refresh_from_db()
         self.assertEqual(comment.status, AnonymousComment.Status.APPROVED)
 
+    def test_moderation_approves_without_reload_and_paginates(self):
+        for _ in range(5):
+            self.add_anonymous_sheet()
+        comments = [
+            AnonymousComment.objects.create(evaluation=self.evaluation, text=f"Comentário pendente {index}")
+            for index in range(9)
+        ]
+        self.client.force_login(self.coordinator)
+        first_page = self.client.get(reverse("accounts:moderation"))
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(first_page.context["page_obj"].paginator.num_pages, 2)
+        self.assertEqual(len(first_page.context["comments"]), 8)
+        self.assertContains(first_page, 'data-moderation-panel')
+        self.assertContains(first_page, 'data-moderation-form')
+        self.assertContains(first_page, "moderation-scroll")
+        second_page = self.client.get(reverse("accounts:moderation"), {"pagina": 2})
+        self.assertEqual(len(second_page.context["comments"]), 1)
+        partial = self.client.get(
+            reverse("accounts:moderation"), {"pagina": 2}, HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+        )
+        self.assertNotContains(partial, "<html")
+        self.assertContains(partial, "data-comment-card")
+        approved = self.client.post(
+            reverse("accounts:moderate_comment", args=[comments[0].pk]),
+            {"status": AnonymousComment.Status.APPROVED},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(approved.status_code, 200)
+        payload = approved.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["remove"], str(comments[0].pk))
+        self.assertEqual(payload["remaining"], 8)
+        comments[0].refresh_from_db()
+        self.assertEqual(comments[0].status, AnonymousComment.Status.APPROVED)
+
     def test_csv_and_pdf_exports_contain_only_aggregates(self):
         for _ in range(5):
             self.add_anonymous_sheet(score=4)
@@ -902,27 +936,17 @@ class CommunicationFlowTests(TestCase):
         self.assertNotIn("event-1", mail.outbox[0].body)
         self.assertEqual(EmailDelivery.objects.filter(user=self.teacher, sent_at__isnull=False).count(), 1)
 
-    def test_reminders_page_only_offers_manual_dispatch(self):
+    def test_reminders_feature_is_fully_removed(self):
         self.client.force_login(self.coordinator)
-        response = self.client.get(reverse("accounts:reminders"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Enviar lembretes agora")
-        self.assertContains(response, "não são enviados automaticamente")
-        self.assertNotContains(response, "Momentos e horário")
-        self.assertNotContains(response, "Horário de envio")
-        self.assertNotContains(response, "Fuso horário da escola")
-
-    def test_reminder_preview_has_complete_cta_and_preview_context(self):
-        self.client.force_login(self.coordinator)
-        response = self.client.get(reverse("accounts:reminder_preview"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Responder avaliação")
-        self.assertContains(response, "LEMBRETE DE PARTICIPAÇÃO")
-        self.assertContains(response, "Prévia do email — TRILHA")
-        self.assertContains(response, "Voltar aos lembretes")
-        self.assertContains(response, "A participação continua anônima.")
-        self.assertContains(response, "sob demanda")
-        self.assertContains(response, "Você recebeu este email porque tem uma avaliação pendente")
+        for name in ("accounts:reminders", "accounts:reminders_send", "accounts:reminder_preview"):
+            with self.subTest(name=name):
+                with self.assertRaises(NoReverseMatch):
+                    reverse(name)
+        dashboard = self.client.get(reverse("accounts:dashboard"))
+        self.assertNotContains(dashboard, "Lembretes")
+        self.assertNotContains(dashboard, "/lembretes/")
+        with self.assertRaises(ImportError):
+            __import__("accounts.reminder_delivery")
 
 
 class InternalNavigationAndFeedbackTests(TestCase):
@@ -1340,7 +1364,7 @@ class AdministrationAndCrudTests(TestCase):
         self.assertEqual(self.client.session.get("trilha_demo_admin_id"), self.admin.pk)
         self.assertIsNone(self.client.session.get("trilha_demo_account_selection"))
 
-    def test_only_the_admin_can_change_own_email(self):
+    def test_admin_and_school_creator_can_change_own_email(self):
         self.client.force_login(self.admin)
         profile = self.client.get(reverse("accounts:profile"))
         self.assertNotContains(profile, 'name="email"')
@@ -1365,15 +1389,71 @@ class AdministrationAndCrudTests(TestCase):
         self.admin.refresh_from_db()
         self.assertEqual(self.admin.email, "nova-admin@example.test")
 
+        # A coordenação que criou a escola troca o próprio email, como o admin.
         self.client.force_login(self.coordinator)
         coordinator_profile = self.client.get(reverse("accounts:profile"))
         self.assertNotContains(coordinator_profile, 'name="email"')
+        self.assertContains(coordinator_profile, "Trocar email")
         self.client.post(reverse("accounts:profile"), {
             "first_name": "Coordenação", "last_name": "Silva", "email": "intruso@example.test",
         })
         self.coordinator.refresh_from_db()
         self.assertEqual(self.coordinator.email, "coord-gestao@example.test")
+        creator_change = self.client.get(reverse("accounts:email_change"))
+        self.assertEqual(creator_change.status_code, 200)
+        creator_saved = self.client.post(reverse("accounts:email_change"), {
+            "current_password": "SenhaSegura123!", "email": "coord-criadora@example.test",
+        })
+        self.assertRedirects(creator_saved, reverse("accounts:profile"))
+        self.coordinator.refresh_from_db()
+        self.assertEqual(self.coordinator.email, "coord-criadora@example.test")
+
+        # Coordenação convidada depois continua sem alterar o próprio email.
+        invited_coordinator = User.objects.create_user(
+            email="coord-convidada@example.test", password="SenhaSegura123!", first_name="Convidada",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.client.force_login(invited_coordinator)
         self.assertEqual(self.client.get(reverse("accounts:email_change")).status_code, 404)
+
+    def test_school_address_is_editable_only_by_the_creator(self):
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:school"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="address_street"')
+        self.assertContains(page, 'name="address_postal_code"')
+        saved = self.client.post(reverse("accounts:school"), {
+            "name": "Escola de Gestão",
+            "address_street": "Rua das Escutas",
+            "address_number": "120",
+            "address_complement": "Sala 2",
+            "address_district": "Centro",
+            "address_city": "São Paulo",
+            "address_state": "sp",
+            "address_postal_code": "01310100",
+        })
+        self.assertRedirects(saved, reverse("accounts:school"))
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.address_street, "Rua das Escutas")
+        self.assertEqual(self.school.address_state, "SP")
+        self.assertEqual(self.school.address_postal_code, "01310-100")
+        self.assertIn("Rua das Escutas, 120", self.school.address_summary)
+        self.assertTrue(self.school.has_address)
+
+        invited_coordinator = User.objects.create_user(
+            email="coord-endereco@example.test", password="SenhaSegura123!", first_name="Convidada",
+            school=self.school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE, email_verified=True,
+        )
+        self.client.force_login(invited_coordinator)
+        read_only = self.client.get(reverse("accounts:school"))
+        self.assertEqual(read_only.status_code, 200)
+        self.assertContains(read_only, "Rua das Escutas")
+        self.assertNotContains(read_only, 'name="address_street"')
+        self.assertNotContains(read_only, "Alterar meu email")
+        self.client.post(reverse("accounts:school"), {"name": "Outro nome", "address_street": "Rua Nova"})
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.name, "Escola de Gestão")
+        self.assertEqual(self.school.address_street, "Rua das Escutas")
 
     def test_structure_users_invitations_cycles_and_announcements_crud(self):
         from datetime import timedelta
@@ -1603,6 +1683,53 @@ class CycleConfigurationAndResultsTests(TestCase):
         self.assertNotContains(response, 'id="compare-period"')
         self.assertContains(response, "Não há um ciclo encerrado equivalente anterior para comparar.")
 
+    def test_results_panel_offers_six_readings_and_safe_exports(self):
+        for _ in range(5):
+            self.add_sheet(value=4)
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:results"))
+        self.assertEqual(page.status_code, 200)
+        for label in ("Visão geral", "Perguntas", "Dimensões", "Matriz de calor", "Vínculos", "Comparação"):
+            self.assertContains(page, label)
+        self.assertContains(page, "data-results-panel")
+        self.assertContains(page, 'data-results-tab="matriz"')
+        self.assertContains(page, "participation-ring")
+
+        matrix = self.client.get(reverse("accounts:results"), {"aba": "matriz", "matriz": "favorable"})
+        self.assertEqual(matrix.status_code, 200)
+        self.assertContains(matrix, "heat-cell")
+        self.assertContains(matrix, "Percentual favorável")
+
+        partial = self.client.get(
+            reverse("accounts:results"), {"aba": "perguntas"}, HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+        )
+        self.assertNotContains(partial, "<html")
+        self.assertContains(partial, "results-panel-head")
+        self.assertContains(partial, "Cada pergunta do questionário")
+
+        export = self.client.get(reverse("accounts:results_export"), {"tipo": "painel"})
+        self.assertEqual(export.status_code, 200)
+        self.assertIn("text/csv", export["Content-Type"])
+        text = export.content.decode("utf-8-sig")
+        self.assertIn("Pergunta", text)
+        self.assertNotIn(self.student.email, text)
+        self.assertNotIn(self.student.get_full_name(), text)
+        self.assertEqual(
+            self.client.get(reverse("accounts:results_export"), {"tipo": "invalido"}).status_code,
+            404,
+        )
+
+        self.client.force_login(self.teacher)
+        teacher_page = self.client.get(reverse("accounts:teacher_results"))
+        self.assertEqual(teacher_page.status_code, 200)
+        self.assertContains(teacher_page, "Alterar email")
+        self.assertContains(teacher_page, "Exportar painel")
+        self.assertNotContains(teacher_page, "Matriz de calor")
+        teacher_export = self.client.get(reverse("accounts:teacher_results_export"))
+        self.assertEqual(teacher_export.status_code, 200)
+        self.assertIn("text/csv", teacher_export["Content-Type"])
+        self.assertNotIn(self.student.email, teacher_export.content.decode("utf-8-sig"))
+
     def test_questionnaire_selection_is_specific_to_each_cycle(self):
         self.client.force_login(self.student)
         page = self.client.get(reverse("accounts:student_evaluation", args=[self.evaluation.pk]))
@@ -1738,31 +1865,6 @@ class CycleConfigurationAndResultsTests(TestCase):
             self.add_sheet(value=4)
         self.assertEqual(previous_comparable_period(self.period).pk, equivalent.pk)
         self.assertTrue(comparison_metrics(self.period, equivalent)["valid"])
-
-    def test_manual_reminder_button_sends_now_and_deduplicates(self):
-        from datetime import timedelta
-        from .models import EmailDelivery
-
-        self.period.ends_on = self.today + timedelta(days=2)
-        self.period.starts_on = self.today - timedelta(days=10)
-        self.period.save(update_fields=["starts_on", "ends_on"])
-        self.school.reminders_enabled = False
-        self.school.reminder_send_time = time(23, 59)
-        self.school.reminder_offsets = []
-        self.school.save(update_fields=["reminders_enabled", "reminder_send_time", "reminder_offsets"])
-        self.client.force_login(self.coordinator)
-        response = self.client.post(reverse("accounts:reminders_send"))
-        self.assertRedirects(response, reverse("accounts:reminders"))
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(EmailDelivery.objects.filter(kind="evaluation_closing").count(), 1)
-        self.assertTrue(all(
-            status == EmailDelivery.Status.SENT
-            for status in EmailDelivery.objects.values_list("status", flat=True)
-        ))
-        response = self.client.post(reverse("accounts:reminders_send"))
-        self.assertRedirects(response, reverse("accounts:reminders"))
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(EmailDelivery.objects.filter(kind="evaluation_closing").count(), 1)
 
     def test_failed_email_is_recorded_and_retried(self):
         from unittest.mock import patch

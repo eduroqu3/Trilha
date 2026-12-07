@@ -18,7 +18,7 @@ A coordenação trabalha em dois grupos:
 
 | Grupo | Telas | Para que servem |
 | --- | --- | --- |
-| **Gestão** | **Usuários**, **Estrutura**, **Ciclos**, **Lembretes** | Organizar pessoas, turmas, disciplinas e rodadas de avaliação |
+| **Gestão** | **Usuários**, **Estrutura**, **Ciclos**, **Escola** | Organizar pessoas, turmas, disciplinas, rodadas de avaliação e o cadastro da escola |
 | **Escuta** | **Resultados e relatórios**, **Moderação**, **Devolutivas**, **Avisos** | Ler o conjunto, cuidar dos comentários e conversar com os professores |
 
 O **Painel** fica em **Visão geral** e resume pendências: comentários aguardando moderação, devolutivas em aberto, ciclos em andamento e pessoas ativas. O ícone **?** explica os números.
@@ -64,15 +64,11 @@ Cuidados importantes:
 - encerrar antes do prazo reduz a amostra e pode deixar indicadores ocultos;
 - um ciclo que já tem respostas ou comentários **não pode ser excluído**: o sistema preserva o histórico e orienta a ajustar as datas.
 
-## 5. Configurar lembretes
+## 5. Atualizar o cadastro da escola
 
-Em **Lembretes**, defina para cada escola:
+Em **Escola**, a coordenação que criou o cadastro ajusta o nome e o endereço da escola — logradouro, número, complemento, bairro, cidade, UF e CEP. O endereço é opcional e aparece na área da escola; a coordenação convidada depois vê os dados, mas não os edita.
 
-- as antecedências de envio — **14, 7, 3 e 0 dias** antes do encerramento;
-- o horário de disparo;
-- o fuso horário.
-
-A tela mostra uma prévia do email e o histórico de envios. Os lembretes cobrem abertura e encerramento das avaliações, devolutivas pendentes, comentários aguardando moderação e avaliação da coordenação.
+O mesmo perfil de coordenação pode trocar o **próprio email de acesso** em **Escola → Alterar meu email** (ou em **Perfil**), sempre confirmando a senha atual. A troca vale imediatamente e gera um aviso de segurança.
 
 ## 6. Acompanhar a participação
 
@@ -87,14 +83,14 @@ Se a participação estiver baixa:
 
 ## 7. Ler resultados e relatórios
 
-Em **Resultados e relatórios**, escolha o ciclo e navegue pelas abas: **visão geral**, **por vínculo**, **por professor**, **por disciplina** e **por turma**. Os filtros recortam o período, o professor, a disciplina e a turma.
+Em **Resultados e relatórios**, escolha o ciclo e navegue pelas seis leituras do mesmo recorte: **visão geral** (média, participação, distribuição e comparação), **perguntas**, **dimensões** (professor, disciplina ou turma), **matriz de calor**, **vínculos** e **comparação** entre ciclos. Os filtros de ciclo, dimensão, professor, disciplina e turma atualizam o painel sem recarregar a página; as tabelas têm busca, ordenação e exportação em CSV.
 
 Regras de leitura:
 
 - todo indicador exige **cinco respostas**; abaixo disso, o dado é ocultado com explicação;
 - a **média da escola** usa a pergunta geral das avaliações docentes liberadas no ciclo e não é nota oficial;
 - a **avaliação da coordenação** aparece separada, sem vínculo com nomes ou turmas;
-- a comparação só é permitida entre ciclos **encerrados e equivalentes**, com amostra suficiente;
+- a comparação só é permitida entre ciclos **encerrados e equivalentes** (até cinco anteriores), com amostra suficiente;
 - **CSV** e **PDF** só podem ser gerados quando o indicador está liberado.
 
 Antes de exportar, confirme se o recorte não permite identificar pessoas. Um relatório pequeno, mesmo com cinco respostas, pode ser sensível em turmas muito específicas.
@@ -133,7 +129,7 @@ Escreva um título claro e um texto curto. O sistema registra a leitura de cada 
 
 ## 11. Administrar a escola
 
-No cartão da conta, em **Escola**, a coordenação ajusta nome, endereço e dados de contato. A exclusão da escola exige a digitação do nome para confirmar; ela desativa todos os acessos e preserva o histórico.
+No cartão da conta, em **Escola**, a coordenação que criou a escola ajusta nome, endereço e o próprio email de acesso. A exclusão da escola exige a digitação do nome para confirmar; ela desativa todos os acessos e preserva o histórico.
 
 ## 12. Perguntas rápidas
 
@@ -147,4 +143,6 @@ No cartão da conta, em **Escola**, a coordenação ajusta nome, endereço e dad
 
 **Posso excluir um ciclo com respostas?** Não. O sistema bloqueia a exclusão quando há respostas ou comentários e preserva o histórico; restam ajustar as datas ou manter o ciclo encerrado.
 
-**Como envio lembretes?** Acesse **Lembretes** e selecione **Enviar lembretes agora**. O TRILHA não dispara esses emails automaticamente; a tela mostra o histórico dos envios e falhas.
+**Como aviso a escola sobre um ciclo?** Publique um **Aviso** para alunos, turmas ou pessoas específicas; o envio por email é opcional e complementa o aviso dentro da TRILHA. Não há mais tela de lembretes.
+
+**Quem pode trocar o email da coordenação?** A coordenação que criou a escola troca o próprio email confirmando a senha; a administração da TRILHA troca o email de qualquer conta.

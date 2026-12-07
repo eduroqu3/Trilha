@@ -1,4 +1,4 @@
-"""Auditoria manual assistida: foco, nomes acessíveis, modais e gráficos."""
+﻿"""Auditoria manual assistida: foco, nomes acessíveis, modais e gráficos."""
 from pathlib import Path
 import json
 
@@ -177,7 +177,6 @@ with sync_playwright() as playwright:
     for label, path in [
         ("coordenacao-painel", "/conta/painel/"),
         ("coordenacao-resultados", "/conta/resultados/"),
-        ("coordenacao-lembretes", "/conta/lembretes/"),
         ("coordenacao-usuarios", "/conta/usuarios/"),
     ]:
         page.goto(f"{BASE}{path}", wait_until="networkidle")

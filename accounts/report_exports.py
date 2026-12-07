@@ -2,6 +2,150 @@ import csv
 from io import BytesIO, StringIO
 
 
+def _number(value):
+    if value is None:
+        return "—"
+    return f"{value:.2f}".replace(".", ",")
+
+
+def _percent(value):
+    if value is None:
+        return "—"
+    return f"{value:.1f}%".replace(".", ",")
+
+
+def _filters_label(context):
+    labels = {"professor": "Professor", "disciplina": "Disciplina", "turma": "Turma"}
+    parts = []
+    for key, label in labels.items():
+        value = context["filters"].get(f"{key}_label")
+        if value:
+            parts.append(f"{label}: {value}")
+    return "; ".join(parts) or "Sem filtros adicionais"
+
+
+def _write_question_rows(writer, rows):
+    writer.writerow(["Pergunta", "Média", "Favorável (4-5)", "Respostas válidas", "Média do ciclo comparado", "Variação"])
+    for row in rows:
+        if not row["released"]:
+            writer.writerow([row["text"], "Oculto: mínimo de cinco respostas não atingido", "", "", "", ""])
+            continue
+        writer.writerow([
+            row["text"],
+            _number(row["average"]),
+            _percent(row["favorable"]),
+            row["count"],
+            _number(row.get("previous_average")),
+            _number(row.get("delta")) if row.get("delta") is not None else "—",
+        ])
+
+
+def _write_dimension_rows(writer, rows, label):
+    writer.writerow([label, "Vínculos", "Respostas", "Média geral", "Favorável (4-5)", "Participação", "Variação", "Situação"])
+    for row in rows:
+        if not row["general"]["released"]:
+            writer.writerow([row["label"], row["evaluation_count"], "Oculto", "Oculto", "Oculto", "Oculto", "Oculto", "Aguardando amostra"])
+            continue
+        writer.writerow([
+            row["label"],
+            row["evaluation_count"],
+            row["metrics"]["response_count"],
+            _number(row["average"]),
+            _percent(row["favorable"]),
+            _percent(row["participation"]["rate"]),
+            _number(row["delta"]) if row.get("delta") is not None else "—",
+            "Liberado",
+        ])
+
+
+def _write_link_rows(writer, rows):
+    writer.writerow(["Professor", "Turma", "Disciplina", "Respostas", "Média geral", "Favorável (4-5)", "Participação", "Variação", "Situação"])
+    for row in rows:
+        if not row["general"]["released"]:
+            writer.writerow([row["teacher"], row["classroom"], row["subject"], "Oculto", "Oculto", "Oculto", "Oculto", "Oculto", "Aguardando amostra"])
+            continue
+        writer.writerow([
+            row["teacher"],
+            row["classroom"],
+            row["subject"],
+            row["metrics"]["response_count"],
+            _number(row["average"]),
+            _percent(row["favorable"]),
+            _percent(row["participation"]["rate"]),
+            _number(row["delta"]) if row.get("delta") is not None else "—",
+            "Liberado",
+        ])
+
+
+def _write_header(writer, context, scope):
+    period = context["period"]
+    writer.writerow(["Relatório agregado TRILHA"])
+    writer.writerow(["Escola", context.get("school").name if context.get("school") else ""])
+    writer.writerow(["Leitura", scope])
+    writer.writerow(["Ciclo", period.name])
+    writer.writerow(["Datas", period.starts_on.isoformat(), period.ends_on.isoformat()])
+    writer.writerow(["Filtros", _filters_label(context)])
+    writer.writerow(["Respostas consideradas", context["metrics"]["response_count"]])
+    writer.writerow(["Média geral", _number(context["metrics"]["general"]["average"])])
+    writer.writerow(["Participação", _percent(context["participation"]["rate"])])
+    writer.writerow([])
+
+
+def panel_csv(context, kind="painel"):
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    scope = {"painel": "Painel completo", "dimensoes": "Dimensões", "vinculos": "Vínculos", "professor": "Meus resultados"}[kind]
+    _write_header(writer, context, scope)
+    if kind == "painel":
+        writer.writerow(["VISÃO GERAL"])
+        _write_question_rows(writer, context["question_rows"])
+        writer.writerow([])
+        writer.writerow([f"DIMENSÕES · {context['dimension_label']}"])
+        _write_dimension_rows(writer, context["dimension_rows"], context["dimension_label"])
+        writer.writerow([])
+        writer.writerow(["VÍNCULOS"])
+        _write_link_rows(writer, context["link_rows"])
+        writer.writerow([])
+        writer.writerow(["COMPARAÇÃO"])
+        if context["comparison"]["valid"]:
+            writer.writerow([
+                "Ciclo comparado",
+                context["comparison"]["previous"]["period"].name,
+                _number(context["comparison"]["previous"]["average"]),
+                "Variação",
+                _number(context["comparison"]["delta"]),
+                context["comparison"]["signal"],
+            ])
+        else:
+            writer.writerow(["Comparação indisponível", context["comparison"]["reason"]])
+    elif kind == "dimensoes":
+        _write_dimension_rows(writer, context["dimension_rows_for_export"], context["dimension_label"])
+    elif kind == "vinculos":
+        _write_link_rows(writer, context["link_rows_for_export"])
+    else:
+        writer.writerow(["PERGUNTAS"])
+        _write_question_rows(writer, context["question_rows"])
+        writer.writerow([])
+        writer.writerow(["VÍNCULOS"])
+        _write_link_rows(writer, context["link_rows_for_export"])
+        writer.writerow([])
+        writer.writerow(["COMPARAÇÃO"])
+        if context["comparison"]["valid"]:
+            writer.writerow([
+                "Ciclo comparado",
+                context["comparison"]["previous"]["period"].name,
+                _number(context["comparison"]["previous"]["average"]),
+                "Variação",
+                _number(context["comparison"]["delta"]),
+                context["comparison"]["signal"],
+            ])
+        else:
+            writer.writerow(["Comparação indisponível", context["comparison"]["reason"]])
+    writer.writerow([])
+    writer.writerow(["Apenas dados agregados. Nenhuma identidade ou resposta individual foi exportada. Recortes abaixo de cinco respostas permanecem ocultos."])
+    return "\ufeff" + output.getvalue()
+
+
 def evaluation_csv(evaluation, metrics):
     output = StringIO(newline="")
     writer = csv.writer(output)

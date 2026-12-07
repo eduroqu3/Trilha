@@ -1,0 +1,91 @@
+{% load l10n %}
+<section class="panel-card results-card" aria-labelledby="links-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">VÍNCULOS</p>
+      <h2 id="links-title">Professor, turma e disciplina</h2>
+      <p class="card-sub">Cada linha é uma avaliação docente; vínculos com menos de {{ minimum }} respostas ficam ocultos.</p>
+    </div>
+    <a class="button button-secondary button-compact" href="{{ link_export_url }}" data-results-export>Exportar tabela (CSV)</a>
+  </div>
+
+  {% if link_bars.rows %}
+    <figure class="chart-figure">
+      <svg viewBox="0 0 {{ link_bars.width }} {{ link_bars.height }}" role="img" aria-labelledby="links-bars-title">
+        <title id="links-bars-title">Média por vínculo (escala de 1 a 5)</title>
+        {% for bar in link_bars.rows %}
+          <text class="chart-row-label" x="{{ bar.label_x }}" y="{{ bar.y }}" dy="16">{{ bar.label|truncatechars:26 }}</text>
+          <rect class="chart-bar-track" x="{{ bar.bar_x }}" y="{{ bar.y }}" width="{{ link_bars.track_width|unlocalize }}" height="12" rx="6"></rect>
+          <rect class="chart-bar" x="{{ bar.bar_x }}" y="{{ bar.y }}" width="{{ bar.bar_width|unlocalize }}" height="12" rx="6"></rect>
+          <text class="chart-row-value" x="{{ bar.value_x }}" y="{{ bar.y }}" dy="11">{% if bar.value is not None %}{{ bar.value|floatformat:2 }}{% else %}—{% endif %}</text>
+        {% endfor %}
+      </svg>
+      <figcaption>Primeiros {{ link_bars.rows|length }} vínculos na ordem alfabética.</figcaption>
+    </figure>
+  {% endif %}
+
+  <div class="panel-list" data-panel-list data-page-size="{{ page_size }}">
+    <div class="list-toolbar">
+      <label class="search-field">
+        <span class="sr-only">Buscar vínculo</span>
+        <input type="search" placeholder="Buscar por professor, turma ou disciplina" data-list-search>
+      </label>
+      <label class="list-sort-control">
+        <span>Ordenar por</span>
+        <select data-list-sort-field>
+          {% for key, label in sorts %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="list-sort-control">
+        <span>Direção</span>
+        <select data-list-sort-direction>
+          <option value="asc">Crescente</option>
+          <option value="desc">Decrescente</option>
+        </select>
+      </label>
+    </div>
+    {% if link_rows %}
+      <div class="table-wrap">
+        <table class="data-table panel-table">
+          <caption class="sr-only">Médias por vínculo</caption>
+          <thead>
+            <tr>
+              <th scope="col">Vínculo</th>
+              <th scope="col">Média</th>
+              <th scope="col">Respostas</th>
+              <th scope="col">Favorável</th>
+              <th scope="col">Participação</th>
+              <th scope="col">Variação</th>
+            </tr>
+          </thead>
+          <tbody data-list-body>
+            {% for row in link_rows %}
+              <tr data-list-item data-label="{{ row.label }}" data-average="{{ row.average|default_if_none:'-1'|unlocalize }}" data-responses="{{ row.metrics.response_count }}" data-favorable="{{ row.favorable|default_if_none:'-1'|unlocalize }}">
+                <th scope="row">
+                  {{ row.teacher }}
+                  <small class="panel-row-sub">{{ row.classroom }} · {{ row.subject }}</small>
+                </th>
+                <td>{% if row.general.released %}{{ row.average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+                <td>{{ row.metrics.response_count }}</td>
+                <td>{% if row.favorable is not None %}{{ row.favorable|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>{% if row.participation.rate is not None %}{{ row.participation.rate|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>
+                  {% if row.delta is not None %}
+                    <span class="compare-delta signal-{{ row.signal|slugify }}">{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:2 }}</span>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="list-pagination" data-list-pagination hidden>
+        <button type="button" data-page-previous aria-label="Página anterior">‹</button>
+        <span data-page-status>Página 1</span>
+        <button type="button" data-page-next aria-label="Próxima página">›</button>
+      </div>
+    {% else %}
+      <p class="empty-state">Nenhum vínculo com respostas suficientes neste recorte.</p>
+    {% endif %}
+  </div>
+</section>

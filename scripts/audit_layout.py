@@ -1,4 +1,4 @@
-"""Auditoria rápida de overflow horizontal e alvos de toque em 360 px."""
+﻿"""Auditoria rápida de overflow horizontal e alvos de toque em 360 px."""
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:8000"
@@ -11,7 +11,6 @@ PAGES = {
         ("ciclos", "/conta/ciclos/"),
         ("ciclo-novo", "/conta/ciclos/novo/"),
         ("resultados", "/conta/resultados/"),
-        ("lembretes", "/conta/lembretes/"),
         ("usuarios", "/conta/usuarios/"),
         ("turmas", "/conta/estrutura/"),
     ],

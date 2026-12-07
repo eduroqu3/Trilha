@@ -1,4 +1,4 @@
-"""Monta o material para o board do Miro.
+﻿"""Monta o material para o board do Miro.
 
 Para cada tela, página de erro e mensagem de email, cria um "cartão"
 (imagem 1440 px de largura com cabeçalho verde, seção e título) e organiza
@@ -93,8 +93,6 @@ SECTIONS = [
         ("coordenacao-resultados-comparar", "Resultados · comparar"),
         ("coordenacao-resultados-insuficientes", "Resultados insuficientes"),
         ("coordenacao-moderacao", "Moderação de comentários"),
-        ("coordenacao-lembretes", "Lembretes automáticos"),
-        ("coordenacao-lembretes-previa", "Lembretes · prévia do email"),
         ("coordenacao-devolutivas", "Devolutivas"),
         ("coordenacao-devolutiva-detalhe", "Devolutiva · conversa"),
         ("coordenacao-devolutiva-nova", "Nova devolutiva"),

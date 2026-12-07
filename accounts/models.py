@@ -1,5 +1,4 @@
 import uuid
-from datetime import time
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
@@ -7,8 +6,6 @@ from django.db import models
 from django.utils import timezone
 
 
-DEFAULT_REMINDER_TIMEZONE = "America/Sao_Paulo"
-DEFAULT_REMINDER_SEND_TIME = time(8, 0)
 DEFAULT_QUESTIONNAIRE_INSTRUCTIONS = (
     "Leia cada afirmação pensando nas aulas deste ciclo. Escolha de 1 (discordo) "
     "a 5 (concordo) ou “Não se aplica”. O comentário é opcional, anônimo e "
@@ -31,13 +28,13 @@ class School(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="approved_schools")
     review_note = models.CharField(max_length=300, blank=True)
-    # Campos antigos de agendamento mantidos no banco por compatibilidade; o envio atual é manual e não os consulta.
-    reminders_enabled = models.BooleanField(default=True)
-    reminder_days_before = models.PositiveSmallIntegerField(default=3)
-    reminder_offsets = models.JSONField(default=list, blank=True)
-    reminder_send_time = models.TimeField(default=DEFAULT_REMINDER_SEND_TIME)
-    reminder_timezone = models.CharField(max_length=64, default=DEFAULT_REMINDER_TIMEZONE)
-    last_reminder_run_at = models.DateTimeField(null=True, blank=True)
+    address_street = models.CharField("Logradouro", max_length=160, blank=True)
+    address_number = models.CharField("Número", max_length=20, blank=True)
+    address_complement = models.CharField("Complemento", max_length=80, blank=True)
+    address_district = models.CharField("Bairro", max_length=80, blank=True)
+    address_city = models.CharField("Cidade", max_length=80, blank=True)
+    address_state = models.CharField("UF", max_length=2, blank=True)
+    address_postal_code = models.CharField("CEP", max_length=9, blank=True)
     created_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="owned_schools")
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="deleted_schools")
@@ -48,6 +45,9 @@ class School(models.Model):
         db_table = "escola_escolas"
         verbose_name = "escola"
         verbose_name_plural = "escolas"
+        indexes = [
+            models.Index(fields=["approval_status", "is_active"], name="school_approval_active_idx"),
+        ]
 
     def __str__(self):
         return self.name
@@ -62,6 +62,31 @@ class School(models.Model):
     @property
     def is_rejected(self):
         return self.approval_status == self.ApprovalStatus.REJECTED
+
+    @property
+    def address_summary(self):
+        street = self.address_street or ""
+        if self.address_street and self.address_number:
+            street = f"{self.address_street}, {self.address_number}"
+        elif self.address_number:
+            street = self.address_number
+        city = " / ".join(part for part in (self.address_city, self.address_state) if part)
+        parts = [part for part in (street, self.address_complement, self.address_district, city, self.address_postal_code) if part]
+        return " · ".join(parts)
+
+    @property
+    def has_address(self):
+        return any(
+            (
+                self.address_street,
+                self.address_number,
+                self.address_complement,
+                self.address_district,
+                self.address_city,
+                self.address_state,
+                self.address_postal_code,
+            )
+        )
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -116,6 +141,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Meta:
         ordering = ["first_name", "last_name", "email"]
         db_table = "escola_usuarios"
+        indexes = [
+            models.Index(fields=["school", "role", "last_name", "first_name"], name="user_school_role_name_idx"),
+        ]
 
     def __str__(self):
         return self.email
@@ -139,6 +167,7 @@ class Classroom(models.Model):
         ordering = ["academic_year", "name"]
         db_table = "escola_turmas"
         constraints = [models.UniqueConstraint(fields=["school", "name", "academic_year"], name="unique_school_classroom_year")]
+        indexes = [models.Index(fields=["school", "is_active"], name="classroom_school_active_idx")]
         verbose_name = "turma"
         verbose_name_plural = "turmas"
 
@@ -155,6 +184,7 @@ class Subject(models.Model):
         ordering = ["name"]
         db_table = "escola_disciplinas"
         constraints = [models.UniqueConstraint(fields=["school", "name"], name="unique_school_subject_name")]
+        indexes = [models.Index(fields=["school", "is_active"], name="subject_school_active_idx")]
         verbose_name = "disciplina"
         verbose_name_plural = "disciplinas"
 
@@ -210,6 +240,9 @@ class EvaluationPeriod(models.Model):
     class Meta:
         ordering = ["-starts_on", "name"]
         db_table = "avaliacao_periodos"
+        indexes = [
+            models.Index(fields=["school", "is_published", "starts_on"], name="period_school_pub_start_idx"),
+        ]
         verbose_name = "ciclo de avaliação"
         verbose_name_plural = "ciclos de avaliação"
 
@@ -292,6 +325,9 @@ class TeacherEvaluation(models.Model):
         ordering = ["teaching_assignment__classroom__name", "teaching_assignment__subject__name"]
         db_table = "avaliacao_avaliacoes_docentes"
         constraints = [models.UniqueConstraint(fields=["teaching_assignment", "period"], name="unique_assignment_period_evaluation")]
+        indexes = [
+            models.Index(fields=["period", "teaching_assignment"], name="eval_period_assignment_idx"),
+        ]
         verbose_name = "avaliação de professor"
         verbose_name_plural = "avaliações de professores"
 
@@ -338,6 +374,7 @@ class AnonymousAnswer(models.Model):
             models.UniqueConstraint(fields=["sheet", "question"], name="unique_question_anonymous_sheet"),
             models.CheckConstraint(condition=models.Q(score__isnull=True) | models.Q(score__gte=1, score__lte=5), name="anonymous_score_null_or_1_to_5"),
         ]
+        indexes = [models.Index(fields=["question", "score"], name="answer_question_score_idx")]
         verbose_name = "resposta anônima"
         verbose_name_plural = "respostas anônimas"
 
@@ -358,6 +395,10 @@ class AnonymousComment(models.Model):
     class Meta:
         ordering = ["id"]
         db_table = "avaliacao_comentarios"
+        indexes = [
+            models.Index(fields=["status", "evaluation"], name="comment_status_eval_idx"),
+            models.Index(fields=["evaluation", "status"], name="comment_eval_status_idx"),
+        ]
         verbose_name = "comentário anônimo"
         verbose_name_plural = "comentários anônimos"
 
@@ -386,6 +427,7 @@ class CoordinatorRating(models.Model):
         ordering = ["month"]
         db_table = "avaliacao_notas_coordenacao"
         constraints = [models.CheckConstraint(condition=models.Q(score__gte=1, score__lte=5), name="coordinator_score_1_to_5")]
+        indexes = [models.Index(fields=["school", "month"], name="rating_school_month_idx")]
         verbose_name = "nota anônima da coordenação"
         verbose_name_plural = "notas anônimas da coordenação"
 
@@ -400,6 +442,10 @@ class FeedbackThread(models.Model):
     class Meta:
         ordering = ["-created_at"]
         db_table = "comunicacao_devolutivas"
+        indexes = [
+            models.Index(fields=["school", "coordinator"], name="feedback_school_coord_idx"),
+            models.Index(fields=["school", "teacher"], name="feedback_school_teacher_idx"),
+        ]
         verbose_name = "devolutiva pedagógica"
         verbose_name_plural = "devolutivas pedagógicas"
 
@@ -413,6 +459,7 @@ class FeedbackMessage(models.Model):
     class Meta:
         ordering = ["created_at", "id"]
         db_table = "comunicacao_mensagens_devolutiva"
+        indexes = [models.Index(fields=["thread", "created_at"], name="feedback_message_thread_idx")]
         verbose_name = "mensagem de devolutiva"
         verbose_name_plural = "mensagens de devolutiva"
 
@@ -435,6 +482,7 @@ class Announcement(models.Model):
     class Meta:
         ordering = ["-published_at", "-id"]
         db_table = "comunicacao_avisos"
+        indexes = [models.Index(fields=["school", "published_at"], name="announcement_school_pub_idx")]
         verbose_name = "aviso"
         verbose_name_plural = "avisos"
 
@@ -469,6 +517,7 @@ class EmailDelivery(models.Model):
     class Meta:
         db_table = "comunicacao_entregas_email"
         constraints = [models.UniqueConstraint(fields=["user", "kind", "target_type", "target_id"], name="unique_email_delivery_target")]
+        indexes = [models.Index(fields=["user", "last_attempt_at"], name="delivery_user_attempt_idx")]
         verbose_name = "registro de notificação por email"
         verbose_name_plural = "registros de notificações por email"
 
@@ -487,6 +536,7 @@ class Invitation(models.Model):
     class Meta:
         db_table = "escola_convites"
         ordering = ["-created_at"]
+        indexes = [models.Index(fields=["school", "accepted_at"], name="invitation_school_accepted_idx")]
 
     @property
     def is_valid(self):
@@ -504,6 +554,7 @@ class AuditLog(models.Model):
     class Meta:
         ordering = ["-created_at"]
         db_table = "escola_registros_auditoria"
+        indexes = [models.Index(fields=["created_at"], name="audit_created_idx")]
 
     def __str__(self):
         return f"{self.action} — {self.result}"

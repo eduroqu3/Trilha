@@ -1,0 +1,32 @@
+<div class="results-panel-head">
+  <div class="filter-chips" aria-label="Filtros ativos">
+    {% for chip in chips %}
+      {% if chip.label == "Ciclo" %}
+        <span class="context-chip filter-chip"><span>Ciclo</span>{{ chip.value }}</span>
+      {% else %}
+        <a class="context-chip filter-chip" href="{{ chip.remove_url }}" data-results-chip><span>{{ chip.label }}</span>{{ chip.value }} <b aria-hidden="true">×</b><span class="sr-only">Remover filtro {{ chip.label }}</span></a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="results-panel-tools">
+    <p class="results-live" data-results-status role="status"></p>
+    <a class="button button-secondary button-compact" href="{{ export_url }}" data-results-export>Exportar painel (CSV)</a>
+  </div>
+</div>
+
+<nav class="results-tabs" role="tablist" aria-label="Formas de leitura">
+  {% for key, label in tabs %}
+    <a href="{{ results_url }}&aba={{ key }}" role="tab" id="results-tab-{{ key }}" aria-controls="results-section-{{ key }}" aria-selected="{% if key == tab %}true{% else %}false{% endif %}"{% if key == tab %} class="is-current"{% endif %} data-results-tab="{{ key }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="results-tab-panels">
+  {% for key, label in tabs %}
+    <section id="results-section-{{ key }}" class="results-section" role="tabpanel" aria-labelledby="results-tab-{{ key }}" data-results-section="{{ key }}"{% if key != tab %} hidden{% endif %}>
+      {% if key == "visao-geral" %}{% include "accounts/_results_overview.html" %}
+      {% elif key == "perguntas" %}{% include "accounts/_results_questions.html" %}
+      {% elif key == "vinculos" %}{% include "accounts/_results_links.html" %}
+      {% else %}{% include "accounts/_results_compare.html" %}{% endif %}
+    </section>
+  {% endfor %}
+</div>

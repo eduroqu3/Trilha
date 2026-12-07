@@ -1,4 +1,4 @@
-"""Cenário sintético para o banco de demonstração LOCAL (capturas e vídeos).
+﻿"""Cenário sintético para o banco de demonstração LOCAL (capturas e vídeos).
 
 Este comando NUNCA deve rodar no Supabase Trilha. Ele recusa qualquer banco
 cujo host não seja local ou cujo nome não comece por "trilha_demo". Não envia
@@ -162,9 +162,8 @@ def main():
         approval_status=School.ApprovalStatus.APPROVED,
         approved_at=now - timedelta(days=90),
         approved_by=admin,
-        reminders_enabled=True,
-        reminder_offsets=[7, 3, 0],
-        last_reminder_run_at=now - timedelta(days=1),
+        address_city="São Paulo",
+        address_state="SP",
     )
     coordinator = new_user("coordenacao@trilha.demo", "Helena", "Duarte", User.Role.COORDINATOR, school)
     school.created_by = coordinator
@@ -366,7 +365,7 @@ def main():
         [
             EmailDelivery(
                 user=student,
-                kind="lembrete_ciclo",
+                kind="announcement_new",
                 target_type="ciclo",
                 target_id=str(current.pk),
                 sent_at=now - timedelta(days=1),
@@ -378,7 +377,7 @@ def main():
     )
     EmailDelivery.objects.create(
         user=students[0],
-        kind="lembrete_ciclo",
+        kind="announcement_new",
         target_type="ciclo",
         target_id="previa",
         status=EmailDelivery.Status.FAILED,

@@ -1,0 +1,111 @@
+{% load l10n %}
+<section class="panel-card results-card" aria-labelledby="dimensions-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">DIMENSÕES</p>
+      <h2 id="dimensions-title">Comparação por {{ dimension_label|lower }}</h2>
+      <p class="card-sub">O recorte atual agrupado por {{ dimension_label|lower }}; grupos com menos de {{ minimum }} respostas aparecem ocultos.</p>
+    </div>
+    <a class="button button-secondary button-compact" href="{{ dimension_export_url }}" data-results-export>Exportar tabela (CSV)</a>
+  </div>
+
+  {% if dimension_bars.rows %}
+    <figure class="chart-figure">
+      <svg viewBox="0 0 {{ dimension_bars.width }} {{ dimension_bars.height }}" role="img" aria-labelledby="dimension-bars-title">
+        <title id="dimension-bars-title">Média por {{ dimension_label|lower }} (escala de 1 a 5)</title>
+        {% for bar in dimension_bars.rows %}
+          <text class="chart-row-label" x="{{ bar.label_x }}" y="{{ bar.y }}" dy="16">{{ bar.label|truncatechars:26 }}</text>
+          <rect class="chart-bar-track" x="{{ bar.bar_x }}" y="{{ bar.y }}" width="{{ dimension_bars.track_width|unlocalize }}" height="12" rx="6"></rect>
+          <rect class="chart-bar" x="{{ bar.bar_x }}" y="{{ bar.y }}" width="{{ bar.bar_width|unlocalize }}" height="12" rx="6"></rect>
+          <text class="chart-row-value" x="{{ bar.value_x }}" y="{{ bar.y }}" dy="11">{% if bar.value is not None %}{{ bar.value|floatformat:2 }}{% else %}—{% endif %}</text>
+        {% endfor %}
+      </svg>
+      <figcaption>Primeiros {{ dimension_bars.rows|length }} grupos na ordem alfabética. Barras vazias indicam amostra insuficiente.</figcaption>
+    </figure>
+  {% else %}
+    <p class="empty-state">Não há grupos com respostas suficientes neste recorte.</p>
+  {% endif %}
+
+  {% if dimension_dumbbell.rows %}
+    <figure class="chart-figure">
+      <svg viewBox="0 0 {{ dimension_dumbbell.width }} {{ dimension_dumbbell.height }}" role="img" aria-labelledby="dumbbell-title">
+        <title id="dumbbell-title">Média do ciclo atual e do anterior por {{ dimension_label|lower }}</title>
+        {% for line in dimension_dumbbell.grid %}
+          <line class="chart-grid-line" x1="{{ line.x|unlocalize }}" y1="0" x2="{{ line.x|unlocalize }}" y2="{{ dimension_dumbbell.height }}"></line>
+          <text class="chart-axis-label" x="{{ line.x|unlocalize }}" y="{{ dimension_dumbbell.height }}" dy="-4" text-anchor="middle">{{ line.value }}</text>
+        {% endfor %}
+        {% for row in dimension_dumbbell.rows %}
+          <text class="chart-row-label" x="{{ dimension_dumbbell.padding }}" y="{{ row.y|unlocalize }}" dy="4">{{ row.label|truncatechars:26 }}</text>
+          <line class="dumbbell-link" x1="{{ row.previous_x|unlocalize }}" y1="{{ row.y|unlocalize }}" x2="{{ row.current_x|unlocalize }}" y2="{{ row.y|unlocalize }}"></line>
+          <circle class="dumbbell-previous" cx="{{ row.previous_x|unlocalize }}" cy="{{ row.y|unlocalize }}" r="5"><title>{{ row.label }} no ciclo anterior: {{ row.previous_average|floatformat:2 }}</title></circle>
+          <circle class="dumbbell-current" cx="{{ row.current_x|unlocalize }}" cy="{{ row.y|unlocalize }}" r="5"><title>{{ row.label }} no ciclo atual: {{ row.average|floatformat:2 }}</title></circle>
+        {% endfor %}
+      </svg>
+      <figcaption>Ponto claro: ciclo anterior ({{ previous_period.name|default:"sem ciclo anterior" }}). Ponto escuro: ciclo atual. Escala de 1 a 5.</figcaption>
+    </figure>
+  {% endif %}
+
+  <div class="panel-list" data-panel-list data-page-size="{{ page_size }}">
+    <div class="list-toolbar">
+      <label class="search-field">
+        <span class="sr-only">Buscar {{ dimension_label|lower }}</span>
+        <input type="search" placeholder="Buscar {{ dimension_label|lower }}" data-list-search>
+      </label>
+      <label class="list-sort-control">
+        <span>Ordenar por</span>
+        <select data-list-sort-field>
+          {% for key, label in sorts %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="list-sort-control">
+        <span>Direção</span>
+        <select data-list-sort-direction>
+          <option value="asc">Crescente</option>
+          <option value="desc">Decrescente</option>
+        </select>
+      </label>
+    </div>
+    {% if dimension_rows %}
+      <div class="table-wrap">
+        <table class="data-table panel-table">
+          <caption class="sr-only">Médias por {{ dimension_label|lower }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ dimension_label }}</th>
+              <th scope="col">Média</th>
+              <th scope="col">Respostas</th>
+              <th scope="col">Favorável</th>
+              <th scope="col">Participação</th>
+              <th scope="col">Variação</th>
+              <th scope="col"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody data-list-body>
+            {% for row in dimension_rows %}
+              <tr data-list-item data-label="{{ row.label }}" data-average="{{ row.average|default_if_none:'-1'|unlocalize }}" data-responses="{{ row.metrics.response_count }}" data-favorable="{{ row.favorable|default_if_none:'-1'|unlocalize }}">
+                <th scope="row">{{ row.label }}</th>
+                <td>{% if row.general.released %}{{ row.average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+                <td>{{ row.metrics.response_count }}</td>
+                <td>{% if row.favorable is not None %}{{ row.favorable|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>{% if row.participation.rate is not None %}{{ row.participation.rate|floatformat:1 }}%{% else %}—{% endif %}</td>
+                <td>
+                  {% if row.delta is not None %}
+                    <span class="compare-delta signal-{{ row.signal|slugify }}">{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:2 }}</span>
+                  {% else %}—{% endif %}
+                </td>
+                <td><a class="text-link" href="{{ results_url }}{% if dimension == 'teacher' %}&professor={{ row.id }}{% elif dimension == 'subject' %}&disciplina={{ row.id }}{% else %}&turma={{ row.id }}{% endif %}" data-results-link>Ver recorte</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="list-pagination" data-list-pagination hidden>
+        <button type="button" data-page-previous aria-label="Página anterior">‹</button>
+        <span data-page-status>Página 1</span>
+        <button type="button" data-page-next aria-label="Próxima página">›</button>
+      </div>
+    {% else %}
+      <p class="empty-state">Nenhum grupo neste recorte.</p>
+    {% endif %}
+  </div>
+</section>

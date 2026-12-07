@@ -1,11 +1,11 @@
-from django.contrib import messages
+﻿from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
-from django.http import Http404, HttpResponse
+from django.db.models import Count
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
@@ -33,30 +33,13 @@ from .cycle_config import (
     selection_queryset,
     step_state,
 )
-from .evaluation_metrics import (
-    MINIMUM_DISCLOSURE_COUNT,
-    answers_cache,
-    comparable_periods,
-    comparison_metrics,
-    coordinator_metrics,
-    enrollments_for,
-    equivalence_key,
-    evaluation_metrics,
-    group_metrics,
-    line_chart_series,
-    metrics_from_cache,
-    participation_metrics,
-    previous_comparable_period,
-    question_ids_by_period,
-    svg_line_chart,
-)
+from .evaluation_metrics import MINIMUM_DISCLOSURE_COUNT
 from .forms import CycleDataForm, CycleQuestionnaireForm, UserEditForm
 from .email_notifications import send_once
-from .reminder_delivery import send_school_reminders_now
+from .results_panel import RESULTS_TABS, build_coordination_panel
 from .models import (
     AnonymousComment,
     Classroom,
-    EmailDelivery,
     EvaluationPeriod,
     EvaluationQuestion,
     Invitation,
@@ -69,25 +52,7 @@ from .utils import log_event
 User = get_user_model()
 
 MINIMUM_DISCLOSURE_COUNT = MINIMUM_DISCLOSURE_COUNT
-
-RESULTS_TABS = (
-    ("visao-geral", "Visão geral"),
-    ("vinculo", "Por vínculo"),
-    ("professor", "Por professor"),
-    ("disciplina", "Por disciplina"),
-    ("turma", "Por turma"),
-    ("comparar", "Comparar ciclos"),
-)
-
-REMINDER_KIND_LABELS = {
-    "evaluation_opened": "Abertura de avaliação",
-    "evaluation_closing": "Encerramento próximo",
-    "evaluation_closing_coordinator": "Encerramento (coordenação)",
-    "feedback_reply_reminder": "Devolutiva aguardando resposta",
-    "moderation_pending": "Comentário aguardando revisão",
-    "coordinator_rating_available": "Avaliação da coordenação disponível",
-}
-
+MODERATION_PAGE_SIZE = 8
 
 def _coordinator_school(request):
     user = request.user
@@ -573,217 +538,36 @@ def cycle_questionnaire_preview_view(request, period_id):
     })
 
 
-def _filtered_evaluations(period, filters):
-    evaluations = period_evaluations(period)
-    if filters.get("professor"):
-        evaluations = evaluations.filter(teaching_assignment__teacher_id=filters["professor"])
-    if filters.get("disciplina"):
-        evaluations = evaluations.filter(teaching_assignment__subject_id=filters["disciplina"])
-    if filters.get("turma"):
-        evaluations = evaluations.filter(teaching_assignment__classroom_id=filters["turma"])
-    return evaluations
-
-
-def _filtered_comparison(current, previous, filters, current_metrics=None, previous_metrics=None):
-    if not previous:
-        return comparison_metrics(current, previous)
-    if equivalence_key(current) != equivalence_key(previous):
-        return comparison_metrics(current, previous)
-    if current_metrics is None:
-        current_metrics = group_metrics(_filtered_evaluations(current, filters))
-    if previous_metrics is None:
-        previous_metrics = group_metrics(_filtered_evaluations(previous, filters))
-    if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
-        return {
-            "valid": False,
-            "reason": "Com estes filtros, um dos ciclos não reúne o mínimo de cinco respostas para divulgação segura.",
-        }
-    current_average = current_metrics["general"]["average"]
-    previous_average = previous_metrics["general"]["average"]
-    delta = round(current_average - previous_average, 2)
-    from .evaluation_metrics import change_signal
-
-    return {
-        "valid": True,
-        "current": {"period": current, "average": current_average, "count": current_metrics["general"]["count"]},
-        "previous": {"period": previous, "average": previous_average, "count": previous_metrics["general"]["count"]},
-        "delta": delta,
-        "signal": change_signal(delta),
-    }
-
-
-def _dimension_rows(evaluations, key, label, cache=None, question_ids=None, enrollments=None):
-    groups = {}
-    for evaluation in evaluations:
-        assignment = evaluation.teaching_assignment
-        if key == "teacher":
-            group_id, group_label = assignment.teacher_id, assignment.teacher.get_full_name() or assignment.teacher.email
-        elif key == "subject":
-            group_id, group_label = assignment.subject_id, assignment.subject.name
-        else:
-            group_id, group_label = assignment.classroom_id, assignment.classroom.name
-        groups.setdefault(group_id, {"id": group_id, "label": group_label, "evaluations": []})
-        groups[group_id]["evaluations"].append(evaluation)
-    if enrollments is None:
-        enrollments = enrollments_for(evaluations)
-    rows = []
-    for group in groups.values():
-        if cache is not None:
-            metrics = metrics_from_cache(cache, group["evaluations"], question_ids)
-        else:
-            metrics = group_metrics(group["evaluations"])
-        rows.append({
-            **group,
-            "metrics": metrics,
-            "participation": participation_metrics(
-                group["evaluations"],
-                response_count=metrics["response_count"],
-                enrollments_by_classroom=enrollments,
-            ),
-            "evaluation_count": len(group["evaluations"]),
-        })
-    rows.sort(key=lambda row: row["label"].lower())
-    return rows
-
-
-def _results_context(request, school):
-    periods = list(
-        EvaluationPeriod.objects.filter(school=school, is_published=True).order_by("-starts_on", "-pk")
+def _is_ajax(request):
+    return (
+        request.headers.get("x-requested-with") == "XMLHttpRequest"
+        or request.GET.get("parcial") == "1"
     )
-    if not periods:
-        return {"periods": [], "tab": "visao-geral", "tabs": RESULTS_TABS}
-    period_id = request.GET.get("ciclo", "")
-    period = next((item for item in periods if str(item.pk) == period_id), None)
-    if period is None:
-        period = next((item for item in periods if item.is_open), periods[0])
-    tab = request.GET.get("aba", "visao-geral")
-    if tab not in dict(RESULTS_TABS):
-        tab = "visao-geral"
-    filters = {
-        "professor": request.GET.get("professor", "") if request.GET.get("professor", "").isdigit() else "",
-        "disciplina": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
-        "turma": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
-    }
-    selected_periods = comparable_periods(period, limit=5, periods=periods)
-    chart_periods = list(reversed(selected_periods)) + [period]
-    previous = selected_periods[0] if selected_periods else None
-    all_periods = {item.pk: item for item in chart_periods + [previous, period] if item}
-    evals_by_period = {
-        pk: list(_filtered_evaluations(item, filters)) for pk, item in all_periods.items()
-    }
-    question_ids = question_ids_by_period(all_periods.values())
-    cache = answers_cache(
-        [evaluation for evaluations in evals_by_period.values() for evaluation in evaluations]
-    )
-    base_list = evals_by_period[period.pk]
-    period_metrics_cache = {}
-
-    def period_metrics(item):
-        if item.pk not in period_metrics_cache:
-            period_metrics_cache[item.pk] = metrics_from_cache(
-                cache, evals_by_period[item.pk], question_ids[item.pk]
-            )
-        return period_metrics_cache[item.pk]
-
-    metrics = period_metrics(period)
-    enrollments = enrollments_for(base_list)
-    participation = participation_metrics(
-        base_list,
-        response_count=metrics["response_count"],
-        enrollments_by_classroom=enrollments,
-    )
-    series = []
-    for chart_period in chart_periods:
-        general = period_metrics(chart_period)["general"]
-        if general["released"]:
-            series.append({"period": chart_period, "value": general["average"], "count": general["count"]})
-    chart = svg_line_chart(series)
-    compare_id = request.GET.get("comparar", "")
-    compare_period = next((item for item in selected_periods if str(item.pk) == compare_id), previous)
-    compare_result = (
-        _filtered_comparison(
-            period,
-            compare_period,
-            filters,
-            current_metrics=metrics,
-            previous_metrics=period_metrics(compare_period),
-        )
-        if compare_period
-        else comparison_metrics(period, None)
-    )
-    comparison = _filtered_comparison(
-        period, previous, filters, current_metrics=metrics, previous_metrics=period_metrics(previous) if previous else None
-    )
-    compare_series = series
-    compare_chart = chart
-    dropdown_evaluations = (
-        base_list if not any(filters.values()) else list(period_evaluations(period))
-    )
-    teachers = sorted(
-        {
-            evaluation.teaching_assignment.teacher
-            for evaluation in dropdown_evaluations
-            if evaluation.teaching_assignment.teacher.role == User.Role.TEACHER
-        },
-        key=lambda teacher: ((teacher.first_name or "").lower(), (teacher.last_name or "").lower()),
-    )
-    classrooms = sorted(
-        {evaluation.teaching_assignment.classroom for evaluation in dropdown_evaluations},
-        key=lambda classroom: classroom.name.lower(),
-    )
-    subjects = sorted(
-        {evaluation.teaching_assignment.subject for evaluation in dropdown_evaluations},
-        key=lambda subject: subject.name.lower(),
-    )
-    pending_comments = AnonymousComment.objects.filter(
-        evaluation__period=period,
-        status=AnonymousComment.Status.PENDING,
-    ).count()
-    return {
-        "school": school,
-        "periods": periods,
-        "period": period,
-        "status": _period_status(period, timezone.localdate()),
-        "tab": tab,
-        "tabs": RESULTS_TABS,
-        "filters": filters,
-        "has_filters": any(filters.values()),
-        "teachers": teachers,
-        "classrooms": classrooms,
-        "subjects": subjects,
-        "base_evaluations": base_list,
-        "metrics": metrics,
-        "participation": participation,
-        "previous_period": previous,
-        "comparison": comparison,
-        "chart": chart,
-        "series": series,
-        "compare_periods": selected_periods,
-        "compare_period": compare_period,
-        "compare_result": compare_result,
-        "compare_chart": compare_chart,
-        "compare_series": compare_series,
-        "evaluation_rows": [
-            {
-                "evaluation": evaluation,
-                "metrics": metrics_from_cache(cache, [evaluation], question_ids[period.pk]),
-            }
-            for evaluation in base_list
-        ],
-        "teacher_rows": _dimension_rows(base_list, "teacher", "Professor", cache, question_ids[period.pk], enrollments),
-        "subject_rows": _dimension_rows(base_list, "subject", "Disciplina", cache, question_ids[period.pk], enrollments),
-        "classroom_rows": _dimension_rows(base_list, "classroom", "Turma", cache, question_ids[period.pk], enrollments),
-        "pending_comments": pending_comments,
-        "provisional": period.is_open,
-        "coordinator_metrics": coordinator_metrics(school, timezone.localdate()),
-        "minimum": MINIMUM_DISCLOSURE_COUNT,
-    }
 
 
 @login_required
 def results_view(request):
     school = _coordinator_school(request)
-    return render(request, "accounts/results.html", _results_context(request, school))
+    context = build_coordination_panel(request, school)
+    if context.get("period") and _is_ajax(request):
+        return render(request, "accounts/_results_panel.html", context)
+    return render(request, "accounts/results.html", context)
+
+
+@login_required
+def results_export_view(request):
+    from .report_exports import panel_csv
+
+    kind = request.GET.get("tipo", "painel")
+    school = _coordinator_school(request)
+    context = build_coordination_panel(request, school)
+    if not context.get("period") or kind not in {"painel", "dimensoes", "vinculos"}:
+        raise Http404
+    content = panel_csv(context, kind)
+    response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="trilha-{kind}-{context["period"].pk}.csv"'
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @login_required
@@ -807,73 +591,21 @@ def moderation_view(request):
     )
     if period_id.isdigit():
         comments = comments.filter(evaluation__period_id=int(period_id))
-    return render(request, "accounts/moderation.html", {
+    paginator = Paginator(comments, MODERATION_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("pagina", 1))
+    query = f"ciclo={period_id}&" if period_id.isdigit() else ""
+    context = {
         "school": school,
-        "comments": comments,
+        "comments": page_obj.object_list,
+        "page_obj": page_obj,
+        "page_size": MODERATION_PAGE_SIZE,
+        "querystring": query,
         "periods": EvaluationPeriod.objects.filter(school=school).order_by("-starts_on"),
         "selected_period": period_id,
-        "pending_count": comments.count(),
-    })
+        "pending_count": paginator.count,
+    }
+    if _is_ajax(request):
+        return render(request, "accounts/_moderation_list.html", context)
+    return render(request, "accounts/moderation.html", context)
 
 
-@login_required
-def reminders_view(request):
-    school = _coordinator_school(request)
-    since = timezone.now() - timezone.timedelta(days=7)
-    deliveries = list(
-        EmailDelivery.objects.filter(user__school=school, last_attempt_at__gte=since)
-        .exclude(kind="demo")
-        .values("kind", "status")
-        .annotate(total=Count("id"))
-        .order_by("kind")
-    )
-    for row in deliveries:
-        row["label"] = REMINDER_KIND_LABELS.get(row["kind"], "Notificação")
-    failures = sum(row["total"] for row in deliveries if row["status"] == EmailDelivery.Status.FAILED)
-    sent = sum(row["total"] for row in deliveries if row["status"] == EmailDelivery.Status.SENT)
-    return render(request, "accounts/reminders.html", {
-        "school": school,
-        "deliveries": deliveries,
-        "sent_count": sent,
-        "failed_count": failures,
-    })
-
-
-@login_required
-def reminders_send_view(request):
-    if request.method != "POST":
-        raise Http404
-    school = _coordinator_school(request)
-    summary = send_school_reminders_now(school)
-    log_event("reminders_sent_manually", actor=request.user, object_type="school", object_id=school.pk)
-    if "falha" in summary.lower() and "0 falha" not in summary.lower():
-        messages.warning(request, summary)
-    else:
-        messages.success(request, summary)
-    return redirect("accounts:reminders")
-
-
-@login_required
-def reminder_preview_view(request):
-    school = _coordinator_school(request)
-    detail = (
-        f"A coordenação da {school.name} envia este lembrete sob demanda para estudantes com avaliação pendente. "
-        "A participação continua anônima."
-    )
-    html = render_to_string("accounts/email_notification.html", {
-        "subject": "Lembrete: avaliação próxima do encerramento na TRILHA",
-        "heading": "O ciclo está perto de encerrar.",
-        "detail": detail,
-        "link": request.build_absolute_uri(reverse("accounts:dashboard")),
-        "school_name": school.name,
-        "kind": "preview",
-        "cta_label": "Responder avaliação",
-        "eyebrow": "LEMBRETE DE PARTICIPAÇÃO",
-        "footer": (
-            "Você recebeu este email porque tem uma avaliação pendente na TRILHA. "
-            "Se já respondeu, ignore esta mensagem."
-        ),
-    })
-    response = HttpResponse(html, content_type="text/html; charset=utf-8")
-    response["Cache-Control"] = "no-store"
-    return response

@@ -392,8 +392,37 @@ class AdminEmailChangeForm(forms.Form):
 class SchoolForm(forms.ModelForm):
     class Meta:
         model = School
-        fields = ["name"]
+        fields = [
+            "name",
+            "address_street",
+            "address_number",
+            "address_complement",
+            "address_district",
+            "address_city",
+            "address_state",
+            "address_postal_code",
+        ]
         labels = {"name": "Nome da escola"}
+        widgets = {
+            "address_street": forms.TextInput(attrs={"autocomplete": "address-line1", "placeholder": "Rua ou avenida"}),
+            "address_number": forms.TextInput(attrs={"placeholder": "Número"}),
+            "address_complement": forms.TextInput(attrs={"placeholder": "Sala, bloco, referência"}),
+            "address_district": forms.TextInput(attrs={"placeholder": "Bairro"}),
+            "address_city": forms.TextInput(attrs={"autocomplete": "address-level2", "placeholder": "Cidade"}),
+            "address_state": forms.TextInput(attrs={"autocomplete": "address-level1", "placeholder": "UF"}),
+            "address_postal_code": forms.TextInput(attrs={"autocomplete": "postal-code", "placeholder": "CEP"}),
+        }
+
+    def clean_address_state(self):
+        value = (self.cleaned_data.get("address_state") or "").strip().upper()
+        return value
+
+    def clean_address_postal_code(self):
+        value = (self.cleaned_data.get("address_postal_code") or "").strip()
+        digits = "".join(char for char in value if char.isdigit())
+        if digits and len(digits) == 8:
+            return f"{digits[:5]}-{digits[5:]}"
+        return value
 
 
 class SchoolDeleteForm(forms.Form):

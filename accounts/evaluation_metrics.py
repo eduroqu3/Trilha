@@ -85,6 +85,7 @@ def _build_question_metrics(grouped):
     by_question = {}
     for row in grouped:
         question = by_question.setdefault(row["question_id"], {
+            "id": row["question_id"],
             "text": row["question__text"],
             "is_general": row["question__is_general"],
             "count": 0,
@@ -99,6 +100,7 @@ def _build_question_metrics(grouped):
     for question in by_question.values():
         if question["count"] < MINIMUM_DISCLOSURE_COUNT:
             questions.append({
+                "id": question["id"],
                 "text": question["text"],
                 "is_general": question["is_general"],
                 "released": False,
@@ -109,6 +111,7 @@ def _build_question_metrics(grouped):
             if item["score"] in counts:
                 counts[item["score"]] = item["count"]
         questions.append({
+            "id": question["id"],
             "text": question["text"],
             "is_general": question["is_general"],
             "released": True,

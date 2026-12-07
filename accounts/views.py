@@ -221,7 +221,15 @@ def dashboard_view(request):
 
 @login_required
 def profile_view(request):
-    can_edit_email = request.user.is_superuser or request.user.role == User.Role.ADMIN
+    can_edit_email = (
+        request.user.is_superuser
+        or request.user.role == User.Role.ADMIN
+        or (
+            request.user.role == User.Role.COORDINATOR
+            and request.user.school_id
+            and request.user.school.is_owned_by(request.user)
+        )
+    )
     form = ProfileForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -236,7 +244,12 @@ def profile_view(request):
 
 @login_required
 def admin_email_change_view(request):
-    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
+    is_creator = (
+        request.user.role == User.Role.COORDINATOR
+        and request.user.school_id
+        and request.user.school.is_owned_by(request.user)
+    )
+    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN or is_creator):
         raise Http404
     form = AdminEmailChangeForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():

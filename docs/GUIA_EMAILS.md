@@ -10,9 +10,8 @@ aviso duas vezes, uma falha fica registrada para nova tentativa e o log
 `email_delivery type=... result=...` não expõe conteúdo nem endereço.
 
 O envio nunca é em massa por decisão de projeto: o plano gratuito do Brevo tem
-limite diário, então cada ação avisa apenas quem precisa saber. Avisos e
-lembretes também são disparados por evento e por pessoa, nunca por lista
-inteira.
+limite diário, então cada ação avisa apenas quem precisa saber. Avisos também
+são disparados por evento e por pessoa, nunca por lista inteira.
 
 ## Avisos transacionais
 
@@ -24,7 +23,7 @@ inteira.
 | `invitation_accepted` | Alguém ativa um convite | Quem convidou |
 | `student_enrolled` | Um aluno já cadastrado entra numa turma | Aluno |
 | `password_changed` | A pessoa troca a própria senha | A própria pessoa |
-| `email_changed` | A administração altera o email de acesso | A própria pessoa |
+| `email_changed` | A administração ou a coordenação criadora altera o próprio email de acesso | A própria pessoa |
 | `temporary_credential` | A coordenação gera uma credencial provisória | Professor ou aluno (sem a senha provisória no texto) |
 | `access_disabled` | A coordenação desativa um acesso | A pessoa desativada |
 | `access_reactivated` | A coordenação reativa um acesso | A pessoa reativada |
@@ -37,22 +36,6 @@ inteira.
 | `feedback_new` | A coordenação abre uma devolutiva | Professor |
 | `feedback_reply` | Chega uma nova mensagem na devolutiva | A outra parte da conversa |
 | `announcement_new` | Um aviso é publicado | Alunos alcançados pelo aviso |
-
-## Lembretes sob demanda
-
-Enviados somente quando a coordenação aciona **Enviar lembretes agora** na tela
-**Lembretes**. Não há envio automático nem cron. O sistema seleciona os avisos
-pertinentes naquele momento e registra cada entrega com `send_once` para evitar
-duplicidades.
-
-| `kind` | Quando é enviado | Para quem |
-| --- | --- | --- |
-| `evaluation_opened` | Ciclo publicado iniciado há até três dias | Alunos que ainda não participaram |
-| `evaluation_closing` | Ciclo publicado termina em até três dias | Alunos que ainda não participaram |
-| `evaluation_closing_coordinator` | Ciclo publicado termina em até três dias | Coordenação |
-| `feedback_reply_reminder` | Devolutiva parada há sete dias | Professor |
-| `moderation_pending` | Há comentário pendente de moderação | Coordenação |
-| `coordinator_rating_available` | A janela de 90 dias libera a avaliação da coordenação | Aluno |
 
 ## Templates próprios
 

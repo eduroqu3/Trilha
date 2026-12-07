@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -56,9 +56,9 @@ def send_once(
         "detail": detail or "Há uma nova atualização disponível na sua área interna.",
         "link": link,
         "cta_label": cta_label or "Abrir a TRILHA",
-        "eyebrow": eyebrow or "LEMBRETE",
+        "eyebrow": eyebrow or "AVISO DA TRILHA",
         "footer": footer or (
-            "Você recebeu este lembrete porque participa da TRILHA. "
+            "Você recebeu este aviso porque participa da TRILHA. "
             "Nenhuma ação é necessária se o assunto já estiver resolvido."
         ),
         "first_name": user.first_name or "",

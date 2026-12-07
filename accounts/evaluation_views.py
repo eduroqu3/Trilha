@@ -4,28 +4,20 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .cycle_config import questions_for_period
 from .evaluation_metrics import (
     MINIMUM_DISCLOSURE_COUNT,
-    answers_cache,
-    change_signal,
     coordinator_metrics,
-    enrollments_for,
-    equivalence_key,
     evaluation_metrics,
-    group_metrics,
-    metrics_from_cache,
-    participation_metrics,
-    previous_comparable_period,
     school_general_metrics,
-    svg_line_chart,
 )
 from .email_notifications import send_once
 from .forms import CoordinatorRatingForm, TeacherEvaluationForm
+from .results_panel import build_teacher_panel
 from .models import (
     AnonymousAnswer,
     AnonymousAnswerSheet,
@@ -262,57 +254,6 @@ def student_evaluations_view(request):
     })
 
 
-def _teacher_periods(teacher):
-    return list(
-        EvaluationPeriod.objects.filter(
-            school=teacher.school,
-            is_published=True,
-            teacher_evaluations__teaching_assignment__teacher=teacher,
-        )
-        .distinct()
-        .order_by("-starts_on", "-pk")
-    )
-
-
-def _teacher_evaluations(teacher, period, classroom_id="", subject_id=""):
-    evaluations = (
-        TeacherEvaluation.objects.filter(
-            period=period,
-            teaching_assignment__teacher=teacher,
-        )
-        .select_related("period", "teaching_assignment__teacher", "teaching_assignment__classroom", "teaching_assignment__subject")
-        .order_by("teaching_assignment__classroom__name", "teaching_assignment__subject__name")
-    )
-    if str(classroom_id).isdigit():
-        evaluations = evaluations.filter(teaching_assignment__classroom_id=int(classroom_id))
-    if str(subject_id).isdigit():
-        evaluations = evaluations.filter(teaching_assignment__subject_id=int(subject_id))
-    return evaluations
-
-
-def _teacher_comparison(teacher, period, previous, filters, current_metrics=None, previous_metrics=None):
-    if not previous:
-        return {"valid": False, "reason": "Ainda não há um ciclo encerrado equivalente para comparar."}
-    if equivalence_key(period) != equivalence_key(previous):
-        return {"valid": False, "reason": "Os ciclos usam perguntas ou escalas diferentes e não são equivalentes."}
-    if current_metrics is None:
-        current_metrics = group_metrics(_teacher_evaluations(teacher, period, **filters))
-    if previous_metrics is None:
-        previous_metrics = group_metrics(_teacher_evaluations(teacher, previous, **filters))
-    if not current_metrics["general"]["released"] or not previous_metrics["general"]["released"]:
-        return {"valid": False, "reason": "Um dos ciclos não reúne o mínimo de cinco respostas para comparação segura."}
-    current_average = current_metrics["general"]["average"]
-    previous_average = previous_metrics["general"]["average"]
-    delta = round(current_average - previous_average, 2)
-    return {
-        "valid": True,
-        "current": {"period": period, "average": current_average, "count": current_metrics["general"]["count"]},
-        "previous": {"period": previous, "average": previous_average, "count": previous_metrics["general"]["count"]},
-        "delta": delta,
-        "signal": change_signal(delta),
-    }
-
-
 @login_required
 def teacher_results_view(request):
     user = request.user
@@ -320,98 +261,31 @@ def teacher_results_view(request):
         from django.http import Http404
 
         raise Http404
-    periods = _teacher_periods(user)
-    selected = None
-    period_id = request.GET.get("ciclo", "")
-    if period_id.isdigit():
-        selected = next((period for period in periods if str(period.pk) == period_id), None)
-    if selected is None and periods:
-        selected = next((period for period in periods if period.is_open), periods[0])
-    filters = {
-        "classroom_id": request.GET.get("turma", "") if request.GET.get("turma", "").isdigit() else "",
-        "subject_id": request.GET.get("disciplina", "") if request.GET.get("disciplina", "").isdigit() else "",
-    }
-    evaluations = list(_teacher_evaluations(user, selected, **filters)) if selected else []
-    previous = previous_comparable_period(selected) if selected else None
-    chart_periods = list(reversed(periods))[-6:]
-    all_periods = {
-        period.pk: period
-        for period in chart_periods + [selected, previous]
-        if period is not None
-    }
-    evals_by_period = {
-        pk: list(_teacher_evaluations(user, period, **filters))
-        for pk, period in all_periods.items()
-    }
-    question_ids = {
-        pk: [question.pk for question in questions_for_period(period)]
-        for pk, period in all_periods.items()
-    }
-    cache = answers_cache(
-        [evaluation for period_evaluations in evals_by_period.values() for evaluation in period_evaluations]
-    )
-    period_metrics_cache = {}
+    context = build_teacher_panel(request, user)
+    if context.get("period") and (
+        request.headers.get("x-requested-with") == "XMLHttpRequest"
+        or request.GET.get("parcial") == "1"
+    ):
+        return render(request, "accounts/_teacher_panel.html", context)
+    return render(request, "accounts/teacher_results.html", context)
 
-    def period_metrics(period):
-        if period.pk not in period_metrics_cache:
-            period_metrics_cache[period.pk] = metrics_from_cache(
-                cache, evals_by_period[period.pk], question_ids[period.pk]
-            )
-        return period_metrics_cache[period.pk]
 
-    comparison = (
-        _teacher_comparison(
-            user,
-            selected,
-            previous,
-            filters,
-            current_metrics=period_metrics(selected),
-            previous_metrics=period_metrics(previous) if previous else None,
-        )
-        if selected
-        else {"valid": False, "reason": ""}
-    )
-    rows = [
-        {"evaluation": evaluation, "metrics": metrics_from_cache(cache, [evaluation], question_ids[selected.pk])}
-        for evaluation in evaluations
-    ]
-    series = []
-    for period in chart_periods:
-        metrics = period_metrics(period)
-        if metrics["general"]["released"]:
-            series.append({"period": period, "value": metrics["general"]["average"], "count": metrics["general"]["count"]})
-    classrooms = Classroom.objects.filter(
-        teaching_assignments__teacher=user, teaching_assignments__evaluations__period=selected
-    ).distinct().order_by("name") if selected else Classroom.objects.none()
-    subjects = Subject.objects.filter(
-        teaching_assignments__teacher=user, teaching_assignments__evaluations__period=selected
-    ).distinct().order_by("name") if selected else Subject.objects.none()
-    return render(request, "accounts/teacher_results.html", {
-        "periods": periods,
-        "period": selected,
-        "status": {
-            "key": "open" if selected and selected.is_open else ("closed" if selected else "empty"),
-            "label": "Em andamento" if selected and selected.is_open else ("Encerrado" if selected else "Sem ciclo"),
-        },
-        "metrics": period_metrics(selected) if selected else group_metrics(evaluations),
-        "participation": participation_metrics(
-            evaluations,
-            response_count=period_metrics(selected)["response_count"] if selected else None,
-            enrollments_by_classroom=enrollments_for(evaluations),
-        ),
-        "rows": rows,
-        "comparison": comparison,
-        "chart": svg_line_chart(series),
-        "series": series,
-        "filters": filters,
-        "classrooms": classrooms,
-        "subjects": subjects,
-        "provisional": bool(selected and selected.is_open),
-        "coordinator_metrics": coordinator_metrics(user.school, timezone.localdate()),
-        "school_metrics": school_general_metrics(
-            TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
-        ),
-    })
+@login_required
+def teacher_results_export_view(request):
+    from django.http import Http404
+
+    from .report_exports import panel_csv
+
+    user = request.user
+    if user.role != User.Role.TEACHER or not user.school_id:
+        raise Http404
+    context = build_teacher_panel(request, user)
+    if not context.get("period"):
+        raise Http404
+    response = HttpResponse(panel_csv(context, "professor"), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="trilha-meus-resultados-{context["period"].pk}.csv"'
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @login_required
@@ -513,6 +387,21 @@ def moderate_comment_view(request, comment_id):
             footer="Você recebeu este aviso porque é o professor desta avaliação. Comentários passam por moderação antes da publicação.",
         )
     messages.success(request, "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado.")
+    message = "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado."
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        period = comment.evaluation.period
+        pending = AnonymousComment.objects.filter(
+            evaluation__period=period,
+            status=AnonymousComment.Status.PENDING,
+        ).count()
+        return JsonResponse({
+            "ok": True,
+            "message": message,
+            "level": "success",
+            "remove": str(comment.pk),
+            "remaining": pending,
+            "period_id": period.pk,
+        })
     if request.POST.get("next") == "moderation":
         return redirect("accounts:moderation")
     return redirect("accounts:evaluation_results", evaluation_id=comment.evaluation_id)

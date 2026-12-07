@@ -1,0 +1,52 @@
+{% load l10n %}
+<section class="panel-card results-card" aria-labelledby="heatmap-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">MATRIZ DE CALOR</p>
+      <h2 id="heatmap-title">{{ dimension_label }} × pergunta</h2>
+      <p class="card-sub">Células escuras indicam valores altos; “—” indica recorte com menos de {{ minimum }} respostas.</p>
+    </div>
+    <div class="segmented-control" role="group" aria-label="Modo da matriz">
+      {% for key, label in heat_modes %}
+        <a href="{{ results_url }}&aba=matriz&matriz={{ key }}" class="{% if key == heat_mode %}is-current{% endif %}"{% if key == heat_mode %} aria-current="true"{% endif %} data-results-mode="{{ key }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% if matrix.columns and matrix.rows %}
+    <div class="heat-legend" aria-hidden="true">
+      <span class="heat-swatch heat-0"></span>baixo
+      <span class="heat-swatch heat-1"></span>
+      <span class="heat-swatch heat-2"></span>
+      <span class="heat-swatch heat-3"></span>
+      <span class="heat-swatch heat-4"></span>alto
+      <span class="heat-legend-note">{% if heat_mode == 'favorable' %}Percentual de notas 4 e 5{% else %}Média na escala de 1 a 5{% endif %}</span>
+    </div>
+    <div class="table-wrap heat-wrap">
+      <table class="data-table heat-table">
+        <caption class="sr-only">Matriz de {{ heat_mode_label|lower }} por {{ dimension_label|lower }} e pergunta</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ dimension_label }}</th>
+            {% for column in matrix.columns %}
+              <th scope="col" title="{{ column.text }}">{{ column.short_text }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in matrix.rows %}
+            <tr>
+              <th scope="row">{{ row.label }}</th>
+              {% for cell in row.cells %}
+                <td class="heat-cell {{ cell.level }}"{% if cell.released %} title="{{ cell.detail }}"{% endif %}>
+                  {% if cell.released %}{{ cell.display }}{% else %}<span aria-hidden="true">—</span><span class="sr-only">Oculto por amostra insuficiente</span>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">A matriz aparece quando o ciclo tem perguntas e {{ dimension_label|lower }}s com respostas.</p>
+  {% endif %}
+</section>

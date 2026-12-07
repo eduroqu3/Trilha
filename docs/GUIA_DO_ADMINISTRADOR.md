@@ -69,7 +69,7 @@ Cuidados:
 
 O **Painel** administrativo dá a visão geral da plataforma: escolas ativas, ciclos registrados e cadastros pendentes. Ele não mostra respostas de estudantes nem resultados por escola.
 
-Para acompanhar a saúde do serviço, a equipe técnica usa os registros de entrega de email e o histórico de lembretes. Esses dados ficam na documentação técnica, no Notion da equipe.
+Para acompanhar a saúde do serviço, a equipe técnica usa os registros de entrega de email. Esses dados ficam na documentação técnica, no Notion da equipe.
 
 ## 6. Boas práticas
 

@@ -1,4 +1,4 @@
-"""Capturas de tela de todas as telas da TRILHA, por perfil e estado.
+﻿"""Capturas de tela de todas as telas da TRILHA, por perfil e estado.
 
 Executa apenas contra o servidor local de demonstração (config.settings.demo),
 que recusa qualquer banco que não seja o PostgreSQL local `trilha_demo`.
@@ -195,8 +195,6 @@ def run_coordinator(browser, width, height, suffix, ids):
         ("resultados-comparar", "/conta/resultados/?aba=comparar", None),
         ("resultados-insuficientes", f"/conta/avaliacoes/professor/{ids['low']}/resultados/", None),
         ("moderacao", "/conta/moderacao/", None),
-        ("lembretes", "/conta/lembretes/", None),
-        ("lembretes-previa", "/conta/lembretes/previa/", None),
         ("devolutivas", "/conta/devolutivas/", None),
         ("devolutiva-detalhe", f"/conta/devolutivas/{ids['thread']}/", None),
         ("devolutiva-nova", "/conta/devolutivas/nova/", None),

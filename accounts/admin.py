@@ -20,14 +20,6 @@ class SchoolAdmin(admin.ModelAdmin):
     list_filter = ("approval_status", "is_active")
     search_fields = ("name", "slug", "created_by__email")
     readonly_fields = ("created_at", "approved_at")
-    exclude = (
-        "reminders_enabled",
-        "reminder_days_before",
-        "reminder_offsets",
-        "reminder_send_time",
-        "reminder_timezone",
-        "last_reminder_run_at",
-    )
 admin.site.register(Invitation)
 admin.site.register(AuditLog)
 admin.site.register(Classroom)

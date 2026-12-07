@@ -1,0 +1,42 @@
+{% load l10n %}
+<section class="panel-card results-card" aria-labelledby="questions-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">PERGUNTAS</p>
+      <h2 id="questions-title">Cada pergunta do questionário</h2>
+      <p class="card-sub">Média, percentual favorável (notas 4 e 5) e distribuição; perguntas com menos de {{ minimum }} respostas ficam ocultas.</p>
+    </div>
+  </div>
+  {% if question_rows %}
+    <div class="question-grid">
+      {% for row in question_rows %}
+        <article class="question-card{% if not row.released %} is-locked{% endif %}" id="pergunta-{{ row.id }}">
+          <header class="question-card-head">
+            <h3>{{ row.text }}</h3>
+            {% if row.is_general %}<span class="status-pill is-open">Geral</span>{% endif %}
+          </header>
+          {% if row.released %}
+            <p class="aggregate-score">{{ row.average|floatformat:2 }}<span>{{ row.count }} respostas{% if row.favorable is not None %} · {{ row.favorable|floatformat:1 }}% favorável{% endif %}</span></p>
+            {% if row.delta is not None %}
+              <p class="compare-delta signal-{{ row.signal|slugify }}">{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:2 }} pontos em relação ao ciclo anterior</p>
+            {% else %}
+              <p class="chart-caption">Sem ciclo anterior equivalente para comparar.</p>
+            {% endif %}
+            <div class="histogram histogram-compact" role="img" aria-label="Distribuição das notas da pergunta {{ forloop.counter }}">
+              {% for bar in row.bars reversed %}
+                <div class="histogram-column" title="Nota {{ bar.score }}: {{ bar.count }} respostas">
+                  <span class="histogram-bar" style="height: {{ bar.height|unlocalize }}%"></span>
+                  <small>{{ bar.score }}</small>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="empty-state">Oculto: o recorte ainda não reúne {{ minimum }} respostas.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">Este ciclo ainda não tem perguntas com respostas suficientes.</p>
+  {% endif %}
+</section>

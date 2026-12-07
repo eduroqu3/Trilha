@@ -37,7 +37,7 @@ O ciclo é a unidade de contexto: todas as avaliações e leituras acontecem den
 | --- | --- |
 | **Aluno** | Responde às avaliações das próprias matrículas, lê avisos e acompanha indicadores liberados |
 | **Professor** | Consulta resultados agregados, conversa por devolutivas e mantém os alunos das suas turmas |
-| **Coordenação** | Organiza pessoas, estrutura, ciclos, lembretes, moderação, avisos e relatórios |
+| **Coordenação** | Organiza pessoas, estrutura, ciclos, o cadastro da escola, moderação, avisos e relatórios |
 | **Administrador** | Analisa cadastros, ativa acessos e conduz demonstrações |
 
 ## 5. O que o TRILHA não é
@@ -49,13 +49,12 @@ O ciclo é a unidade de contexto: todas as avaliações e leituras acontecem den
 
 ## 6. Estado atual
 
-A versão publicada cobre cadastro e aprovação de escola, gestão de usuários e estrutura, ciclos com assistente de quatro etapas, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados com comparação e exportações. A interface foi reformulada em dezembro de 2026, com identidade em creme, verde e dourado, listas pesquisáveis e foco visível para navegação por teclado.
+A versão publicada cobre cadastro e aprovação de escola, gestão de usuários e estrutura, ciclos com assistente de quatro etapas, avaliação docente e da coordenação, moderação, devolutivas, avisos, resultados com comparação e exportações. A interface foi reformulada em dezembro de 2026, com identidade em creme, verde e dourado, listas pesquisáveis e foco visível para navegação por teclado. Em dezembro de 2026, os resultados passaram a usar um painel analítico único com seis leituras (visão geral, perguntas, dimensões, matriz de calor, vínculos e comparação), filtros sem recarga e exportação em CSV, e a funcionalidade de lembretes foi removida.
 
 A fotografia de 05/12/2026 registra 78 testes automatizados aprovados e verificação de configuração sem apontamentos. As capturas usam dados sintéticos.
 
 ## 7. Limites conhecidos
 
-- **Lembretes:** o envio é manual, sob demanda, pela tela da coordenação; não existe cron de lembretes.
 - **Email real:** o envio pelo Brevo depende de remetente verificado e acompanhamento das entregas.
 - **Cold start:** o plano gratuito hiberna o serviço; a primeira visita após inatividade pode demorar.
 - **Acessibilidade:** a última auditoria não encontrou ocorrências críticas, mas a validação com leitor de tela ainda precisa ser concluída.

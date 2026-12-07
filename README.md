@@ -33,7 +33,7 @@ A versão publicada roda em um serviço gratuito que pode hibernar quando fica a
 
 O TRILHA organiza a escuta em quatro momentos:
 
-1. **A escola prepara a rodada.** A coordenação cria um ciclo de avaliação com período, perguntas e participantes, e o sistema calcula os lembretes de abertura e encerramento.
+1. **A escola prepara a rodada.** A coordenação cria um ciclo de avaliação com período, perguntas e participantes, e comunica prazos e novidades pelos avisos da escola.
 2. **O estudante responde.** Cada aluno avalia os professores das suas turmas em uma escala de 1 a 5, com a opção “Não se aplica” e um comentário opcional. A participação é registrada, mas as respostas não ficam ligadas a ela.
 3. **A escola lê o conjunto.** Resultados, perguntas, comentários, filtros e exportações só são liberados a partir de cinco respostas. Abaixo disso, o sistema oculta o dado e explica o motivo.
 4. **A conversa continua.** A coordenação modera comentários, registra devolutivas com cada professor e publica avisos. O que foi escutado vira plano de ação, não nota de ranking.
@@ -46,7 +46,7 @@ Três princípios sustentam o produto: **anonimato por desenho**, **divulgação
 | --- | --- |
 | **Aluno** | Responde às avaliações das próprias matrículas, lê avisos e acompanha os indicadores liberados |
 | **Professor** | Consulta os próprios resultados agregados, conversa por devolutivas e inclui alunos nas turmas sob sua responsabilidade |
-| **Coordenação** | Administra a escola, usuários, turmas, ciclos, questionários, lembretes, moderação, devolutivas, avisos e resultados |
+| **Coordenação** | Administra a escola, usuários, turmas, ciclos, questionários, moderação, devolutivas, avisos e resultados |
 | **Administrador** | Analisa cadastros de escolas, ativa ou desativa acessos e conduz apresentações no modo demonstrativo |
 
 ## Regras de privacidade
@@ -79,10 +79,10 @@ A documentação técnica detalhada — arquitetura, modelo de dados, operação
 
 ## Estado atual
 
-- Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, lembretes, resultados e exportações implementados.
+- Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, resultados e exportações implementados.
 - Interface interna em creme, branco, verde profundo e dourado, com listas pesquisáveis, foco visível e navegação por teclado.
 - Banco PostgreSQL no Supabase, com RLS habilitado e acesso apenas pelo backend.
-- Envio transacional pela API do Brevo, com registro de entregas por email, lembretes sob demanda e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
+- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
 - 86 testes automatizados aprovados e verificação de configuração sem apontamentos.
 - Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
 

@@ -1,0 +1,123 @@
+{% load l10n %}
+<section class="panel-card results-card" aria-labelledby="compare-title">
+  <div class="card-head">
+    <div class="card-head-copy">
+      <p class="result-kicker">COMPARAÇÃO</p>
+      <h2 id="compare-title">Dois ciclos equivalentes, lado a lado</h2>
+      <p class="card-sub">Só entram ciclos encerrados, anteriores e com o mesmo questionário; diferenças não indicam causalidade.</p>
+    </div>
+  </div>
+
+  {% if compare_periods %}
+    <form method="get" class="filter-form filter-form-inline" action="{% if teacher_scope %}{% url 'accounts:teacher_results' %}{% else %}{% url 'accounts:results' %}{% endif %}" data-results-filters aria-label="Escolher ciclo para comparar">
+      <input type="hidden" name="ciclo" value="{{ period.pk }}">
+      <input type="hidden" name="aba" value="comparar">
+      {% if not teacher_scope %}<input type="hidden" name="dimensao" value="{{ dimension }}">{% endif %}
+      {% if filters.professor %}<input type="hidden" name="professor" value="{{ filters.professor }}">{% endif %}
+      {% if filters.disciplina %}<input type="hidden" name="disciplina" value="{{ filters.disciplina }}">{% endif %}
+      {% if filters.turma %}<input type="hidden" name="turma" value="{{ filters.turma }}">{% endif %}
+      <div class="form-field">
+        <label for="compare-period">Comparar {{ period.name }} com</label>
+        <select id="compare-period" name="comparar" data-auto-submit>
+          {% for item in compare_periods %}
+            <option value="{{ item.pk }}"{% if compare_period.pk == item.pk %} selected{% endif %}>{{ item.name }} · {{ item.starts_on|date:"d/m/Y" }} a {{ item.ends_on|date:"d/m/Y" }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button button-primary" type="submit">Comparar</button>
+    </form>
+
+    {% if compare_result.valid %}
+      <div class="compare-pair">
+        <div class="compare-side">
+          <span>{{ compare_result.previous.period.name }}</span>
+          <strong>{{ compare_result.previous.average|floatformat:2 }}</strong>
+          <small>{{ compare_result.previous.count }} respostas</small>
+        </div>
+        <div class="compare-arrow" aria-hidden="true">→</div>
+        <div class="compare-side is-current">
+          <span>{{ compare_result.current.period.name }}</span>
+          <strong>{{ compare_result.current.average|floatformat:2 }}</strong>
+          <small>{{ compare_result.current.count }} respostas</small>
+        </div>
+      </div>
+      <p class="compare-delta signal-{{ compare_result.signal|slugify }}">Variação de {% if compare_result.delta > 0 %}+{% endif %}{{ compare_result.delta|floatformat:2 }} pontos — {{ compare_result.signal }}.</p>
+    {% else %}
+      <p class="inline-note" role="status">{{ compare_result.reason }}</p>
+    {% endif %}
+
+    <figure class="chart-figure">
+      <svg viewBox="0 0 {{ compare_trend.width }} {{ compare_trend.height }}" role="img" aria-labelledby="compare-trend-title">
+        <title id="compare-trend-title">Média geral nos ciclos comparáveis</title>
+        {% for line in compare_trend.grid %}
+          <line class="chart-grid-line" x1="{{ compare_trend.first_x }}" y1="{{ line.y|unlocalize }}" x2="{{ compare_trend.last_x }}" y2="{{ line.y|unlocalize }}"></line>
+          <text class="chart-axis-label" x="{{ compare_trend.first_x|unlocalize }}" y="{{ line.y|unlocalize }}" dy="-4">{{ line.label }}</text>
+        {% endfor %}
+        {% if compare_trend.has_line %}<polyline class="chart-line" points="{{ compare_trend.polyline }}"></polyline>{% endif %}
+        {% for point in compare_trend.points %}
+          <circle class="chart-point" cx="{{ point.x|unlocalize }}" cy="{{ point.y|unlocalize }}" r="5"><title>{{ point.period.name }}: {{ point.value|floatformat:2 }}</title></circle>
+        {% endfor %}
+      </svg>
+      <figcaption>{% for point in compare_trend.points %}{{ point.period.name }}: {{ point.value|floatformat:2 }}{% if not forloop.last %} · {% endif %}{% endfor %}</figcaption>
+    </figure>
+
+    <h3 class="panel-subtitle">Por pergunta</h3>
+    <div class="table-wrap">
+      <table class="data-table panel-table">
+        <caption class="sr-only">Comparação por pergunta entre {{ period.name }} e {{ compare_period.name }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Pergunta</th>
+            <th scope="col">{{ period.name }}</th>
+            <th scope="col">{{ compare_period.name }}</th>
+            <th scope="col">Diferença</th>
+            <th scope="col">Leitura</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in compare_questions %}
+            <tr>
+              <th scope="row">{{ row.text }}</th>
+              <td>{% if row.previous_average is not None %}{{ row.previous_average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+              <td>{% if row.average is not None %}{{ row.average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+              <td>{% if row.delta is not None %}<span class="compare-delta signal-{{ row.signal|slugify }}">{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:2 }}</span>{% else %}—{% endif %}</td>
+              <td>{{ row.signal|default:"sem comparação disponível"|capfirst }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if compare_dimensions %}
+      <h3 class="panel-subtitle">Por {{ dimension_label|lower }}</h3>
+      <div class="table-wrap">
+        <table class="data-table panel-table">
+          <caption class="sr-only">Comparação por {{ dimension_label|lower }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ dimension_label }}</th>
+              <th scope="col">{{ period.name }}</th>
+              <th scope="col">{{ compare_period.name }}</th>
+              <th scope="col">Diferença</th>
+              <th scope="col">Leitura</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in compare_dimensions %}
+              <tr>
+                <th scope="row">{{ row.label }}</th>
+                <td>{% if row.general.released %}{{ row.average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+                <td>{% if row.compare_average is not None %}{{ row.compare_average|floatformat:2 }}{% else %}<span class="status-pill is-waiting">Oculto</span>{% endif %}</td>
+                <td>{% if row.delta is not None %}<span class="compare-delta signal-{{ row.signal|slugify }}">{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:2 }}</span>{% else %}—{% endif %}</td>
+                <td>{{ row.signal|default:"sem comparação disponível"|capfirst }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="empty-state">{{ compare_result.reason }}</p>
+    <p class="chart-caption">Assim que um ciclo encerrado com o mesmo questionário existir, a comparação aparece aqui automaticamente.</p>
+  {% endif %}
+</section>

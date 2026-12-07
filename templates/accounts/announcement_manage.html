@@ -1,4 +1,4 @@
-{% extends "accounts/internal_base.html" %}
+﻿{% extends "accounts/internal_base.html" %}
 {% load static %}
 {% block title %}Avisos — TRILHA{% endblock %}
 {% block extra_head %}{{ block.super }}{% endblock %}
@@ -12,7 +12,7 @@
     <div class="card-head-copy">
       <p class="result-kicker">HISTÓRICO</p>
       <h2 id="announcement-recent-title">Publicações recentes <span class="count-badge">{{ announcements|length }}</span></h2>
-      <p class="card-sub">O aviso aparece na área interna dos destinatários; o e-mail é só um lembrete. Editar mantém as leituras já registradas.</p>
+      <p class="card-sub">O aviso aparece na área interna dos destinatários; o e-mail é só um complemento. Editar mantém as leituras já registradas.</p>
     </div>
   </div>
   {% if announcements %}
@@ -52,7 +52,7 @@
   </dialog>
 {% else %}
   <dialog class="app-dialog" id="modal-aviso" {% if open_modal == 'aviso' %}data-auto-open{% endif %} aria-labelledby="aviso-title">
-    <div class="dialog-head"><p class="result-kicker">PUBLICAR</p><h2 id="aviso-title">Novo aviso</h2><p class="card-sub">Escolha quem deve receber. O aviso fica disponível na área interna e o e-mail é apenas um lembrete.</p></div>
+    <div class="dialog-head"><p class="result-kicker">PUBLICAR</p><h2 id="aviso-title">Novo aviso</h2><p class="card-sub">Escolha quem deve receber. O aviso fica disponível na área interna e o e-mail é apenas um complemento.</p></div>
     <form method="post" id="announcement-form">{% csrf_token %}
       {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}

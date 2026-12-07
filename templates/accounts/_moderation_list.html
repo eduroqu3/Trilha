@@ -1,0 +1,53 @@
+{% if comments %}
+  <p class="chart-caption moderation-summary" data-moderation-summary>{{ pending_count }} comentário{{ pending_count|pluralize }} aguardando revisão · página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}.</p>
+  <div class="moderation-scroll" data-moderation-list>
+    <div class="moderation-list">
+      {% for comment in comments %}
+        <article class="panel-card moderation-card" data-comment-card="{{ comment.pk }}">
+          <div class="moderation-context">
+            <span class="context-chip"><span>Turma</span>{{ comment.evaluation.teaching_assignment.classroom.name }}</span>
+            <span class="context-chip"><span>Disciplina</span>{{ comment.evaluation.teaching_assignment.subject.name }}</span>
+            <span class="context-chip"><span>Professor</span>{{ comment.evaluation.teaching_assignment.teacher.get_full_name|default:comment.evaluation.teaching_assignment.teacher.email }}</span>
+            <span class="context-chip"><span>Ciclo</span>{{ comment.evaluation.period.name }}</span>
+          </div>
+          <blockquote class="comment-text">{{ comment.text }}</blockquote>
+          <div class="moderation-actions">
+            <form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}" data-moderation-form>
+              {% csrf_token %}
+              <input type="hidden" name="status" value="approved">
+              <input type="hidden" name="next" value="moderation">
+              <button class="button button-primary button-compact" type="submit">Aprovar</button>
+            </form>
+            <form method="post" action="{% url 'accounts:moderate_comment' comment.pk %}" data-moderation-form>
+              {% csrf_token %}
+              <input type="hidden" name="status" value="hidden">
+              <input type="hidden" name="next" value="moderation">
+              <button class="button button-secondary button-compact" type="submit">Ocultar</button>
+            </form>
+            <a class="text-link" href="{% url 'accounts:evaluation_results' comment.evaluation.pk %}">Ver recorte</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+  <nav class="list-pagination" aria-label="Paginação da fila de moderação">
+    {% if page_obj.has_previous %}
+      <a class="page-step" href="?{{ querystring }}pagina={{ page_obj.previous_page_number }}" rel="prev" data-moderation-page aria-label="Página anterior">‹</a>
+    {% else %}
+      <span class="page-step is-disabled" aria-disabled="true" aria-label="Página anterior">‹</span>
+    {% endif %}
+    <span data-page-status>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} comentário{{ page_obj.paginator.count|pluralize }}</span>
+    {% if page_obj.has_next %}
+      <a class="page-step" href="?{{ querystring }}pagina={{ page_obj.next_page_number }}" rel="next" data-moderation-page aria-label="Próxima página">›</a>
+    {% else %}
+      <span class="page-step is-disabled" aria-disabled="true" aria-label="Próxima página">›</span>
+    {% endif %}
+  </nav>
+{% else %}
+  <section class="panel-card" aria-label="Fila vazia">
+    <div class="empty-state empty-state-success">
+      <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v6c0 4.6-3.2 8-8 9-4.8-1-8-4.4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+      <p>Nenhum comentário aguardando revisão neste recorte.</p>
+    </div>
+  </section>
+{% endif %}
