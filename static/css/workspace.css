@@ -2171,13 +2171,10 @@ body.has-modal { overflow: hidden; }
   .scale-option { min-height: 46px; font-size: 12.5px; }
 }
 
-/* 30. Lembretes ------------------------------------------------------------- */
-.panel-stack { display: grid; gap: 24px; align-content: start; min-width: 0; }
+/* 30. Formulários de configuração ------------------------------------------- */
 .check-fieldset { margin: 18px 0 0; padding: 0; background: transparent; border: 0; }
 .check-fieldset legend { margin-bottom: 0; }
 .check-fieldset .form-help { margin: 3px 0 9px; }
-.form-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 0; padding-top: 18px; border-top: 1px solid var(--line); }
-.form-meta { color: var(--muted); font-size: 11px; }
 @media (max-width: 560px) {
   .page-actions form { width: 100%; }
   .page-actions form .button { width: 100%; }

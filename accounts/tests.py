@@ -8,7 +8,7 @@ from urllib import error
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from django.utils import timezone
 
 from .email_backend import BrevoEmailBackend
@@ -935,18 +935,6 @@ class CommunicationFlowTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertNotIn("event-1", mail.outbox[0].body)
         self.assertEqual(EmailDelivery.objects.filter(user=self.teacher, sent_at__isnull=False).count(), 1)
-
-    def test_reminders_feature_is_fully_removed(self):
-        self.client.force_login(self.coordinator)
-        for name in ("accounts:reminders", "accounts:reminders_send", "accounts:reminder_preview"):
-            with self.subTest(name=name):
-                with self.assertRaises(NoReverseMatch):
-                    reverse(name)
-        dashboard = self.client.get(reverse("accounts:dashboard"))
-        self.assertNotContains(dashboard, "Lembretes")
-        self.assertNotContains(dashboard, "/lembretes/")
-        with self.assertRaises(ImportError):
-            __import__("accounts.reminder_delivery")
 
 
 class InternalNavigationAndFeedbackTests(TestCase):

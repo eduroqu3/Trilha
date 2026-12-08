@@ -125,10 +125,10 @@ class _Rendered:
         self.status_code = status_code
 
 
-def notification(slug, title, subject, heading, detail, eyebrow="LEMBRETE",
+def notification(slug, title, subject, heading, detail, eyebrow="AVISO DA TRILHA",
                  cta="Abrir a TRILHA", footer=None, first_name="Marina", link=LINK, school=SCHOOL):
     footer = footer or (
-        "Você recebeu este lembrete porque participa da TRILHA. "
+        "Você recebeu este aviso porque participa da TRILHA. "
         "Nenhuma ação é necessária se o assunto já estiver resolvido."
     )
     context = {
@@ -301,46 +301,6 @@ def email_catalog():
             "Novo aviso na TRILHA",
             "A coordenação publicou o aviso “Reunião de conselho na próxima semana”.",
             cta="Ler os avisos", link="https://trilha.app/conta/avisos/",
-        ),
-        notification(
-            "lembrete-avaliacao-aberta", "Lembrete: avaliação aberta",
-            "Uma avaliação está aberta na TRILHA", "Há uma nova avaliação aberta para você.",
-            "O ciclo “1º Ciclo 2026” está em andamento. Sua participação é anônima e ajuda a escola "
-            "a escutar os estudantes.", first_name="Ana", link="https://trilha.app/conta/painel/",
-        ),
-        notification(
-            "lembrete-avaliacao-encerrando", "Lembrete: avaliação encerrando",
-            "Lembrete: avaliação próxima do encerramento na TRILHA", "O ciclo está perto de encerrar.",
-            "O ciclo “1º Ciclo 2026” termina em 2 dia(s) (20/03/2026). Se você ainda não participou, "
-            "este é um bom momento. Sua resposta continua anônima.",
-            first_name="Ana", link="https://trilha.app/conta/painel/",
-        ),
-        notification(
-            "lembrete-ciclo-coordenacao", "Lembrete: ciclo encerrando (coordenação)",
-            "Um ciclo de avaliação está próximo do encerramento na TRILHA",
-            "Um ciclo de escuta está perto de encerrar.",
-            "O ciclo “1º Ciclo 2026” termina em 2 dia(s) (20/03/2026). Acompanhe a participação em Resultados.",
-            first_name="Helena", cta="Abrir os resultados", link="https://trilha.app/conta/resultados/",
-        ),
-        notification(
-            "lembrete-devolutiva", "Lembrete: devolutiva aguardando",
-            "Lembrete: há uma devolutiva aguardando resposta na TRILHA",
-            "Há uma devolutiva aguardando você.",
-            "A conversa “Acompanhamento do 1º bimestre” está aberta para a sua resposta na área interna.",
-            cta="Responder a devolutiva", link="https://trilha.app/conta/devolutivas/",
-        ),
-        notification(
-            "lembrete-moderacao", "Lembrete: moderação pendente",
-            "Há um comentário aguardando moderação na TRILHA", "Um comentário aguarda revisão.",
-            "A moderação protege estudantes e professores antes de qualquer exibição na área interna.",
-            first_name="Helena", cta="Abrir a moderação", link="https://trilha.app/conta/moderacao/",
-        ),
-        notification(
-            "lembrete-avaliacao-coordenacao", "Lembrete: avaliação da coordenação",
-            "Sua avaliação da coordenação está disponível na TRILHA", "Você já pode avaliar a coordenação.",
-            "A resposta é anônima, sem texto e disponível novamente após o intervalo de 90 dias.",
-            first_name="Ana", cta="Avaliar a coordenação",
-            link="https://trilha.app/conta/avaliacoes/coordenacao/",
         ),
     ]
     emails.append((

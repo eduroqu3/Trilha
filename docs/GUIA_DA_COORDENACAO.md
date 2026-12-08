@@ -143,6 +143,6 @@ No cartão da conta, em **Escola**, a coordenação que criou a escola ajusta no
 
 **Posso excluir um ciclo com respostas?** Não. O sistema bloqueia a exclusão quando há respostas ou comentários e preserva o histórico; restam ajustar as datas ou manter o ciclo encerrado.
 
-**Como aviso a escola sobre um ciclo?** Publique um **Aviso** para alunos, turmas ou pessoas específicas; o envio por email é opcional e complementa o aviso dentro da TRILHA. Não há mais tela de lembretes.
+**Como aviso a escola sobre um ciclo?** Publique um **Aviso** para alunos, turmas ou pessoas específicas; o envio por email é opcional e complementa o aviso dentro da TRILHA.
 
 **Quem pode trocar o email da coordenação?** A coordenação que criou a escola troca o próprio email confirmando a senha; a administração da TRILHA troca o email de qualquer conta.

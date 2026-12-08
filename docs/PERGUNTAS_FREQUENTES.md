@@ -54,7 +54,7 @@ Respostas curtas para as dúvidas mais comuns sobre a plataforma. Cada resposta 
 
 **Posso excluir um ciclo com respostas?** Não. O sistema preserva o histórico e orienta a ajustar as datas ou manter o ciclo encerrado.
 
-**Existem lembretes automáticos?** Não. A funcionalidade de lembretes foi removida; a escola comunica prazos e novidades pelos **Avisos**, que registram leitura e podem ter envio por email como complemento.
+**Como a escola comunica prazos e novidades?** Pelos **Avisos**, que registram a leitura de cada destinatário e podem ter envio por email como complemento.
 
 **Como a coordenação troca o próprio email?** Em **Escola → Alterar meu email** (ou em **Perfil**), confirmando a senha atual. A administração da TRILHA continua podendo trocar o email de qualquer conta.
 

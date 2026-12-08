@@ -49,9 +49,9 @@ O ciclo é a unidade de contexto: todas as avaliações e leituras acontecem den
 
 ## 6. Estado atual
 
-A versão publicada cobre cadastro e aprovação de escola, gestão de usuários e estrutura, ciclos com assistente de quatro etapas, avaliação docente e da coordenação, moderação, devolutivas, avisos, resultados com comparação e exportações. A interface foi reformulada em dezembro de 2026, com identidade em creme, verde e dourado, listas pesquisáveis e foco visível para navegação por teclado. Em dezembro de 2026, os resultados passaram a usar um painel analítico único com seis leituras (visão geral, perguntas, dimensões, matriz de calor, vínculos e comparação), filtros sem recarga e exportação em CSV, e a funcionalidade de lembretes foi removida.
+A versão publicada cobre cadastro e aprovação de escola, gestão de usuários e estrutura, ciclos com assistente de quatro etapas, avaliação docente e da coordenação, moderação, devolutivas, avisos, resultados com comparação e exportações. A interface usa identidade em creme, verde e dourado, listas pesquisáveis e foco visível para navegação por teclado. Os resultados ficam em um painel analítico único com seis leituras (visão geral, perguntas, dimensões, matriz de calor, vínculos e comparação), filtros sem recarga e exportação em CSV.
 
-A fotografia de 05/12/2026 registra 78 testes automatizados aprovados e verificação de configuração sem apontamentos. As capturas usam dados sintéticos.
+A suíte automatizada cobre os fluxos principais e a verificação de configuração do Django não aponta problemas. Os dados de demonstração são sintéticos.
 
 ## 7. Limites conhecidos
 
