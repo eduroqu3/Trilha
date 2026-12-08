@@ -81,6 +81,8 @@ A execução com `--reset-all` preserva o schema e as migrações e não envia e
 
 O comando cria a conta administrativa `eduardo.v.roque@aluno.senai.br`, coordenações e demais perfis com a senha `Trilha123`, além da escola dedicada à apresentação por QR Code.
 
+Os emails das contas sintéticas são montados com `slugify` a partir de cada parte do nome, então nomes acentuados geram endereços sem acento (`andre.figueiredo@...`). Isso mantém todas as contas compatíveis com o campo de email do formulário de entrada.
+
 ## 6. Monitoramento e verificação
 
 | Verificação | Como fazer |
