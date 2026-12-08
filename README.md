@@ -68,7 +68,7 @@ O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou t
 | Estáticos | CSS e JavaScript próprios, servidos pelo WhiteNoise |
 | Email | API do Brevo, com registro idempotente de entregas |
 | Servidor | Gunicorn, publicado como Web Service no Render |
-| Qualidade | 108 testes automatizados com o `TestCase` do Django |
+| Qualidade | Suíte automatizada com o `TestCase` do Django, cobrindo todos os perfis |
 
 O detalhamento está em [Arquitetura](docs/tecnico/arquitetura.md) e [Modelo de dados](docs/tecnico/modelo-de-dados.md).
 
@@ -166,4 +166,4 @@ O comando `seed_synthetic_data` recria um cenário escolar fictício com escolas
 
 Projeto acadêmico do curso de Desenvolvimento de Sistemas do SENAI Morvan Figueiredo (SESI DEV4), orientado pelo professor Johnny Braga, com os integrantes Eduardo Vieira Roque, Gustavo Costa Trindade, Guilherme Vilares, Aron Maesta e Diogo Ferrata.
 
-A foto da seção “A proposta” é de Vitaly Gariev (`@silverkblack`) na Unsplash, imagem `TB5HpfJf7mA`, salva em `static/img/proposta-estudantes-vitaly-gariev.jpg`, com atribuição visível na landing.
+A imagem de abertura da landing page é de Vitaly Gariev (`@silverkblack`) na Unsplash, imagem `TB5HpfJf7mA`, salva em `static/img/proposta-estudantes-vitaly-gariev.jpg`, com atribuição visível na própria página.
