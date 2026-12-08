@@ -6,7 +6,7 @@ Este documento descreve como a TRILHA é configurada e publicada, quais comandos
 
 | Ambiente | Configuração | Banco | Email |
 | --- | --- | --- | --- |
-| Local | `config.settings.local` | PostgreSQL definido em `DATABASE_URL` | Console |
+| Local | `config.settings.local` | PostgreSQL definido em `DATABASE_URL` | Console (recomendado) ou API do Brevo |
 | Publicado | `config.settings.production` | Supabase Trilha | API do Brevo |
 
 O serviço publicado é um Web Service do Render, declarado em `render.yaml`, com domínio próprio `https://trilhaatual.onrender.com`. O plano é gratuito: a instância hiberna após um período sem visitas e a primeira requisição pode demorar alguns segundos.
