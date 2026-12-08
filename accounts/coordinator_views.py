@@ -1,4 +1,4 @@
-﻿from django.contrib import messages
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -12,7 +12,6 @@ from django.utils import timezone
 from .cycle_config import (
     WIZARD_STEPS,
     WIZARD_STEP_KEYS,
-    active_catalog_questions,
     add_assignments,
     catalog_questions,
     default_selection,
@@ -35,7 +34,8 @@ from .cycle_config import (
 )
 from .evaluation_metrics import MINIMUM_DISCLOSURE_COUNT
 from .forms import CycleDataForm, CycleQuestionnaireForm, UserEditForm
-from .email_notifications import send_once
+from .email_notifications import send_once_async
+from .moderation import MODERATION_PAGE_SIZE, build_moderation_context
 from .results_panel import RESULTS_TABS, build_coordination_panel
 from .models import (
     AnonymousComment,
@@ -47,12 +47,12 @@ from .models import (
     TeacherEvaluation,
     TeachingAssignment,
 )
-from .utils import log_event
+from .utils import is_ajax, log_event
 
 User = get_user_model()
 
 MINIMUM_DISCLOSURE_COUNT = MINIMUM_DISCLOSURE_COUNT
-MODERATION_PAGE_SIZE = 8
+
 
 def _coordinator_school(request):
     user = request.user
@@ -151,7 +151,7 @@ def user_toggle_status_view(request, user_id):
     person.save(update_fields=["status", "is_active", "email_verified"])
     log_event("user_status_changed", actor=request.user, object_type="user", object_id=person.pk, result=result)
     if result == "inactive":
-        send_once(
+        send_once_async(
             user=person,
             kind="access_disabled",
             target_type="user",
@@ -171,7 +171,7 @@ def user_toggle_status_view(request, user_id):
             email_type="security",
         )
     else:
-        send_once(
+        send_once_async(
             user=person,
             kind="access_reactivated",
             target_type="user",
@@ -189,6 +189,18 @@ def user_toggle_status_view(request, user_id):
             email_type="security",
         )
     messages.success(request, message)
+    if is_ajax(request):
+        return JsonResponse({
+            "ok": True,
+            "message": message,
+            "active": person.is_active,
+            "status_label": person.get_status_display(),
+            "credential_url": (
+                reverse("accounts:temporary_credential", args=[person.pk])
+                if person.is_active
+                else ""
+            ),
+        })
     return redirect("accounts:users")
 
 
@@ -200,7 +212,14 @@ def invitation_cancel_view(request, invitation_id):
     invitation = get_object_or_404(Invitation, pk=invitation_id, school=school, accepted_at__isnull=True)
     invitation.delete()
     log_event("invitation_cancelled", actor=request.user, object_type="invitation", object_id=invitation_id)
-    messages.success(request, "Convite cancelado.")
+    message = "Convite cancelado."
+    messages.success(request, message)
+    if is_ajax(request):
+        return JsonResponse({
+            "ok": True,
+            "message": message,
+            "count": Invitation.objects.filter(school=school, accepted_at__isnull=True).count(),
+        })
     return redirect("accounts:users")
 
 
@@ -235,17 +254,19 @@ def _wizard_url(period, step):
 def _wizard_context(request, period, step, form=None):
     validation = questionnaire_validation(period)
     evaluations = list(period_evaluations(period).annotate(sheet_count=Count("answer_sheets")))
+    period._has_responses = any(evaluation.sheet_count for evaluation in evaluations)
     selected_ids = {evaluation.teaching_assignment_id for evaluation in evaluations}
     eligible = list(eligible_assignments(period.school))
-    selection = list(selection_queryset(period))
+    selection = validation["selections"]
     selected_questions = {item.question_id: item for item in selection}
+    catalog = list(catalog_questions())
     catalog_rows = [
         {
             "question": question,
             "selected": question.pk in selected_questions,
             "position": selected_questions[question.pk].position if question.pk in selected_questions else "",
         }
-        for question in catalog_questions()
+        for question in catalog
     ]
     catalog_rows.sort(key=lambda row: (
         0 if row["selected"] else 1,
@@ -269,7 +290,7 @@ def _wizard_context(request, period, step, form=None):
         "step_state": step_state(period, step),
         "validation": validation,
         "evaluations": evaluations,
-        "participants": participants_summary(period),
+        "participants": participants_summary(period, evaluations),
         "participant_count": len(evaluations),
         "selected_assignment_ids": selected_ids,
         "eligible_assignments": eligible,
@@ -277,8 +298,8 @@ def _wizard_context(request, period, step, form=None):
         "new_assignments": [assignment for assignment in eligible if assignment.pk not in selected_ids],
         "selection": selection,
         "catalog_rows": catalog_rows,
-        "catalog": catalog_questions(),
-        "active_catalog": active_catalog_questions(),
+        "catalog": catalog,
+        "active_catalog": [question for question in catalog if question.is_active],
         "questionnaire_locked": questionnaire_is_locked(period),
         "participants_locked": participants_are_locked(period),
         "is_draft": not period.is_published,
@@ -430,7 +451,7 @@ def cycle_wizard_view(request, period_id=None, step="dados"):
                 period.teacher_evaluations.values_list("teaching_assignment__teacher_id", flat=True)
             )
             for teacher in User.objects.filter(pk__in=teacher_ids, school=school):
-                send_once(
+                send_once_async(
                     user=teacher,
                     kind="cycle_activated",
                     target_type="evaluation_period",
@@ -464,15 +485,13 @@ def cycle_wizard_view(request, period_id=None, step="dados"):
 def cycle_detail_view(request, period_id):
     school = _coordinator_school(request)
     period = get_object_or_404(EvaluationPeriod, pk=period_id, school=school)
-    evaluations = (
-        period_evaluations(period)
-        .annotate(response_count=Count("answer_sheets"))
-    )
+    evaluations = list(period_evaluations(period).annotate(sheet_count=Count("answer_sheets")))
+    period._has_responses = any(evaluation.sheet_count for evaluation in evaluations)
     rows = [
         {
             "evaluation": evaluation,
-            "response_count": evaluation.response_count,
-            "released": evaluation.response_count >= MINIMUM_DISCLOSURE_COUNT,
+            "response_count": evaluation.sheet_count,
+            "released": evaluation.sheet_count >= MINIMUM_DISCLOSURE_COUNT,
         }
         for evaluation in evaluations
     ]
@@ -480,6 +499,7 @@ def cycle_detail_view(request, period_id):
         evaluation__period=period,
         status=AnonymousComment.Status.PENDING,
     ).count()
+    validation = questionnaire_validation(period)
     return render(request, "accounts/cycle_detail.html", {
         "school": school,
         "period": period,
@@ -488,9 +508,9 @@ def cycle_detail_view(request, period_id):
         "released_count": sum(1 for row in rows if row["released"]),
         "total_responses": sum(row["response_count"] for row in rows),
         "pending_comments": pending_comments,
-        "validation": questionnaire_validation(period),
-        "selection": list(selection_queryset(period)),
-        "participants": participants_summary(period),
+        "validation": validation,
+        "selection": validation["selections"],
+        "participants": participants_summary(period, evaluations),
         "is_draft": not period.is_published,
         "participants_locked": participants_are_locked(period),
         "questionnaire_locked": questionnaire_is_locked(period),
@@ -539,10 +559,7 @@ def cycle_questionnaire_preview_view(request, period_id):
 
 
 def _is_ajax(request):
-    return (
-        request.headers.get("x-requested-with") == "XMLHttpRequest"
-        or request.GET.get("parcial") == "1"
-    )
+    return is_ajax(request)
 
 
 @login_required
@@ -574,38 +591,7 @@ def results_export_view(request):
 def moderation_view(request):
     school = _coordinator_school(request)
     period_id = request.GET.get("ciclo", "") or request.GET.get("periodo", "")
-    comments = (
-        AnonymousComment.objects.filter(
-            evaluation__period__school=school,
-            status=AnonymousComment.Status.PENDING,
-        )
-        .select_related(
-            "evaluation__period",
-            "evaluation__teaching_assignment__teacher",
-            "evaluation__teaching_assignment__classroom",
-            "evaluation__teaching_assignment__subject",
-        )
-        .annotate(response_count=Count("evaluation__answer_sheets", distinct=True))
-        .filter(response_count__gte=MINIMUM_DISCLOSURE_COUNT)
-        .order_by("evaluation__period__starts_on", "evaluation__teaching_assignment__classroom__name")
-    )
-    if period_id.isdigit():
-        comments = comments.filter(evaluation__period_id=int(period_id))
-    paginator = Paginator(comments, MODERATION_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("pagina", 1))
-    query = f"ciclo={period_id}&" if period_id.isdigit() else ""
-    context = {
-        "school": school,
-        "comments": page_obj.object_list,
-        "page_obj": page_obj,
-        "page_size": MODERATION_PAGE_SIZE,
-        "querystring": query,
-        "periods": EvaluationPeriod.objects.filter(school=school).order_by("-starts_on"),
-        "selected_period": period_id,
-        "pending_count": paginator.count,
-    }
+    context = build_moderation_context(school, period_id, request.GET.get("pagina", 1))
     if _is_ajax(request):
         return render(request, "accounts/_moderation_list.html", context)
     return render(request, "accounts/moderation.html", context)
-
-

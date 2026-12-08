@@ -6,17 +6,21 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
 from .cycle_config import questions_for_period
 from .evaluation_metrics import (
     MINIMUM_DISCLOSURE_COUNT,
     coordinator_metrics,
+    evaluation_is_released,
     evaluation_metrics,
     school_general_metrics,
 )
-from .email_notifications import send_once
+from .email_notifications import send_once_async
 from .forms import CoordinatorRatingForm, TeacherEvaluationForm
+from .moderation import build_moderation_context
 from .results_panel import build_teacher_panel
 from .models import (
     AnonymousAnswer,
@@ -125,7 +129,7 @@ def student_evaluation_view(request, evaluation_id):
             messages.info(request, "Sua participação neste ciclo já foi registrada.")
             return redirect("accounts:dashboard")
         if released_now:
-            send_once(
+            send_once_async(
                 user=locked_evaluation.teaching_assignment.teacher,
                 kind="results_released",
                 target_type="teacher_evaluation",
@@ -208,7 +212,7 @@ def student_evaluations_view(request):
 
         raise Http404
     today = timezone.localdate()
-    classroom_ids = Enrollment.objects.filter(student=user).values_list("classroom_id", flat=True)
+    classroom_ids = list(Enrollment.objects.filter(student=user).values_list("classroom_id", flat=True))
     evaluations = (
         TeacherEvaluation.objects.filter(
             teaching_assignment__classroom_id__in=classroom_ids,
@@ -250,7 +254,7 @@ def student_evaluations_view(request):
         "school_metrics": school_general_metrics(
             TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=user.school).select_related("period")
         ),
-        "enrollment_count": Enrollment.objects.filter(student=user).count(),
+        "enrollment_count": len(set(classroom_ids)),
     })
 
 
@@ -348,12 +352,17 @@ def moderate_comment_view(request, comment_id):
         raise Http404
     school = _school_for_coordinator(request)
     comment = get_object_or_404(
-        AnonymousComment.objects.select_related("evaluation__period", "evaluation__teaching_assignment__classroom"),
+        AnonymousComment.objects.select_related(
+            "evaluation__period",
+            "evaluation__teaching_assignment__teacher",
+            "evaluation__teaching_assignment__classroom",
+            "evaluation__teaching_assignment__subject",
+        ),
         pk=comment_id,
         evaluation__period__school=school,
         status=AnonymousComment.Status.PENDING,
     )
-    if not evaluation_metrics(comment.evaluation)["released"]:
+    if not evaluation_is_released(comment.evaluation):
         from django.http import Http404
 
         raise Http404
@@ -367,9 +376,10 @@ def moderate_comment_view(request, comment_id):
     comment.moderated_at = timezone.now()
     comment.save(update_fields=["status", "moderated_by", "moderated_at"])
     log_event("anonymous_comment_moderated", actor=request.user, object_type="anonymous_comment", object_id=comment.pk)
+    message = "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado."
     if status == AnonymousComment.Status.APPROVED:
         teacher = comment.evaluation.teaching_assignment.teacher
-        send_once(
+        send_once_async(
             user=teacher,
             kind="comment_published",
             target_type="anonymous_comment",
@@ -386,22 +396,26 @@ def moderate_comment_view(request, comment_id):
             eyebrow="COMENTÁRIO PUBLICADO",
             footer="Você recebeu este aviso porque é o professor desta avaliação. Comentários passam por moderação antes da publicação.",
         )
-    messages.success(request, "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado.")
-    message = "Comentário aprovado para exibição." if status == AnonymousComment.Status.APPROVED else "Comentário ocultado."
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        period = comment.evaluation.period
-        pending = AnonymousComment.objects.filter(
-            evaluation__period=period,
-            status=AnonymousComment.Status.PENDING,
-        ).count()
-        return JsonResponse({
-            "ok": True,
-            "message": message,
-            "level": "success",
-            "remove": str(comment.pk),
-            "remaining": pending,
-            "period_id": period.pk,
-        })
+        period_id = request.POST.get("ciclo", "") or request.GET.get("ciclo", "")
+        page = request.POST.get("pagina", "") or request.GET.get("pagina", "1")
+        context = build_moderation_context(school, period_id, page)
+        return JsonResponse(
+            {
+                "ok": True,
+                "message": message,
+                "level": "success",
+                "remove": str(comment.pk),
+                "remaining": context["pending_count"],
+                "period_id": comment.evaluation.period_id,
+                "page": context["page_obj"].number,
+                "url": f"{reverse('accounts:moderation')}?{context['querystring']}pagina={context['page_obj'].number}",
+                "html": render_to_string(
+                    "accounts/_moderation_list.html", context, request=request
+                ),
+            }
+        )
+    messages.success(request, message)
     if request.POST.get("next") == "moderation":
         return redirect("accounts:moderation")
     return redirect("accounts:evaluation_results", evaluation_id=comment.evaluation_id)

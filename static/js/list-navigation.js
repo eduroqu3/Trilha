@@ -48,7 +48,7 @@
 
     const update = () => {
       const query = normalize(search?.value || "");
-      matchingItems = items.filter((item) => !query || normalize(item.dataset.filterValue || item.textContent).includes(query));
+      matchingItems = items.filter((item) => item.isConnected && (!query || normalize(item.dataset.filterValue || item.textContent).includes(query)));
       const direction = sort?.value === "desc" ? -1 : 1;
       matchingItems.sort((a, b) => {
         const valueA = normalize(a.dataset.sortValue || a.dataset.filterValue || a.textContent);

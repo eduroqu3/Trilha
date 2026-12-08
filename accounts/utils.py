@@ -15,6 +15,14 @@ def log_event(action, *, actor=None, object_type="", object_id="", result="succe
     return AuditLog.objects.create(actor=actor, action=action, object_type=object_type, object_id=str(object_id), result=result)
 
 
+def is_ajax(request):
+    """Indica chamadas feitas por JavaScript ou renderização parcial."""
+    return (
+        request.headers.get("x-requested-with") == "XMLHttpRequest"
+        or request.GET.get("parcial") == "1"
+    )
+
+
 def create_invitation(*, email, school, role, invited_by, classroom=None):
     raw_token = secrets.token_urlsafe(32)
     invitation = Invitation.objects.create(

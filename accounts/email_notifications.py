@@ -1,8 +1,9 @@
-﻿import logging
+import logging
+import threading
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -112,4 +113,27 @@ def send_once(
     delivery.last_attempt_at = delivery.sent_at
     delivery.save(update_fields=["status", "error_message", "sent_at", "last_attempt_at"])
     logger.info("email_delivery type=%s result=success", kind)
+    return True
+
+
+def send_once_async(**kwargs):
+    """Envia a notificação sem segurar a resposta da tela.
+
+    Em produção o envio roda em uma thread própria, porque a chamada ao
+    serviço de email leva mais tempo do que a gravação no banco. No ambiente
+    local e nos testes o envio continua síncrono, para que o resultado da
+    ação fique previsível.
+    """
+    if not getattr(settings, "EMAIL_SEND_IN_BACKGROUND", False):
+        return send_once(**kwargs)
+
+    def worker():
+        try:
+            send_once(**kwargs)
+        except Exception:
+            logger.exception("email_delivery background failure")
+        finally:
+            connection.close()
+
+    threading.Thread(target=worker, daemon=True, name="trilha-email").start()
     return True

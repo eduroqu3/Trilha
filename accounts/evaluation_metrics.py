@@ -157,6 +157,11 @@ def evaluation_metrics(evaluation):
     }
 
 
+def evaluation_is_released(evaluation):
+    """Diz se o recorte pode ser divulgado usando uma única consulta."""
+    return evaluation.answer_sheets.count() >= MINIMUM_DISCLOSURE_COUNT
+
+
 def group_metrics(evaluations, questions=None):
     """Agrega respostas de vários vínculos sem expor recortes pequenos."""
     evaluations = list(evaluations)

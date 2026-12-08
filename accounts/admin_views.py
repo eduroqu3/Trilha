@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .evaluation_metrics import coordinator_metrics, school_general_metrics
-from .email_notifications import send_once
+from .email_notifications import send_once, send_once_async
 from .forms import SchoolDeleteForm, SchoolReviewForm
 from .models import EvaluationPeriod, School, Subject, TeacherEvaluation
 from .utils import log_event
@@ -308,7 +308,7 @@ def admin_school_reject_view(request, school_id):
         detail = f"O cadastro da escola {school.name} não foi aprovado nesta análise."
         if note:
             detail += f" Observação da administração: {note}"
-        send_once(
+        send_once_async(
             user=creator,
             kind="school_rejected",
             target_type="school",
@@ -347,7 +347,7 @@ def admin_school_toggle_view(request, school_id):
     )
     for coordinator in User.objects.filter(school=school, role=User.Role.COORDINATOR, status=User.Status.ACTIVE):
         if school.is_active:
-            send_once(
+            send_once_async(
                 user=coordinator,
                 kind="school_reactivated",
                 target_type="school",
@@ -365,7 +365,7 @@ def admin_school_toggle_view(request, school_id):
                 email_type="school-status",
             )
         else:
-            send_once(
+            send_once_async(
                 user=coordinator,
                 kind="school_deactivated",
                 target_type="school",
@@ -410,7 +410,7 @@ def admin_school_delete_view(request, school_id):
         User.objects.filter(school=school).update(status=User.Status.DISABLED, is_active=False)
         log_event("school_deleted_by_admin", actor=admin, object_type="school", object_id=school.pk)
     for coordinator in coordinators:
-        send_once(
+        send_once_async(
             user=coordinator,
             kind="school_removed",
             target_type="school",

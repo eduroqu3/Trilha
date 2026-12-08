@@ -4,14 +4,14 @@
 {% block eyebrow %}ORGANIZAÇÃO DA ESCOLA{% endblock %}
 {% block heading %}Estrutura{% endblock %}
 {% block intro %}Turmas, disciplinas e vínculos de ensino que sustentam os ciclos de escuta.{% endblock %}
-{% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong>{% if include_inactive %} · <a class="text-link" href="{% url 'accounts:structure' %}">Ocultar inativos</a>{% elif inactive_classrooms or inactive_subjects %} · <a class="text-link" href="{% url 'accounts:structure' %}?inativos=1">Mostrar inativos ({{ inactive_classrooms|add:inactive_subjects }})</a>{% endif %}</p>{% endblock %}
+{% block page_context %}<p class="page-context">Instituição <strong>{{ school.name }}</strong>{% if include_inactive %} · <a class="text-link" href="{% url 'accounts:structure' %}">Ocultar inativos</a>{% else %} · <a class="text-link" href="{% url 'accounts:structure' %}?inativos=1" data-inactive-link{% if not inactive_classrooms and not inactive_subjects %} hidden{% endif %}>Mostrar inativos ({{ inactive_classrooms|add:inactive_subjects }})</a>{% endif %}</p>{% endblock %}
 {% block card %}
 <div class="structure-stack">
   <section class="panel-card structure-card" aria-labelledby="classrooms-title">
     <div class="card-head">
       <div class="card-head-copy">
         <p class="result-kicker">TURMAS</p>
-        <h2 id="classrooms-title">Turmas <span class="count-badge">{{ classrooms|length }}</span></h2>
+        <h2 id="classrooms-title">Turmas <span class="count-badge" data-count="turmas">{{ classrooms|length }}</span></h2>
         <p class="card-sub">Cada turma reúne alunos e vínculos de ensino de um ano letivo.</p>
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-turma">Adicionar turma <span aria-hidden="true">+</span></button>{% endif %}
@@ -26,15 +26,15 @@
     {% if classrooms %}
       <ul class="data-list" data-classroom-list data-paginated-list data-page-size="4" data-empty-text="Nenhuma turma corresponde à pesquisa." id="classroom-list" data-item-label="turmas" data-item-label-one="turma">
         {% for classroom in classrooms %}
-          <li data-list-item data-sort-value="{{ classroom.name|lower }}" data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}">
+          <li data-list-item data-ajax-item data-sort-value="{{ classroom.name|lower }}" data-filter-value="{{ classroom.name|lower }} {{ classroom.academic_year }}">
             <span class="data-main">
-              <strong>{{ classroom.name }}{% if not classroom.is_active %} <span class="status-pill status-closed">Inativa</span>{% endif %}</strong>
+              <strong>{{ classroom.name }} <span class="status-pill status-closed" data-status-pill{% if classroom.is_active %} hidden{% endif %}>Inativa</span></strong>
               <small>Ano letivo {{ classroom.academic_year }}</small>
             </span>
             <span class="data-meta">{% with total_matriculas=classroom.enrollments.all|length %}<span class="response-count">{{ total_matriculas }} {% if total_matriculas == 1 %}matrícula{% else %}matrículas{% endif %}</span>{% endwith %}</span>
             <span class="data-actions">
               <a class="text-button" href="{% url 'accounts:structure' %}?editar-turma={{ classroom.pk }}">Editar</a>
-              <form method="post" action="{% url 'accounts:classroom_toggle' classroom.pk %}" data-confirm="{% if classroom.is_active %}Desativar a turma {{ classroom.name }}? O histórico de avaliações é preservado.{% else %}Reativar a turma {{ classroom.name }}?{% endif %}">{% csrf_token %}<button class="text-button {% if classroom.is_active %}danger-button{% endif %}" type="submit">{% if classroom.is_active %}Desativar{% else %}Reativar{% endif %}</button></form>
+              <form method="post" action="{% url 'accounts:classroom_toggle' classroom.pk %}" data-confirm="{% if classroom.is_active %}Desativar a turma {{ classroom.name }}? O histórico de avaliações é preservado.{% else %}Reativar a turma {{ classroom.name }}?{% endif %}" data-ajax-action="toggle" data-count-key="turmas">{% csrf_token %}{% if include_inactive %}<input type="hidden" name="inativos" value="1">{% endif %}<button class="text-button {% if classroom.is_active %}danger-button{% endif %}" type="submit">{% if classroom.is_active %}Desativar{% else %}Reativar{% endif %}</button></form>
             </span>
           </li>
         {% endfor %}
@@ -49,7 +49,7 @@
     <div class="card-head">
       <div class="card-head-copy">
         <p class="result-kicker">DISCIPLINAS</p>
-        <h2 id="subjects-title">Disciplinas <span class="count-badge">{{ subjects|length }}</span></h2>
+        <h2 id="subjects-title">Disciplinas <span class="count-badge" data-count="disciplinas">{{ subjects|length }}</span></h2>
         <p class="card-sub">Componentes curriculares usados nos vínculos e nos relatórios.</p>
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-disciplina">Adicionar disciplina <span aria-hidden="true">+</span></button>{% endif %}
@@ -64,12 +64,12 @@
     {% if subjects %}
       <ul class="data-list" data-subject-list data-paginated-list data-page-size="4" data-empty-text="Nenhuma disciplina corresponde à pesquisa." id="subject-list" data-item-label="disciplinas" data-item-label-one="disciplina">
         {% for subject in subjects %}
-          <li data-list-item data-sort-value="{{ subject.name|lower }}" data-filter-value="{{ subject.name|lower }}">
-            <span class="data-main"><strong>{{ subject.name }}{% if not subject.is_active %} <span class="status-pill status-closed">Inativa</span>{% endif %}</strong></span>
+          <li data-list-item data-ajax-item data-sort-value="{{ subject.name|lower }}" data-filter-value="{{ subject.name|lower }}">
+            <span class="data-main"><strong>{{ subject.name }} <span class="status-pill status-closed" data-status-pill{% if subject.is_active %} hidden{% endif %}>Inativa</span></strong></span>
             <span class="data-meta"></span>
             <span class="data-actions">
               <a class="text-button" href="{% url 'accounts:structure' %}?editar-disciplina={{ subject.pk }}">Editar</a>
-              <form method="post" action="{% url 'accounts:subject_toggle' subject.pk %}" data-confirm="{% if subject.is_active %}Desativar a disciplina {{ subject.name }}? O histórico é preservado.{% else %}Reativar a disciplina {{ subject.name }}?{% endif %}">{% csrf_token %}<button class="text-button {% if subject.is_active %}danger-button{% endif %}" type="submit">{% if subject.is_active %}Desativar{% else %}Reativar{% endif %}</button></form>
+              <form method="post" action="{% url 'accounts:subject_toggle' subject.pk %}" data-confirm="{% if subject.is_active %}Desativar a disciplina {{ subject.name }}? O histórico é preservado.{% else %}Reativar a disciplina {{ subject.name }}?{% endif %}" data-ajax-action="toggle" data-count-key="disciplinas">{% csrf_token %}{% if include_inactive %}<input type="hidden" name="inativos" value="1">{% endif %}<button class="text-button {% if subject.is_active %}danger-button{% endif %}" type="submit">{% if subject.is_active %}Desativar{% else %}Reativar{% endif %}</button></form>
             </span>
           </li>
         {% endfor %}
@@ -84,7 +84,7 @@
     <div class="card-head">
       <div class="card-head-copy">
         <p class="result-kicker">VÍNCULOS DE ENSINO</p>
-        <h2 id="assignments-title">Vínculos de ensino <span class="count-badge">{{ assignments|length }}</span></h2>
+        <h2 id="assignments-title">Vínculos de ensino <span class="count-badge" data-count="vinculos">{{ assignments|length }}</span></h2>
         <p class="card-sub">Professor, turma e disciplina que participam dos ciclos. Vínculos com avaliações não podem ser alterados ou excluídos.</p>
       </div>
       {% if not editing_classroom and not editing_subject and not editing_assignment %}<button class="button button-primary button-compact" type="button" data-modal-open="modal-vinculo">Adicionar vínculo <span aria-hidden="true">+</span></button>{% endif %}
@@ -99,7 +99,7 @@
     {% if assignments %}
       <ul class="data-list" data-assignment-list data-paginated-list data-page-size="4" data-empty-text="Nenhum vínculo corresponde à pesquisa." id="assignment-list" data-item-label="vínculos" data-item-label-one="vínculo">
         {% for assignment in assignments %}
-          <li data-list-item data-sort-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }}" data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}">
+          <li data-list-item data-ajax-item data-sort-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }}" data-filter-value="{{ assignment.teacher.get_full_name|default:assignment.teacher.email|lower }} {{ assignment.subject.name|lower }} {{ assignment.classroom.name|lower }}">
             <span class="data-main"><strong>{{ assignment.teacher.get_full_name|default:assignment.teacher.email }}</strong><small>{{ assignment.classroom.name }} · {{ assignment.subject.name }}{% if not assignment.classroom.is_active %} · turma inativa{% endif %}{% if not assignment.subject.is_active %} · disciplina inativa{% endif %}</small></span>
             <span class="data-meta"><span class="response-count">{{ assignment.evaluation_count }} {% if assignment.evaluation_count == 1 %}avaliação{% else %}avaliações{% endif %}</span></span>
             <span class="data-actions">
@@ -107,7 +107,7 @@
               {% if assignment.evaluation_count %}
                 <span class="person-note">Preservado pelo histórico</span>
               {% else %}
-                <form method="post" action="{% url 'accounts:teaching_assignment_delete' assignment.pk %}" data-confirm="Excluir o vínculo de {{ assignment.teacher.get_full_name|default:assignment.teacher.email }} com {{ assignment.classroom.name }} em {{ assignment.subject.name }}?">{% csrf_token %}<button class="text-button danger-button" type="submit">Excluir</button></form>
+                <form method="post" action="{% url 'accounts:teaching_assignment_delete' assignment.pk %}" data-confirm="Excluir o vínculo de {{ assignment.teacher.get_full_name|default:assignment.teacher.email }} com {{ assignment.classroom.name }} em {{ assignment.subject.name }}?" data-ajax-action="remove" data-count-key="vinculos">{% csrf_token %}<button class="text-button danger-button" type="submit">Excluir</button></form>
               {% endif %}
             </span>
           </li>

@@ -94,9 +94,12 @@ a.filter-chip:hover { border-color: var(--sage); background: var(--pale); }
 .heat-4 { background: #7fae7d; color: #fff; }
 .heat-table td:not(.heat-cell) { color: var(--muted); }
 
-.moderation-summary { margin-top: 18px; }
-.moderation-scroll { max-height: 68vh; overflow-y: auto; padding-right: 6px; scrollbar-gutter: stable; }
-.moderation-scroll .moderation-list { padding-bottom: 4px; }
+.moderation-status { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-top: 18px; }
+.moderation-summary { margin: 0; }
+.moderation-hint { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.moderation-hint kbd { display: inline-grid; place-items: center; min-width: 22px; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--white); color: var(--deep); font: inherit; font-size: 0.78rem; font-weight: 700; }
+.moderation-pagination { margin-top: 18px; }
+.moderation-card[aria-busy="true"] { opacity: 0.6; }
 .page-step { width: 38px; height: 38px; display: grid; place-items: center; color: var(--deep); background: var(--white); border: 1px solid var(--line); border-radius: 4px; font-size: 18px; text-decoration: none; }
 .page-step:hover { background: var(--pale); border-color: var(--sage); }
 .page-step.is-disabled { color: #b4ad9f; background: var(--surface-soft); border-color: #e9e3d7; cursor: not-allowed; }
@@ -109,5 +112,5 @@ a.filter-chip:hover { border-color: var(--sage); background: var(--pale); }
   .compare-arrow { display: none; }
   .results-panel-head { align-items: flex-start; }
   .results-panel-tools { width: 100%; justify-content: space-between; }
-  .moderation-scroll { max-height: none; overflow: visible; }
+  .moderation-status { flex-direction: column; gap: 4px; }
 }

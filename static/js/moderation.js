@@ -2,49 +2,57 @@
   const panel = document.querySelector("[data-moderation-panel]");
   if (!panel) return;
 
-  const showToast = (message) => {
+  const toast = (message, level = "success") => {
+    if (window.trilhaToast) {
+      window.trilhaToast(message, level);
+      return;
+    }
     const stack = document.querySelector("[data-toast-stack]");
     if (!stack || !message) return;
-    const toast = document.createElement("div");
-    toast.className = "toast toast-success";
-    toast.setAttribute("role", "status");
-    toast.dataset.toast = "";
-    const copy = document.createElement("p");
-    copy.className = "toast-text";
-    copy.textContent = message;
-    toast.appendChild(copy);
-    stack.appendChild(toast);
-    window.setTimeout(() => toast.remove(), 7000);
+    const item = document.createElement("div");
+    item.className = `toast toast-${level}`;
+    item.setAttribute("role", "status");
+    item.textContent = message;
+    stack.appendChild(item);
+    window.setTimeout(() => item.remove(), 7000);
   };
 
-  const updateBadge = () => {
-    document.querySelectorAll("[data-pending-count]").forEach((badge) => {
-      const value = Number.parseInt(badge.textContent, 10) || 0;
-      badge.textContent = String(Math.max(0, value - 1));
-    });
+  const setBusy = (busy) => {
+    if (busy) panel.setAttribute("aria-busy", "true");
+    else panel.removeAttribute("aria-busy");
+  };
+
+  const render = (html, url) => {
+    panel.innerHTML = html;
+    if (url) window.history.replaceState({}, "", url);
+    bind();
   };
 
   const load = async (url) => {
-    panel.setAttribute("aria-busy", "true");
+    setBusy(true);
     try {
-      const response = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      const response = await fetch(url, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        credentials: "same-origin",
+      });
       if (!response.ok) throw new Error("Falha ao carregar a fila");
-      panel.innerHTML = await response.text();
-      bind();
-      window.history.replaceState({}, "", url);
-      panel.focus({ preventScroll: true });
+      render(await response.text(), url);
     } catch (error) {
       window.location.href = url;
+      return;
     } finally {
-      panel.removeAttribute("aria-busy");
+      setBusy(false);
     }
+    panel.focus({ preventScroll: true });
   };
 
-  const reloadPanel = () => load(window.location.href);
-
   const moderate = async (form) => {
-    const button = form.querySelector("button");
-    if (button) button.disabled = true;
+    const card = form.closest("[data-comment-card]");
+    const buttons = card ? card.querySelectorAll("button") : [];
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
+    if (card) card.setAttribute("aria-busy", "true");
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -54,21 +62,15 @@
       });
       if (!response.ok) throw new Error("Falha ao moderar");
       const data = await response.json();
-      showToast(data.message);
-      updateBadge();
-      const card = form.closest("[data-comment-card]");
-      if (card) card.remove();
-      if (!panel.querySelector("[data-comment-card]")) reloadPanel();
-      else {
-        const summary = panel.querySelector("[data-moderation-summary]");
-        if (summary && typeof data.remaining === "number") {
-          summary.textContent = summary.textContent.replace(/^\d+/, String(data.remaining));
-        }
-      }
+      toast(data.message, data.level || "success");
+      render(data.html, data.url);
+      panel.focus({ preventScroll: true });
     } catch (error) {
-      form.submit();
-    } finally {
-      if (button) button.disabled = false;
+      toast("Não foi possível concluir a moderação. Tente novamente.", "error");
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
+      if (card) card.removeAttribute("aria-busy");
     }
   };
 
@@ -90,6 +92,34 @@
       });
     });
   }
+
+  const filter = document.querySelector("[data-moderation-filter]");
+  if (filter) {
+    const filterUrl = () => {
+      const url = new URL(window.location.href);
+      if (filter.value) url.searchParams.set("ciclo", filter.value);
+      else url.searchParams.delete("ciclo");
+      url.searchParams.delete("pagina");
+      return url.toString();
+    };
+    filter.addEventListener("change", () => load(filterUrl()));
+    filter.closest("form")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      load(filterUrl());
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = (event.target.tagName || "").toLowerCase();
+    if (["input", "textarea", "select"].includes(tag) || event.target.isContentEditable) return;
+    const key = event.key.toLowerCase();
+    if (key !== "a" && key !== "o") return;
+    const form = panel.querySelector(`form[data-status="${key === "a" ? "approved" : "hidden"}"]`);
+    if (!form) return;
+    event.preventDefault();
+    moderate(form);
+  });
 
   bind();
 })();

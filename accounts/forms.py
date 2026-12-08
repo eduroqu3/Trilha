@@ -25,12 +25,57 @@ class PlainChoiceIterator(ModelChoiceIterator):
             yield self.choice(obj)
 
 
+class PlainOptionList(list):
+    """Lista de opções já carregadas, aceita no lugar de um queryset.
+
+    Evita repetir consultas quando a tela já carregou as mesmas turmas,
+    disciplinas ou pessoas para exibir na página.
+    """
+
+    def all(self):
+        return self
+
+    def count(self):
+        return len(self)
+
+
 class PlainChoiceField(forms.ModelChoiceField):
     iterator = PlainChoiceIterator
+
+    @property
+    def queryset(self):
+        return self._queryset
+
+    @queryset.setter
+    def queryset(self, value):
+        if isinstance(value, (list, tuple)):
+            value = PlainOptionList(value)
+        self._queryset = value
+        widget = getattr(self, "widget", None)
+        if widget is not None:
+            widget.choices = self.choices
 
 
 class PlainMultipleChoiceField(forms.ModelMultipleChoiceField):
     iterator = PlainChoiceIterator
+
+    @property
+    def queryset(self):
+        return self._queryset
+
+    @queryset.setter
+    def queryset(self, value):
+        if isinstance(value, (list, tuple)):
+            value = PlainOptionList(value)
+        self._queryset = value
+        widget = getattr(self, "widget", None)
+        if widget is not None:
+            widget.choices = self.choices
+
+    def _set_queryset(self, queryset):
+        if isinstance(queryset, (list, tuple)):
+            queryset = PlainOptionList(queryset)
+        super()._set_queryset(queryset)
 
 
 class LoginForm(AuthenticationForm):
@@ -218,13 +263,19 @@ class TeachingAssignmentForm(forms.ModelForm):
         fields = ["teacher", "classroom", "subject"]
         labels = {"teacher": "Professor", "classroom": "Turma", "subject": "Disciplina"}
 
-    def __init__(self, *args, school=None, **kwargs):
+    def __init__(self, *args, school=None, teachers=None, classrooms=None, subjects=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["teacher"].queryset = User.objects.filter(
-            school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE
+        self.fields["teacher"].queryset = (
+            teachers
+            if teachers is not None
+            else User.objects.filter(school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE)
         )
-        self.fields["classroom"].queryset = Classroom.objects.filter(school=school, is_active=True)
-        self.fields["subject"].queryset = Subject.objects.filter(school=school, is_active=True)
+        self.fields["classroom"].queryset = (
+            classrooms if classrooms is not None else Classroom.objects.filter(school=school, is_active=True)
+        )
+        self.fields["subject"].queryset = (
+            subjects if subjects is not None else Subject.objects.filter(school=school, is_active=True)
+        )
 
 
 class CycleDataForm(forms.ModelForm):

@@ -13,7 +13,7 @@ from django.core import signing
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -28,10 +28,10 @@ from .evaluation_metrics import (
     school_dashboard_counts,
     school_general_metrics,
 )
-from .email_notifications import send_once
+from .email_notifications import send_once_async
 from .communication_views import student_announcements
 from .cycle_config import period_status
-from .utils import create_invitation, log_event, send_invitation_email
+from .utils import create_invitation, is_ajax, log_event, send_invitation_email
 
 User = get_user_model()
 auth_timing_logger = logging.getLogger("accounts.auth_timing")
@@ -122,7 +122,7 @@ def register_view(request):
             log_event("account_created", actor=user, object_type="user", object_id=user.pk)
             school = user.school
         for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True).select_related("school"):
-            send_once(
+            send_once_async(
                 user=admin,
                 kind="admin_school_registration",
                 target_type="school",
@@ -187,19 +187,21 @@ def dashboard_view(request):
         context["teaching_assignments"] = TeachingAssignment.objects.filter(
             teacher=request.user, classroom__is_active=True
         ).select_related("classroom", "subject").prefetch_related("classroom__enrollments")
-        context["teacher_evaluations"] = TeacherEvaluation.objects.filter(
+        teacher_evaluations = list(TeacherEvaluation.objects.filter(
             teaching_assignment__teacher=request.user
-        ).select_related("period", "teaching_assignment__classroom", "teaching_assignment__subject").order_by("-period__starts_on")
-        context["teacher_evaluations_count"] = context["teacher_evaluations"].count()
+        ).select_related("period", "teaching_assignment__classroom", "teaching_assignment__subject").order_by("-period__starts_on"))
+        context["teacher_evaluations"] = teacher_evaluations
+        context["teacher_evaluations_count"] = len(teacher_evaluations)
         context["school_general_metrics"] = school_general_metrics(
             TeacherEvaluation.objects.filter(teaching_assignment__classroom__school=request.user.school)
             .select_related("period"),
             timezone.localdate(),
         )
     elif request.user.role == User.Role.STUDENT:
-        context["enrollments"] = Enrollment.objects.filter(student=request.user).select_related("classroom")
+        enrollments = list(Enrollment.objects.filter(student=request.user).select_related("classroom"))
+        context["enrollments"] = enrollments
         today = timezone.localdate()
-        classroom_ids = Enrollment.objects.filter(student=request.user).values_list("classroom_id", flat=True)
+        classroom_ids = [enrollment.classroom_id for enrollment in enrollments]
         context["open_evaluations"] = TeacherEvaluation.objects.filter(
             teaching_assignment__classroom_id__in=classroom_ids,
             period__school=request.user.school,
@@ -257,7 +259,7 @@ def admin_email_change_view(request):
         request.user.save(update_fields=["email"])
         update_session_auth_hash(request, request.user)
         log_event("admin_email_changed", actor=request.user, object_type="user", object_id=request.user.pk)
-        send_once(
+        send_once_async(
             user=request.user,
             kind="email_changed",
             target_type="user",
@@ -311,7 +313,7 @@ def password_change_view(request):
             request.user.save(update_fields=["must_change_password"])
         update_session_auth_hash(request, request.user)
         log_event("password_changed", actor=request.user, object_type="user", object_id=request.user.pk)
-        send_once(
+        send_once_async(
             user=request.user,
             kind="password_changed",
             target_type="user",
@@ -387,7 +389,7 @@ def invite_view(request):
             )
             log_event("student_enrolled", actor=request.user, object_type="enrollment", object_id=enrollment.pk)
             if created:
-                send_once(
+                send_once_async(
                     user=form.existing_student,
                     kind="student_enrolled",
                     target_type="enrollment",
@@ -458,7 +460,7 @@ def activate_view(request, token):
             log_event("invitation_accepted", actor=user, object_type="invitation", object_id=invitation.pk)
             inviter = invitation.invited_by
         if inviter and inviter.pk != user.pk:
-            send_once(
+            send_once_async(
                 user=inviter,
                 kind="invitation_accepted",
                 target_type="invitation",
@@ -499,11 +501,21 @@ def structure_context(
 ):
     all_classrooms = list(Classroom.objects.filter(school=school).prefetch_related("enrollments"))
     all_subjects = list(Subject.objects.filter(school=school))
-    classrooms = all_classrooms if include_inactive else [item for item in all_classrooms if item.is_active]
-    subjects = all_subjects if include_inactive else [item for item in all_subjects if item.is_active]
-    teachers = User.objects.filter(
-        school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE
-    ).order_by("last_name", "first_name")
+    active_classrooms = [item for item in all_classrooms if item.is_active]
+    active_subjects = [item for item in all_subjects if item.is_active]
+    classrooms = all_classrooms if include_inactive else active_classrooms
+    subjects = all_subjects if include_inactive else active_subjects
+    teachers = list(
+        User.objects.filter(school=school, role=User.Role.TEACHER, status=User.Status.ACTIVE)
+        .order_by("last_name", "first_name")
+    )
+    if assignment_form is None:
+        assignment_form = TeachingAssignmentForm(
+            school=school,
+            teachers=teachers,
+            classrooms=active_classrooms,
+            subjects=active_subjects,
+        )
     return {
         "school": school,
         "classrooms": classrooms,
@@ -512,10 +524,9 @@ def structure_context(
         .select_related("teacher", "classroom", "subject")
         .annotate(evaluation_count=Count("evaluations")),
         "teachers": teachers,
-        "students": User.objects.filter(school=school, role=User.Role.STUDENT).order_by("last_name", "first_name"),
         "classroom_form": classroom_form or ClassroomForm(school=school),
         "subject_form": subject_form or SubjectForm(school=school),
-        "assignment_form": assignment_form or TeachingAssignmentForm(school=school),
+        "assignment_form": assignment_form,
         "open_modal": open_modal,
         "editing_classroom": editing_classroom,
         "editing_subject": editing_subject,
@@ -560,9 +571,37 @@ def structure_view(request):
         context.update({
             "open_modal": "vinculo-editar",
             "editing_assignment": assignment,
-            "assignment_form": TeachingAssignmentForm(instance=assignment, school=school),
+            "assignment_form": TeachingAssignmentForm(
+                instance=assignment,
+                school=school,
+                teachers=context["teachers"],
+                classrooms=[item for item in context["classrooms"] if item.is_active],
+                subjects=[item for item in context["subjects"] if item.is_active],
+            ),
         })
     return render(request, "accounts/structure.html", context)
+
+
+def _structure_toggle_payload(school, kind, active, message, request):
+    """Resposta da ativação de turma ou disciplina, com os contadores da tela."""
+    model = Classroom if kind == "turma" else Subject
+    include_inactive = request.POST.get("inativos") == "1"
+    counts = {
+        row["is_active"]: row["total"]
+        for row in model.objects.filter(school=school)
+        .values("is_active")
+        .annotate(total=Count("pk"))
+    }
+    active_count = counts.get(True, 0)
+    inactive_count = counts.get(False, 0)
+    return {
+        "ok": True,
+        "message": message,
+        "active": active,
+        "count": active_count + inactive_count if include_inactive else active_count,
+        "inactive_count": inactive_count,
+        "include_inactive": include_inactive,
+    }
 
 
 @login_required
@@ -605,7 +644,10 @@ def toggle_classroom_view(request, classroom_id):
     classroom.is_active = not classroom.is_active
     classroom.save(update_fields=["is_active"])
     log_event("classroom_status_changed", actor=request.user, object_type="classroom", object_id=classroom.pk, result="active" if classroom.is_active else "inactive")
-    messages.success(request, "Turma reativada." if classroom.is_active else "Turma desativada. O histórico de avaliações é preservado.")
+    message = "Turma reativada." if classroom.is_active else "Turma desativada. O histórico de avaliações é preservado."
+    messages.success(request, message)
+    if is_ajax(request):
+        return JsonResponse(_structure_toggle_payload(school, "turma", classroom.is_active, message, request))
     return redirect("accounts:structure")
 
 
@@ -649,7 +691,10 @@ def toggle_subject_view(request, subject_id):
     subject.is_active = not subject.is_active
     subject.save(update_fields=["is_active"])
     log_event("subject_status_changed", actor=request.user, object_type="subject", object_id=subject.pk, result="active" if subject.is_active else "inactive")
-    messages.success(request, "Disciplina reativada." if subject.is_active else "Disciplina desativada. O histórico de avaliações é preservado.")
+    message = "Disciplina reativada." if subject.is_active else "Disciplina desativada. O histórico de avaliações é preservado."
+    messages.success(request, message)
+    if is_ajax(request):
+        return JsonResponse(_structure_toggle_payload(school, "disciplina", subject.is_active, message, request))
     return redirect("accounts:structure")
 
 
@@ -704,7 +749,14 @@ def delete_teaching_assignment_view(request, assignment_id):
         return redirect("accounts:structure")
     assignment.delete()
     log_event("teaching_assignment_deleted", actor=request.user, object_type="teaching_assignment", object_id=assignment_id)
-    messages.success(request, "Vínculo de ensino excluído.")
+    message = "Vínculo de ensino excluído."
+    messages.success(request, message)
+    if is_ajax(request):
+        return JsonResponse({
+            "ok": True,
+            "message": message,
+            "count": TeachingAssignment.objects.filter(classroom__school=school).count(),
+        })
     return redirect("accounts:structure")
 
 
@@ -723,7 +775,7 @@ def temporary_credential_view(request, user_id):
             target.must_change_password = True
             target.save(update_fields=["password", "must_change_password"])
             log_event("temporary_credential_issued", actor=request.user, object_type="user", object_id=target.pk)
-            send_once(
+            send_once_async(
                 user=target,
                 kind="temporary_credential",
                 target_type="user",

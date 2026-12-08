@@ -1,23 +1,21 @@
-{% if messages %}
-  <div class="toast-stack" data-toast-stack aria-live="polite">
-    {% for message in messages %}
-      {% with tags=message.tags|default:"info" %}
-        <div class="toast toast-{{ tags }}" role="status" data-toast>
-          <span class="toast-icon" aria-hidden="true">
-            {% if tags == "success" %}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-            {% elif tags == "error" or tags == "danger" %}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
-            {% elif tags == "warning" %}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17.2v.3"/></svg>
-            {% else %}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
-            {% endif %}
-          </span>
-          <p class="toast-text">{{ message }}</p>
-          <button type="button" class="toast-close" data-toast-close aria-label="Fechar aviso"><span aria-hidden="true">×</span></button>
-        </div>
-      {% endwith %}
-    {% endfor %}
-  </div>
-{% endif %}
+<div class="toast-stack" data-toast-stack aria-live="polite">
+  {% for message in messages %}
+    {% with tags=message.tags|default:"info" %}
+      <div class="toast toast-{{ tags }}" role="status" data-toast>
+        <span class="toast-icon" aria-hidden="true">
+          {% if tags == "success" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+          {% elif tags == "error" or tags == "danger" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+          {% elif tags == "warning" %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17.2v.3"/></svg>
+          {% else %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+          {% endif %}
+        </span>
+        <p class="toast-text">{{ message }}</p>
+        <button type="button" class="toast-close" data-toast-close aria-label="Fechar aviso"><span aria-hidden="true">×</span></button>
+      </div>
+    {% endwith %}
+  {% endfor %}
+</div>

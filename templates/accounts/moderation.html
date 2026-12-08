@@ -1,7 +1,7 @@
 {% extends "accounts/internal_base.html" %}
 {% load static %}
 {% block title %}Moderação — TRILHA{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/results.css' %}?v=1"><script src="{% static 'js/moderation.js' %}?v=1" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/results.css' %}?v=2"><script src="{% static 'js/moderation.js' %}?v=3" defer></script>{% endblock %}
 {% block eyebrow %}CUIDAR DA ESCUTA{% endblock %}
 {% block heading %}Moderação{% endblock %}
 {% block intro %}Comentários anônimos aguardando revisão antes de chegarem aos professores.{% endblock %}
@@ -12,18 +12,18 @@
     <div class="card-head-copy">
       <p class="result-kicker">FILA DE REVISÃO</p>
       <h2 id="moderation-title">Fila de moderação <span class="count-badge" data-pending-count>{{ pending_count }}</span></h2>
-      <p class="card-sub">Aprovar publica o comentário no recorte; ocultar o remove da leitura dos professores. A decisão não recarrega a página.</p>
+      <p class="card-sub">Aprovar publica o comentário no recorte; ocultar o remove da leitura dos professores. Cada decisão mostra o próximo comentário da fila, sem recarregar a página.</p>
     </div>
   </div>
   <form method="get" class="filter-form filter-form-inline" action="{% url 'accounts:moderation' %}">
     <div class="form-field">
       <label for="moderation-period">Ciclo</label>
-      <select id="moderation-period" name="ciclo" data-auto-submit>
+      <select id="moderation-period" name="ciclo" data-moderation-filter>
         <option value="">Todos os ciclos</option>
         {% for period in periods %}<option value="{{ period.pk }}"{% if selected_period == period.pk|stringformat:"s" %} selected{% endif %}>{{ period.name }}</option>{% endfor %}
       </select>
     </div>
-    <button class="button button-secondary" type="submit">Filtrar</button>
+    <button class="button button-secondary" type="submit" data-moderation-filter-button>Filtrar</button>
   </form>
 </section>
 

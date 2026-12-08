@@ -46,9 +46,15 @@ def _remembered_token(request, state):
     return state.get("token")
 
 
-def _state_objects(state):
+def _state_objects(state, schools=None):
     """Escola, ciclo e vínculo registrados na sessão, sempre revalidados."""
-    school = School.objects.filter(pk=state.get("school_id")).first()
+    school = None
+    if schools is not None:
+        school = next(
+            (item for item in schools if item.pk == state.get("school_id")), None
+        )
+    else:
+        school = School.objects.filter(pk=state.get("school_id")).first()
     period = EvaluationPeriod.objects.filter(
         pk=state.get("period_id"), school_id=state.get("school_id")
     ).first()
@@ -73,9 +79,9 @@ def presentation_panel_view(request):
     admin = _require_superuser(request)
     state = activity.load_state()
     status = activity.state_status(state)
-    session_school, session_period, session_evaluation = _state_objects(state)
 
     schools = list(activity.demo_schools())
+    session_school, session_period, session_evaluation = _state_objects(state, schools)
     selected_school = None
     selected_period = None
     evaluations = []

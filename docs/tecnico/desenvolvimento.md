@@ -79,3 +79,15 @@ python manage.py check --deploy --settings=config.settings.production
 - Formulários acessíveis: rótulos associados, foco visível, `aria-*` nos componentes interativos.
 - Consultas de listas e resultados com `select_related`/`prefetch_related` e paginação.
 - Nenhum dado pessoal real em testes, seeds, capturas ou exemplos.
+
+## 6. Desempenho e ações assíncronas
+
+Cada tela autenticada parte de duas consultas fixas: a sessão e o usuário com a escola. O backend `accounts.backends.TrilhaModelBackend` carrega a escola junto do usuário para que o nome da instituição não custe outra ida ao banco.
+
+As telas carregam os dados uma única vez e repassam as mesmas listas para as views, os formulários e os templates. `PlainChoiceField` e `PlainMultipleChoiceField` aceitam `PlainOptionList`, uma lista já carregada que se comporta como queryset, o que evita repetir a consulta de turmas, disciplinas e pessoas ao montar um `select`. Funções de apoio como `participants_summary`, `period_selections` e `questions_for_period` também recebem ou guardam o que já foi consultado no mesmo pedido.
+
+Emails de aviso saem por `send_once_async`, que abre uma thread quando `EMAIL_SEND_IN_BACKGROUND` está ligado (produção) e envia de forma síncrona nos testes. Use `send_once` apenas quando a resposta depender do resultado do envio.
+
+As ações rápidas — alternar turma, disciplina ou acesso, cancelar convite, excluir vínculo, marcar aviso como lido, moderar comentário — respondem em JSON quando a requisição traz `X-Requested-With: XMLHttpRequest`. O helper `accounts.utils.is_ajax` centraliza essa checagem e as views devolvem `{"ok": true, "message": ...}` com os dados que a página precisa atualizar. No navegador, `static/js/actions.js` intercepta qualquer formulário marcado com `data-ajax-action`, mostra o aviso por `window.trilhaToast` e atualiza a linha afetada sem recarregar a tela. Formulários sem essa marcação seguem o fluxo tradicional, com `messages` e redirecionamento.
+
+Filtros e abas de resultados, moderação e painéis usam o parâmetro `parcial=1` ou o mesmo cabeçalho para renderizar apenas o trecho alterado. Ao criar uma nova tela, prefira devolver o parcial em vez da página inteira e reutilize os scripts existentes antes de criar outro.

@@ -55,6 +55,10 @@ if EMAIL_BACKEND != "accounts.email_backend.BrevoEmailBackend":
 required_env("BREVO_API_KEY")
 required_env("DEFAULT_FROM_EMAIL")
 
+# A tela responde antes da chamada ao Brevo; a entrega fica registrada na tabela
+# de entregas e o log continua informando sucesso ou falha de cada envio.
+EMAIL_SEND_IN_BACKGROUND = True
+
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", True)

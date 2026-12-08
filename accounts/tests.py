@@ -554,21 +554,23 @@ class EvaluationPrivacyTests(TestCase):
         comment.refresh_from_db()
         self.assertEqual(comment.status, AnonymousComment.Status.APPROVED)
 
-    def test_moderation_approves_without_reload_and_paginates(self):
+    def test_moderation_shows_one_comment_per_page_without_inner_scroll(self):
         for _ in range(5):
             self.add_anonymous_sheet()
-        comments = [
-            AnonymousComment.objects.create(evaluation=self.evaluation, text=f"Comentário pendente {index}")
-            for index in range(9)
-        ]
+        for index in range(3):
+            AnonymousComment.objects.create(
+                evaluation=self.evaluation, text=f"Comentário pendente {index}"
+            )
         self.client.force_login(self.coordinator)
         first_page = self.client.get(reverse("accounts:moderation"))
         self.assertEqual(first_page.status_code, 200)
-        self.assertEqual(first_page.context["page_obj"].paginator.num_pages, 2)
-        self.assertEqual(len(first_page.context["comments"]), 8)
-        self.assertContains(first_page, 'data-moderation-panel')
-        self.assertContains(first_page, 'data-moderation-form')
-        self.assertContains(first_page, "moderation-scroll")
+        self.assertEqual(first_page.context["page_obj"].paginator.num_pages, 3)
+        self.assertEqual(len(first_page.context["comments"]), 1)
+        self.assertContains(first_page, "data-moderation-panel")
+        self.assertContains(first_page, "data-moderation-form")
+        self.assertContains(first_page, "data-toast-stack")
+        self.assertContains(first_page, "Comentário 1 de 3")
+        self.assertNotContains(first_page, "moderation-scroll")
         second_page = self.client.get(reverse("accounts:moderation"), {"pagina": 2})
         self.assertEqual(len(second_page.context["comments"]), 1)
         partial = self.client.get(
@@ -576,18 +578,56 @@ class EvaluationPrivacyTests(TestCase):
         )
         self.assertNotContains(partial, "<html")
         self.assertContains(partial, "data-comment-card")
+        self.assertContains(partial, "Comentário 2 de 3")
+
+    def test_moderation_approves_without_reload_and_returns_next_comment(self):
+        for _ in range(5):
+            self.add_anonymous_sheet()
+        for index in range(2):
+            AnonymousComment.objects.create(
+                evaluation=self.evaluation, text=f"Comentário pendente {index}"
+            )
+        self.client.force_login(self.coordinator)
+        page = self.client.get(reverse("accounts:moderation"))
+        current = page.context["comments"][0]
         approved = self.client.post(
-            reverse("accounts:moderate_comment", args=[comments[0].pk]),
+            reverse("accounts:moderate_comment", args=[current.pk]),
             {"status": AnonymousComment.Status.APPROVED},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(approved.status_code, 200)
         payload = approved.json()
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["remove"], str(comments[0].pk))
-        self.assertEqual(payload["remaining"], 8)
-        comments[0].refresh_from_db()
-        self.assertEqual(comments[0].status, AnonymousComment.Status.APPROVED)
+        self.assertEqual(payload["remove"], str(current.pk))
+        self.assertEqual(payload["remaining"], 1)
+        self.assertEqual(payload["url"], reverse("accounts:moderation") + "?pagina=1")
+        self.assertIn("data-comment-card", payload["html"])
+        self.assertIn("Comentário 1 de 1", payload["html"])
+        self.assertNotIn(str(current.pk), payload["html"])
+        current.refresh_from_db()
+        self.assertEqual(current.status, AnonymousComment.Status.APPROVED)
+
+    def test_moderation_hides_without_email_and_closes_the_queue(self):
+        for _ in range(5):
+            self.add_anonymous_sheet()
+        comment = AnonymousComment.objects.create(
+            evaluation=self.evaluation, text="Comentário para ocultar."
+        )
+        self.client.force_login(self.coordinator)
+        hidden = self.client.post(
+            reverse("accounts:moderate_comment", args=[comment.pk]),
+            {"status": AnonymousComment.Status.HIDDEN},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        payload = hidden.json()
+        self.assertEqual(payload["message"], "Comentário ocultado.")
+        self.assertEqual(payload["remaining"], 0)
+        self.assertIn("Nenhum comentário aguardando revisão", payload["html"])
+        comment.refresh_from_db()
+        self.assertEqual(comment.status, AnonymousComment.Status.HIDDEN)
+        from .models import EmailDelivery
+
+        self.assertFalse(EmailDelivery.objects.filter(kind="comment_published").exists())
 
     def test_csv_and_pdf_exports_contain_only_aggregates(self):
         for _ in range(5):
@@ -1577,6 +1617,67 @@ class AdministrationAndCrudTests(TestCase):
         dashboard = self.client.get(reverse("accounts:dashboard"))
         self.assertContains(dashboard, "Avaliação da escola")
         self.assertContains(dashboard, "4,0")
+
+    def test_ajax_actions_answer_without_reload(self):
+        from datetime import timedelta
+
+        from .models import Announcement
+
+        ajax = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+        self.client.force_login(self.coordinator)
+
+        toggled = self.client.post(reverse("accounts:classroom_toggle", args=[self.classroom.pk]), **ajax)
+        self.assertEqual(toggled.status_code, 200)
+        payload = toggled.json()
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["active"])
+        self.assertIn("inactive_count", payload)
+        self.classroom.refresh_from_db()
+        self.assertFalse(self.classroom.is_active)
+        self.client.post(reverse("accounts:classroom_toggle", args=[self.classroom.pk]), **ajax)
+
+        subject_toggle = self.client.post(reverse("accounts:subject_toggle", args=[self.subject.pk]), **ajax)
+        self.assertTrue(subject_toggle.json()["ok"])
+        self.client.post(reverse("accounts:subject_toggle", args=[self.subject.pk]), **ajax)
+
+        user_toggle = self.client.post(reverse("accounts:user_toggle_status", args=[self.teacher.pk]), **ajax)
+        user_payload = user_toggle.json()
+        self.assertFalse(user_payload["active"])
+        self.assertEqual(user_payload["credential_url"], "")
+        self.client.post(reverse("accounts:user_toggle_status", args=[self.teacher.pk]), **ajax)
+
+        invitation = Invitation.objects.create(
+            email="convite-ajax@example.test", school=self.school, role=User.Role.TEACHER,
+            invited_by=self.coordinator, token_hash="b" * 64,
+            expires_at=timezone.now() + timedelta(days=3),
+        )
+        cancelled = self.client.post(reverse("accounts:invitation_cancel", args=[invitation.pk]), **ajax)
+        self.assertTrue(cancelled.json()["ok"])
+        self.assertEqual(
+            cancelled.json()["count"],
+            Invitation.objects.filter(school=self.school, accepted_at__isnull=True).count(),
+        )
+
+        extra_subject = Subject.objects.create(school=self.school, name="Física")
+        assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, classroom=self.classroom, subject=extra_subject, created_by=self.coordinator,
+        )
+        removed = self.client.post(reverse("accounts:teaching_assignment_delete", args=[assignment.pk]), **ajax)
+        self.assertTrue(removed.json()["ok"])
+        self.assertIn("count", removed.json())
+
+        announcement = Announcement.objects.create(
+            school=self.school, author=self.coordinator, title="Aviso assíncrono",
+            body="Conteúdo do aviso.", scope=Announcement.Scope.ALL,
+        )
+        self.client.force_login(self.student)
+        read = self.client.post(reverse("accounts:announcement_read", args=[announcement.pk]), **ajax)
+        self.assertTrue(read.json()["ok"])
+        self.assertEqual(read.json()["unread"], 0)
+        self.assertEqual(
+            self.client.post(reverse("accounts:announcement_read", args=[announcement.pk]), **ajax).json()["message"],
+            "Este aviso já estava marcado como lido.",
+        )
 
 class CycleConfigurationAndResultsTests(TestCase):
     def setUp(self):

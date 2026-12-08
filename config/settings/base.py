@@ -119,6 +119,7 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
+AUTHENTICATION_BACKENDS = ["accounts.backends.TrilhaModelBackend"]
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "TRILHA <no-reply@localhost>")
 EMAIL_BACKEND = env("EMAIL_BACKEND", "accounts.email_backend.BrevoEmailBackend")
 BREVO_API_KEY = env("BREVO_API_KEY", "")
@@ -126,6 +127,9 @@ BREVO_API_URL = env("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email")
 EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
 PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", "")
 PASSWORD_RESET_TIMEOUT = 3600
+# Em produção o envio roda depois da resposta; nos testes e no ambiente local
+# ele permanece síncrono para manter o resultado previsível.
+EMAIL_SEND_IN_BACKGROUND = False
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

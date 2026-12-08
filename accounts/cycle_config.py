@@ -208,10 +208,16 @@ def remove_evaluation(period, evaluation_id):
     return True
 
 
-def participants_summary(period):
-    """Resumo agrupado por turma, com professores e disciplinas de cada vínculo."""
+def participants_summary(period, evaluations=None):
+    """Resumo agrupado por turma, com professores e disciplinas de cada vínculo.
+
+    Recebe avaliações já anotadas com ``sheet_count`` quando a tela anterior já
+    as carregou, evitando repetir a mesma consulta.
+    """
+    if evaluations is None:
+        evaluations = period_evaluations(period).annotate(sheet_count=Count("answer_sheets"))
     groups = OrderedDict()
-    for evaluation in period_evaluations(period).annotate(sheet_total=Count("answer_sheets")):
+    for evaluation in evaluations:
         assignment = evaluation.teaching_assignment
         group = groups.setdefault(
             assignment.classroom_id,
@@ -224,7 +230,7 @@ def participants_summary(period):
         )
         group["items"].append(evaluation)
         group["evaluation_count"] += 1
-        group["response_count"] += evaluation.sheet_total
+        group["response_count"] += evaluation.sheet_count
     return list(groups.values())
 
 

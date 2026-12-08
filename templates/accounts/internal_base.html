@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% block page_title %}Área interna — TRILHA{% endblock %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=18"><script src="{% static 'js/demo-banner.js' %}?v=2" defer></script><script src="{% static 'js/help-popover.js' %}?v=1" defer></script><script src="{% static 'js/list-navigation.js' %}?v=3" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/workspace.css' %}?v=20"><script src="{% static 'js/demo-banner.js' %}?v=2" defer></script><script src="{% static 'js/help-popover.js' %}?v=1" defer></script><script src="{% static 'js/list-navigation.js' %}?v=4" defer></script>{% endblock %}
 {% block content %}
 <div class="internal-app{% if request.session.trilha_demo_account_selection %} is-demo-account-selection{% endif %}">
   <a class="skip-link" href="#workspace-content">Ir para o conteúdo</a>

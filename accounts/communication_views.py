@@ -1,16 +1,16 @@
-﻿from django.contrib import messages
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .email_notifications import send_once
+from .email_notifications import send_once_async
 from .forms import AnnouncementEditForm, AnnouncementForm, FeedbackMessageForm, FeedbackStartForm
 from .models import Announcement, AnnouncementRead, Enrollment, FeedbackMessage, FeedbackThread
-from .utils import log_event
+from .utils import is_ajax, log_event
 
 User = get_user_model()
 
@@ -74,7 +74,7 @@ def feedback_start_view(request):
                 author=request.user,
                 text=form.cleaned_data["text"],
             )
-        send_once(
+        send_once_async(
             user=thread.teacher,
             kind="feedback_new",
             target_type="feedback_message",
@@ -102,7 +102,7 @@ def feedback_detail_view(request, thread_id):
     if request.method == "POST" and form.is_valid():
         message = FeedbackMessage.objects.create(thread=thread, author=user, text=form.cleaned_data["text"])
         recipient = thread.teacher if user.pk == thread.coordinator_id else thread.coordinator
-        send_once(
+        send_once_async(
             user=recipient,
             kind="feedback_reply",
             target_type="feedback_message",
@@ -164,7 +164,7 @@ def announcement_manage_view(request):
                 status=User.Status.ACTIVE, is_active=True, email_verified=True,
             )
         for recipient in recipients.iterator(chunk_size=200):
-            send_once(
+            send_once_async(
                 user=recipient,
                 kind="announcement_new",
                 target_type="announcement",
@@ -233,10 +233,13 @@ def announcement_list_view(request):
     if user.role != User.Role.STUDENT or not user.school_id:
         raise Http404
     reads = AnnouncementRead.objects.filter(student=user)
-    announcements = student_announcements(user).prefetch_related(
+    announcements = list(student_announcements(user).prefetch_related(
         Prefetch("reads", queryset=reads, to_attr="viewer_reads"),
-    )
-    return render(request, "accounts/announcement_list.html", {"announcements": announcements})
+    ))
+    return render(request, "accounts/announcement_list.html", {
+        "announcements": announcements,
+        "unread_count": sum(1 for item in announcements if not item.viewer_reads),
+    })
 
 
 @login_required
@@ -246,5 +249,12 @@ def announcement_read_view(request, announcement_id):
     if request.method != "POST" or user.role != User.Role.STUDENT:
         raise Http404
     announcement = get_object_or_404(student_announcements(user), pk=announcement_id)
-    AnnouncementRead.objects.get_or_create(announcement=announcement, student=user)
+    _, created = AnnouncementRead.objects.get_or_create(announcement=announcement, student=user)
+    if is_ajax(request):
+        unread = student_announcements(user).exclude(reads__student=user).count()
+        return JsonResponse({
+            "ok": True,
+            "message": "Aviso marcado como lido." if created else "Este aviso já estava marcado como lido.",
+            "unread": unread,
+        })
     return redirect("accounts:announcement_list")
