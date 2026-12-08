@@ -14,7 +14,7 @@ O TRILHA é uma aplicação web monolítica em Python/Django, com páginas rende
 | Arquivos estáticos | WhiteNoise com manifest e compressão | `config/settings/base.py` |
 | Email | API do Brevo | `accounts/email_backend.py` |
 | QR Code | `segno` | `accounts/presentation.py` |
-| Senhas | Argon2id em produção, com PBKDF2 como fallback | `accounts/hashers.py` |
+| Senhas | Argon2id em todos os ambientes, com PBKDF2 como fallback | `accounts/hashers.py` |
 | Frontend | Templates Django, CSS próprio e JavaScript sem framework | `templates/`, `static/` |
 | Hospedagem | Render Web Service | `render.yaml` |
 
@@ -56,7 +56,7 @@ Navegador
 | `accounts/email_backend.py` | Backend de email pela API do Brevo |
 | `accounts/email_notifications.py` | Envio idempotente de avisos transacionais |
 | `accounts/middleware.py` | Encerramento de sessões inválidas e troca obrigatória de senha |
-| `accounts/hashers.py` | Hashers de senha ajustados ao ambiente de produção |
+| `accounts/hashers.py` | Hashers de senha com parâmetros adequados a CPU compartilhada |
 | `accounts/forms.py` | Formulários e validações |
 | `accounts/utils.py` | Funções compartilhadas (convites, links assinados e auditoria) |
 | `accounts/management/commands/` | `seed_synthetic_data`, `seed_auth` e `check_rls` |
@@ -69,10 +69,10 @@ O projeto separa quatro conjuntos de configuração em `config/settings/`:
 
 | Módulo | Uso | Características |
 | --- | --- | --- |
-| `base.py` | Comum a todos | Apps, middleware, templates, banco, email, idioma `pt-br` e fuso `America/Sao_Paulo` |
+| `base.py` | Comum a todos | Apps, middleware, templates, banco, email, hashers de senha, idioma `pt-br` e fuso `America/Sao_Paulo` |
 | `local.py` | Desenvolvimento | Carrega `.env`, `DEBUG=True`, hosts e origens HTTP locais, estáticos sem manifest |
 | `demo.py` | Capturas e demonstrações | Herda o local, força email no console e recusa banco que não seja local |
-| `production.py` | Render | Exige `DATABASE_URL`, HTTPS, cookies seguros, HSTS, Argon2id e backend Brevo |
+| `production.py` | Render | Exige `DATABASE_URL`, HTTPS, cookies seguros, HSTS e backend Brevo |
 
 O módulo padrão é definido por `DJANGO_SETTINGS_MODULE`; `manage.py` usa `config.settings.local` quando a variável não está definida.
 

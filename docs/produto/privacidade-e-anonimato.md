@@ -66,7 +66,7 @@ Recomendações práticas:
 - O banco de dados é acessado **apenas pelo backend**; o navegador nunca recebe credenciais do banco.
 - O RLS está habilitado em todas as 34 tabelas do schema público, sem políticas para acesso anônimo: mesmo com uma chave exposta, o acesso direto pelo navegador permanece bloqueado.
 - Cada requisição é autorizada pelo papel do usuário e pela escola à qual ele pertence.
-- Em produção, senhas novas são gravadas com Argon2id dentro dos parâmetros recomendados pela OWASP; hashes antigos de PBKDF2-SHA256 são regravados no próximo acesso.
+- Senhas são gravadas com Argon2id dentro dos parâmetros recomendados pela OWASP em todos os ambientes; hashes antigos de PBKDF2-SHA256 são regravados no próximo acesso.
 - Convites e links de confirmação são assinados e expiram em três dias.
 - Cookies seguros, proteção CSRF e HTTPS são obrigatórios em produção.
 - Ações administrativas e trocas de sessão são registradas em log de auditoria.

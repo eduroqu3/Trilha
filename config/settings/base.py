@@ -120,6 +120,12 @@ LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
 LOGOUT_REDIRECT_URL = "home"
 AUTHENTICATION_BACKENDS = ["accounts.backends.TrilhaModelBackend"]
+# O mesmo hasher em todos os ambientes: o cenário criado localmente usa as
+# mesmas senhas que a produção confere, sem cair no PBKDF2 de conferência.
+PASSWORD_HASHERS = [
+    "accounts.hashers.TrilhaArgon2PasswordHasher",
+    "accounts.hashers.TrilhaPBKDF2PasswordHasher",
+]
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "TRILHA <no-reply@localhost>")
 EMAIL_BACKEND = env("EMAIL_BACKEND", "accounts.email_backend.BrevoEmailBackend")
 BREVO_API_KEY = env("BREVO_API_KEY", "")

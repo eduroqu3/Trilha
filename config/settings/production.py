@@ -6,11 +6,6 @@ from urllib.parse import urlparse
 
 DEBUG = False
 
-PASSWORD_HASHERS = [
-    "accounts.hashers.TrilhaArgon2PasswordHasher",
-    "accounts.hashers.TrilhaPBKDF2PasswordHasher",
-]
-
 # Produção nunca aceita fallback de chave, banco SQLite ou wildcard de host.
 SECRET_KEY = required_env("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS")

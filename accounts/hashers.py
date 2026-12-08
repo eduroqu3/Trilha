@@ -1,6 +1,6 @@
 """Hashers de senha da TRILHA.
 
-A produção grava senhas novas com Argon2id, com parâmetros dentro da
+Todos os ambientes gravam senhas novas com Argon2id, com parâmetros dentro da
 recomendação mínima da OWASP para ambientes de CPU compartilhada. O PBKDF2 de
 600.000 iterações fica como alternativa para conferir hashes antigos; eles são
 regravados com Argon2id no próximo acesso.
