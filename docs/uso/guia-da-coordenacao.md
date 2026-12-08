@@ -1,10 +1,6 @@
-# Guia da coordenação — TRILHA
+﻿# Guia da coordenação
 
 Este guia orienta a coordenação pedagógica na rotina completa da escola: do primeiro acesso à leitura dos resultados e à conversa com os professores. Ele supõe que a escola já foi aprovada e que a conta da coordenação está ativa.
-
-**Revisão:** 06/12/2026. **Ambiente:** versão publicada em https://trilhaatual.onrender.com.
-
-![Painel da coordenação](../capturas/coordenacao-painel-1440.png)
 
 ## 1. Primeiro acesso
 
@@ -18,10 +14,10 @@ A coordenação trabalha em dois grupos:
 
 | Grupo | Telas | Para que servem |
 | --- | --- | --- |
-| **Gestão** | **Usuários**, **Estrutura**, **Ciclos**, **Escola** | Organizar pessoas, turmas, disciplinas, rodadas de avaliação e o cadastro da escola |
+| **Gestão** | **Usuários**, **Estrutura**, **Ciclos** | Organizar pessoas, turmas, disciplinas e rodadas de avaliação |
 | **Escuta** | **Resultados e relatórios**, **Moderação**, **Devolutivas**, **Avisos** | Ler o conjunto, cuidar dos comentários e conversar com os professores |
 
-O **Painel** fica em **Visão geral** e resume pendências: comentários aguardando moderação, devolutivas em aberto, ciclos em andamento e pessoas ativas. O ícone **?** explica os números.
+O cadastro da escola fica em **Escola**, no cartão da conta. O **Painel** resume o que pede atenção: comentários aguardando moderação, devolutivas em aberto, ciclos em andamento e pessoas ativas. O ícone **?** explica os números.
 
 ## 3. Preparar a escola
 
@@ -102,7 +98,7 @@ Em **Moderação**, cada comentário chega como **pendente**. A coordenação po
 - **aprovar** — o texto passa a aparecer para o professor;
 - **ocultar** — o texto sai da leitura pedagógica, mas permanece registrado para auditoria.
 
-O que ocultar: ofensas, dados pessoais, acusações sem relação com a aula e qualquer texto que permita identificar quem respondeu. O que aprovar: descrições de práticas, sugestões e críticas respeitosas, mesmo quando duras.
+A lista é paginada e as ações não recarregam a página. O que ocultar: ofensas, dados pessoais, acusações sem relação com a aula e qualquer texto que permita identificar quem respondeu. O que aprovar: descrições de práticas, sugestões e críticas respeitosas, mesmo quando duras.
 
 A moderação é uma responsabilidade pedagógica, não uma forma de suavizar todos os comentários. Ocultar tudo destrói a utilidade da escuta.
 

@@ -1,10 +1,6 @@
-# Guia do aluno — TRILHA
+# Guia do aluno
 
 Este guia mostra como usar o TRILHA para responder às avaliações da sua escola e acompanhar os avisos. Ele foi escrito para estudantes do ensino médio e técnico; não é preciso conhecer nada de tecnologia para seguir o percurso.
-
-**Revisão:** 06/12/2026. **Ambiente:** versão publicada em https://trilhaatual.onrender.com.
-
-![Painel do aluno](../capturas/aluno-painel-1440.png)
 
 ## 1. Entrar na plataforma
 
@@ -56,13 +52,17 @@ Em **Avisos** você encontra comunicados para toda a escola, para a sua turma ou
 
 Os avisos substituem comunicados internos, não emergências. Se algo exigir ação imediata, procure a coordenação pessoalmente.
 
-## 6. Cuidar da sua conta
+## 6. Avaliar a coordenação
+
+Quando a escola habilita a avaliação da coordenação, você registra uma **nota de 1 a 5**, sem texto. A participação é anônima e uma nova avaliação só fica disponível depois de **90 dias**.
+
+## 7. Cuidar da sua conta
 
 - Troque a senha quando a escola pedir ou quando você desconfiar que alguém a conhece.
 - Mantenha seu email atualizado: é por ele que chegam convites e confirmações.
 - Não compartilhe sua senha com colegas. A avaliação é individual, e o uso da sua conta por outra pessoa compromete o resultado.
 
-## 7. Perguntas rápidas
+## 8. Perguntas rápidas
 
 **O professor vai saber que fui eu que respondi?** Não. A participação e as respostas ficam separadas, e o professor só vê o conjunto com cinco respostas ou mais.
 
@@ -73,3 +73,5 @@ Os avisos substituem comunicados internos, não emergências. Se algo exigir aç
 **O que acontece se eu deixar uma pergunta em branco?** O sistema pede todas as perguntas obrigatórias. Se a pergunta não se aplica, marque “Não se aplica” em vez de deixar em branco.
 
 **Meus dados aparecem em algum lugar público?** Não. A escola vê apenas informações agregadas e, quando autorizado, o registro de que você participou.
+
+Para entender como a plataforma protege as respostas, veja [Privacidade e anonimato](../produto/privacidade-e-anonimato.md).

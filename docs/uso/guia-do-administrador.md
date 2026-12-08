@@ -1,19 +1,16 @@
-# Guia do administrador — TRILHA
+# Guia do administrador
 
 Este guia descreve a área administrativa do TRILHA: a análise de cadastros de escolas, a gestão de acessos e o modo demonstrativo. Ele é destinado à equipe que opera a plataforma, não à coordenação das escolas.
 
-**Revisão:** 06/12/2026. **Ambiente:** versão publicada em https://trilhaatual.onrender.com.
-
-![Painel administrativo](../capturas/admin-painel-1440.png)
-
 ## 1. Entrar e reconhecer o menu
 
-O administrador acessa com a conta administrativa da equipe. O menu tem um único grupo, **Administração**, com quatro telas:
+O administrador acessa com a conta administrativa da equipe. O menu tem um único grupo, **Administração**, com cinco telas:
 
 - **Painel** — escolas ativas, ciclos registrados, cadastros pendentes e últimas movimentações;
 - **Escolas** — lista das escolas aprovadas e acesso ao detalhe de cada uma;
 - **Modo demonstrativo** — seleção de contas para apresentações;
-- **Cadastros** — pedidos de abertura de escola aguardando análise.
+- **Cadastros** — pedidos de abertura de escola aguardando análise;
+- **Apresentação** — painel com QR Code para escuta coletiva em eventos.
 
 ## 2. Analisar cadastros
 
@@ -43,7 +40,7 @@ Em **Escolas**, a lista mostra situação, contatos e data de aprovação. O det
 
 ### Ativar e desativar
 
-**Desativar escola** bloqueia o login de todas as contas daquela escola, preservando os dados. **Ativar escola** devolve o acesso. Use a desativação para inadimplência administrativa, encerramento de parceria ou suspeita de uso indevido, sempre com registro do motivo.
+**Desativar escola** bloqueia o login de todas as contas daquela escola, preservando os dados. **Ativar escola** devolve o acesso. Use a desativação para encerramento de parceria ou suspeita de uso indevido, sempre com registro do motivo.
 
 ### Remover escola
 
@@ -65,13 +62,24 @@ Cuidados:
 - contas sem acesso ativo aparecem na lista, mas não podem ser abertas;
 - a troca de sessão é registrada para auditoria.
 
-## 5. Acompanhar a operação
+## 5. Conduzir a apresentação pública
+
+Em **Apresentação**, o administrador abre uma sessão com QR Code para que o público responda a uma pergunta única pelo celular.
+
+1. Clique em **Abrir apresentação**. O sistema gera o QR Code e o endereço de participação.
+2. Projete a tela para o público. Cada participante acessa o link, sem cadastro.
+3. Acompanhe as respostas chegando em tempo real.
+4. Use **Novo QR** para rotacionar o código e **Encerrar** ao final; **Limpar** apaga as respostas da sessão.
+
+A apresentação é isolada da área escolar: ela usa uma escola própria de demonstração e não altera os ciclos das escolas reais.
+
+## 6. Acompanhar a operação
 
 O **Painel** administrativo dá a visão geral da plataforma: escolas ativas, ciclos registrados e cadastros pendentes. Ele não mostra respostas de estudantes nem resultados por escola.
 
-Para acompanhar a saúde do serviço, a equipe técnica usa os registros de entrega de email. Esses dados ficam na documentação técnica, no Notion da equipe.
+Para acompanhar a saúde do serviço, a equipe técnica usa os registros de entrega de email e os logs da aplicação, descritos em [Emails](../tecnico/emails.md) e [Operação](../tecnico/operacao.md).
 
-## 6. Boas práticas
+## 7. Boas práticas
 
 - responda aos cadastros em até dois dias úteis;
 - confirme os dados da escola por um canal independente antes de aprovar;
@@ -80,7 +88,7 @@ Para acompanhar a saúde do serviço, a equipe técnica usa os registros de entr
 - ao terminar uma apresentação, saia do modo demonstrativo antes de fechar o navegador;
 - nunca publique capturas com dados de escolas reais.
 
-## 7. Perguntas rápidas
+## 8. Perguntas rápidas
 
 **Aprovar já libera o login da coordenação?** Não. A escola é ativada, mas o primeiro acesso depende da confirmação do email.
 

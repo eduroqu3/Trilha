@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Django command-line entry point for the TRILHA landing page."""
+"""Ponto de entrada de linha de comando do Django para o TRILHA."""
 import os
 import sys
 

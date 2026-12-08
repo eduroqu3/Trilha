@@ -1,18 +1,16 @@
-# Guia do professor — TRILHA
+# Guia do professor
 
 Este guia reúne o que o professor precisa para acompanhar os resultados da escuta, conversar com a coordenação e manter suas turmas atualizadas. O TRILHA foi desenhado para apoiar a prática pedagógica, não para ranquear professores.
 
-**Revisão:** 06/12/2026. **Ambiente:** versão publicada em https://trilhaatual.onrender.com.
-
-![Painel do professor](../capturas/professor-painel-1440.png)
-
 ## 1. Entrar e reconhecer o menu
 
-Use o email e a senha cadastrados pela escola. No menu lateral, o professor encontra três grupos:
+Use o email e a senha cadastrados pela escola. No menu lateral, o professor encontra:
 
 - **Visão geral:** **Painel** e **Meus resultados**;
 - **Escuta:** **Devolutivas**;
 - **Escola:** **Incluir aluno** e **Turmas e alunos**.
+
+O link **Perfil** fica no cartão da conta, no topo do menu.
 
 ## 2. Ler o painel
 
@@ -23,9 +21,8 @@ O painel nunca mostra respostas individuais. Ele indica o que já pode ser lido 
 ## 3. Consultar “Meus resultados”
 
 1. No menu, escolha **Meus resultados**.
-2. Selecione o ciclo encerrado que deseja consultar.
-3. Percorra as abas: **visão geral**, **por pergunta**, **por vínculo**, **por disciplina** e **por turma**, conforme a sua atuação.
-4. Use os filtros para recortar o período ou a turma.
+2. Selecione o ciclo e recorte por turma e disciplina. Os filtros atualizam o painel sem recarregar a página.
+3. Percorra as quatro leituras: **visão geral** (média, participação e distribuição), **perguntas**, **vínculos** e **comparação** entre ciclos equivalentes.
 
 O que você vê:
 
@@ -41,6 +38,8 @@ O que você não vê:
 - qualquer dado com menos de **cinco respostas**.
 
 Quando o número mínimo não é atingido, a tela explica a ocultação em vez de mostrar um número frágil. Isso protege os estudantes e também evita conclusões precipitadas sobre o seu trabalho.
+
+O botão **Exportar painel (CSV)** gera o recorte atual e só fica disponível quando o indicador está liberado. O botão **Alterar email** permite atualizar o endereço de acesso confirmando a senha atual.
 
 ## 4. Usar os resultados com responsabilidade
 
@@ -81,11 +80,11 @@ Essa área serve para organizar a participação, não para acompanhar respostas
 
 ## 7. Avaliar a coordenação
 
-Quando a escola abre a avaliação da coordenação, você pode registrar uma **nota de 1 a 5**, sem comentário. A participação é anônima e uma nova avaliação só fica disponível depois de **90 dias**.
+Quando a escola habilita a avaliação da coordenação, você pode registrar uma **nota de 1 a 5**, sem comentário. A participação é anônima e uma nova avaliação só fica disponível depois de **90 dias**.
 
 ## 8. Perguntas rápidas
 
-**Por que meus resultados estão ocultos?** Porque o ciclo ainda não tem cinco respostas. Aguarde o encerramento e o fechamento do período de respostas.
+**Por que meus resultados estão ocultos?** Porque o recorte ainda não tem cinco respostas. Aguarde o encerramento e o fechamento do período de respostas.
 
 **Posso ver os comentários?** Apenas os aprovados pela coordenação. Comentários pendentes ou ocultos não aparecem.
 

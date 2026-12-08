@@ -1,8 +1,6 @@
-# Privacidade e anonimato no TRILHA
+# Privacidade e anonimato
 
-Este documento explica, em linguagem simples, como o TRILHA protege quem responde, o que a escola consegue ver e quais limites o anonimato tem. Ele é destinado a estudantes, professores, coordenação e equipe administrativa.
-
-**Revisão:** 06/12/2026.
+Este documento explica, em linguagem simples, como o TRILHA protege quem responde, o que a escola consegue ver e quais limites o anonimato tem. Ele é destinado a estudantes, professores, coordenação e equipe administrativa. O desenho das tabelas está em [Modelo de dados](../tecnico/modelo-de-dados.md).
 
 ## 1. O que o TRILHA registra
 
@@ -66,9 +64,9 @@ Recomendações práticas:
 ## 6. Proteções técnicas
 
 - O banco de dados é acessado **apenas pelo backend**; o navegador nunca recebe credenciais do banco.
-- O RLS está habilitado em todas as tabelas públicas, sem políticas para acesso anônimo: mesmo com uma chave exposta, o acesso direto pelo navegador permanece bloqueado.
+- O RLS está habilitado em todas as 34 tabelas do schema público, sem políticas para acesso anônimo: mesmo com uma chave exposta, o acesso direto pelo navegador permanece bloqueado.
 - Cada requisição é autorizada pelo papel do usuário e pela escola à qual ele pertence.
-- Senhas são armazenadas com hash PBKDF2-SHA256 e número de iterações acima da recomendação mínima da OWASP.
+- Em produção, senhas novas são gravadas com Argon2id dentro dos parâmetros recomendados pela OWASP; hashes antigos de PBKDF2-SHA256 são regravados no próximo acesso.
 - Convites e links de confirmação são assinados e expiram em três dias.
 - Cookies seguros, proteção CSRF e HTTPS são obrigatórios em produção.
 - Ações administrativas e trocas de sessão são registradas em log de auditoria.
@@ -84,9 +82,9 @@ Recomendações práticas:
 
 ## 8. Responsabilidades
 
-Neste desenho, a escola define as finalidades da escuta, o período, as perguntas e o público; a equipe que opera o TRILHA mantém a infraestrutura e as proteções técnicas. Antes de usar o sistema com dados reais, a escola deve revisar sua política de privacidade, informar estudantes e responsáveis e definir quem acessa o quê.
+A escola define as finalidades da escuta, o período, as perguntas e o público; a equipe que opera o TRILHA mantém a infraestrutura e as proteções técnicas. Antes de usar o sistema com dados reais, a escola deve revisar sua política de privacidade, informar estudantes e responsáveis e definir quem acessa o quê.
 
-Este documento descreve o comportamento do produto e não substitui orientação jurídica. A política de privacidade institucional ainda será publicada; até lá, o uso com dados reais deve ficar restrito a pilotos acompanhados pela coordenação.
+Este documento descreve o comportamento do produto e não substitui orientação jurídica. O uso com dados reais deve seguir a política de privacidade da instituição que opera a plataforma.
 
 ## 9. Perguntas rápidas
 
@@ -96,6 +94,6 @@ Este documento descreve o comportamento do produto e não substitui orientação
 
 **Por que meu comentário não apareceu?** Ele pode estar pendente de moderação ou ter sido ocultado.
 
-**Meus dados são vendidos ou compartilhados?** Não. O sistema não tem publicidade nem compartilhamento com terceiros; os dados ficam no banco do TRILHA e são usados para a escuta da escola.
+**Meus dados são vendidos ou compartilhados?** Não. O sistema não tem publicidade nem compartilhamento com terceiros; os dados ficam no banco da TRILHA e são usados para a escuta da escola.
 
 **Posso pedir a exclusão dos meus dados?** A escola é a responsável pelo cadastro. Procure a coordenação para solicitar correção ou exclusão; a plataforma preserva apenas o que for necessário para auditoria.

@@ -5,9 +5,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-E6A447?style=flat-square" alt="Status: em desenvolvimento">
   <img src="https://img.shields.io/badge/Plataforma-Web%20responsiva-216B58?style=flat-square" alt="Plataforma web responsiva">
-  <img src="https://img.shields.io/badge/Foco-Escuta%20pedag%C3%B3gica-243A31?style=flat-square" alt="Foco em escuta pedagógica">
+  <img src="https://img.shields.io/badge/Backend-Django%205.2-243A31?style=flat-square" alt="Backend em Django 5.2">
+  <img src="https://img.shields.io/badge/Banco-PostgreSQL-E6A447?style=flat-square" alt="Banco PostgreSQL">
+  <img src="https://img.shields.io/badge/Foco-Escuta%20pedag%C3%B3gica-216B58?style=flat-square" alt="Foco em escuta pedagógica">
 </p>
 
 <p align="center">
@@ -27,11 +28,9 @@ A proposta é simples: transformar a escuta em um ciclo contínuo. A coordenaç�
 - Aplicação: https://trilhaatual.onrender.com
 - Área interna (após o login): https://trilhaatual.onrender.com/conta/painel/
 
-A versão publicada roda em um serviço gratuito que pode hibernar quando fica algum tempo sem visitas. Por isso, a primeira página após um período de inatividade pode levar alguns segundos para abrir; as seguintes são rápidas.
+O serviço roda em um plano gratuito que pode hibernar quando fica algum tempo sem visitas. A primeira página após um período de inatividade pode levar alguns segundos para abrir; as seguintes são rápidas.
 
 ## Como funciona
-
-O TRILHA organiza a escuta em quatro momentos:
 
 1. **A escola prepara a rodada.** A coordenação cria um ciclo de avaliação com período, perguntas e participantes, e comunica prazos e novidades pelos avisos da escola.
 2. **O estudante responde.** Cada aluno avalia os professores das suas turmas em uma escala de 1 a 5, com a opção “Não se aplica” e um comentário opcional. A participação é registrada, mas as respostas não ficam ligadas a ela.
@@ -42,12 +41,12 @@ Três princípios sustentam o produto: **anonimato por desenho**, **divulgação
 
 ## Para quem é
 
-| Perfil | O que faz no TRILHA |
-| --- | --- |
-| **Aluno** | Responde às avaliações das próprias matrículas, lê avisos e acompanha os indicadores liberados |
-| **Professor** | Consulta os próprios resultados agregados, conversa por devolutivas e inclui alunos nas turmas sob sua responsabilidade |
-| **Coordenação** | Administra a escola, usuários, turmas, ciclos, questionários, moderação, devolutivas, avisos e resultados |
-| **Administrador** | Analisa cadastros de escolas, ativa ou desativa acessos e conduz apresentações no modo demonstrativo |
+| Perfil | O que faz no TRILHA | Guia |
+| --- | --- | --- |
+| **Aluno** | Responde às avaliações das próprias matrículas, lê avisos e acompanha os indicadores liberados | [Guia do aluno](docs/uso/guia-do-aluno.md) |
+| **Professor** | Consulta os próprios resultados agregados, conversa por devolutivas e inclui alunos nas turmas sob sua responsabilidade | [Guia do professor](docs/uso/guia-do-professor.md) |
+| **Coordenação** | Administra a escola, usuários, turmas, ciclos, questionários, moderação, devolutivas, avisos e resultados | [Guia da coordenação](docs/uso/guia-da-coordenacao.md) |
+| **Administrador** | Analisa cadastros de escolas, ativa ou desativa acessos e conduz apresentações no modo demonstrativo | [Guia do administrador](docs/uso/guia-do-administrador.md) |
 
 ## Regras de privacidade
 
@@ -58,50 +57,110 @@ Três princípios sustentam o produto: **anonimato por desenho**, **divulgação
 - Comparações só acontecem entre ciclos equivalentes e encerrados.
 - Não há ranking de professores, de turmas ou de escolas.
 
-O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou textos livres ainda podem permitir inferência. Por isso, o produto combina o limiar de respostas, a separação dos dados e a moderação. As orientações completas estão em [Privacidade e anonimato](docs/PRIVACIDADE_E_ANONIMATO.md).
+O anonimato não é absoluto: turmas pequenas, respostas muito específicas ou textos livres ainda podem permitir inferência. Por isso, o produto combina o limiar de respostas, a separação dos dados e a moderação. As orientações completas estão em [Privacidade e anonimato](docs/produto/privacidade-e-anonimato.md).
 
-## Documentação
+## Tecnologia
 
-| Documento | Para quem | Conteúdo |
-| --- | --- | --- |
-| [Visão do produto](docs/GUIA_PRODUTO.md) | Todos | Problema, proposta, princípios e limites |
-| [Guia do aluno](docs/GUIA_DO_ALUNO.md) | Estudantes | Como responder e acompanhar avisos |
-| [Guia do professor](docs/GUIA_DO_PROFESSOR.md) | Professores | Resultados, devolutivas e turmas |
-| [Guia da coordenação](docs/GUIA_DA_COORDENACAO.md) | Coordenação | Ciclos, pessoas, moderação e relatórios |
-| [Guia do administrador](docs/GUIA_DO_ADMINISTRADOR.md) | Administração | Cadastros, escolas e modo demonstrativo |
-| [Privacidade e anonimato](docs/PRIVACIDADE_E_ANONIMATO.md) | Todos | O que é protegido e como |
-| [Perguntas frequentes](docs/PERGUNTAS_FREQUENTES.md) | Todos | Dúvidas comuns em linguagem simples |
-| [Emails da TRILHA](docs/GUIA_EMAILS.md) | Equipe técnica | Cada aviso, quando sai e para quem |
+| Camada | Decisão |
+| --- | --- |
+| Aplicação | Django 5.2 com páginas renderizadas no servidor |
+| Banco | PostgreSQL no Supabase, acessado apenas pelo backend, com RLS habilitado |
+| Estáticos | CSS e JavaScript próprios, servidos pelo WhiteNoise |
+| Email | API do Brevo, com registro idempotente de entregas |
+| Servidor | Gunicorn, publicado como Web Service no Render |
+| Qualidade | 108 testes automatizados com o `TestCase` do Django |
 
-A documentação técnica detalhada — arquitetura, modelo de dados, operação e qualidade — fica no [Notion da equipe](https://app.notion.com/p/42c9a6467cfc81e88199f469377875d8), para não misturar o material de uso com o material de manutenção.
+O detalhamento está em [Arquitetura](docs/tecnico/arquitetura.md) e [Modelo de dados](docs/tecnico/modelo-de-dados.md).
 
+## Instalação local
 
+Pré-requisitos: Python 3.12 e um banco PostgreSQL acessível (pode ser um projeto Supabase próprio).
 
-## Estado atual
+1. **Clone o repositório e crie o ambiente virtual.**
 
-- Fluxos de cadastro e aprovação de escola, gestão escolar, ciclos e questionários, avaliação docente e da coordenação, moderação, devolutivas, avisos, resultados e exportações implementados.
-- Interface interna em creme, branco, verde profundo e dourado, com listas pesquisáveis, foco visível e navegação por teclado.
-- Banco PostgreSQL no Supabase, com RLS habilitado e acesso apenas pelo backend.
-- Envio transacional pela API do Brevo, com registro de entregas por email e 19 avisos transacionais cobrindo as ações importantes de cada perfil (ver [Emails da TRILHA](docs/GUIA_EMAILS.md)).
-- 86 testes automatizados aprovados e verificação de configuração sem apontamentos.
-- Auditorias de layout em 360 px e de acessibilidade sem ocorrências críticas.
+   ```powershell
+   git clone https://github.com/eduroqu3/Trilha.git
+   cd Trilha
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
 
-**Próximos passos:** validar a entrega real de emails em produção, revisar os textos com uma escola parceira, concluir a auditoria de acessibilidade com leitor de tela e publicar a política de privacidade institucional.
+2. **Crie o arquivo de variáveis.**
+
+   ```powershell
+   Copy-Item .env.local.example .env
+   ```
+
+   Preencha `DJANGO_SECRET_KEY` e `DATABASE_URL`. Para não enviar emails reais durante o desenvolvimento, use `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`.
+
+3. **Prepare o banco.**
+
+   ```powershell
+   python manage.py migrate
+   ```
+
+4. **Crie um acesso administrativo.**
+
+   ```powershell
+   python manage.py createsuperuser
+   ```
+
+5. **Rode o servidor.**
+
+   ```powershell
+   python manage.py runserver
+   ```
+
+   A landing page fica em http://127.0.0.1:8000 e a área interna em http://127.0.0.1:8000/conta/entrar/.
+
+6. **Confira a instalação.**
+
+   ```powershell
+   python manage.py check
+   python manage.py test
+   ```
+
+Os testes criam um banco temporário a partir da `DATABASE_URL`; para não interferir em um banco de demonstração, aponte a variável para um PostgreSQL de desenvolvimento. As rotinas de teste, as convenções e o caminho para acrescentar funcionalidades estão em [Desenvolvimento](docs/tecnico/desenvolvimento.md).
 
 ## Estrutura do repositório
 
 ```text
-accounts/     domínio, views, formulários, métricas, email, comandos e testes
-config/       configurações, URLs, WSGI e páginas de erro
+accounts/     domínio, views, formulários, métricas, resultados, emails, comandos e testes
+config/       configurações por ambiente, URLs, WSGI e páginas de erro
 templates/    landing, autenticação, área interna e emails
-static/       CSS, JavaScript, imagens e fonte Tailwind
-scripts/      captura e auditoria visual com Playwright
-docs/         guias de uso
+static/       CSS, JavaScript e imagens
+docs/         documentação de produto, de uso e técnica
+build.sh      instalação das dependências, checagem e coleta de estáticos
+render.yaml   declaração do Web Service publicado
 ```
+
+## Documentação
+
+O índice completo está em [docs/README.md](docs/README.md).
+
+| Documento | Para quem | Conteúdo |
+| --- | --- | --- |
+| [Visão do produto](docs/produto/visao-do-produto.md) | Todos | Problema, proposta, princípios e limites |
+| [Privacidade e anonimato](docs/produto/privacidade-e-anonimato.md) | Todos | O que é protegido e como |
+| [Guia do aluno](docs/uso/guia-do-aluno.md) | Estudantes | Como responder e acompanhar avisos |
+| [Guia do professor](docs/uso/guia-do-professor.md) | Professores | Resultados, devolutivas e turmas |
+| [Guia da coordenação](docs/uso/guia-da-coordenacao.md) | Coordenação | Ciclos, pessoas, moderação e relatórios |
+| [Guia do administrador](docs/uso/guia-do-administrador.md) | Administração | Cadastros, escolas e modo demonstrativo |
+| [Perguntas frequentes](docs/uso/perguntas-frequentes.md) | Todos | Dúvidas comuns em linguagem simples |
+| [Arquitetura](docs/tecnico/arquitetura.md) | Equipe técnica | Stack, camadas, módulos e segurança |
+| [Modelo de dados](docs/tecnico/modelo-de-dados.md) | Equipe técnica | Tabelas, relacionamentos, migrações e RLS |
+| [Emails](docs/tecnico/emails.md) | Equipe técnica | Cada aviso, quando sai e para quem |
+| [Operação](docs/tecnico/operacao.md) | Equipe técnica | Variáveis, deploy, banco, seed e monitoramento |
+| [Desenvolvimento](docs/tecnico/desenvolvimento.md) | Equipe técnica | Testes, convenções e novas funcionalidades |
+
+## Deploy
+
+O serviço publicado é declarado em `render.yaml` e atualiza a cada push na branch `ProjetoFinal`. O build instala as dependências, roda `check --deploy` e coleta os estáticos; as migrações são aplicadas ao banco antes ou logo depois da publicação. Os passos, as variáveis e a verificação de saúde estão em [Operação](docs/tecnico/operacao.md).
 
 ## Dados de demonstração
 
-As imagens e os exemplos deste repositório usam dados sintéticos, criados apenas para demonstração. O TRILHA não deve receber dados pessoais reais sem a validação da escola e a revisão da política de privacidade.
+O comando `seed_synthetic_data` recria um cenário escolar fictício com escolas, pessoas, ciclos, respostas, comentários e avisos. O TRILHA não deve receber dados pessoais reais em ambientes de demonstração; o uso com dados de escolas reais segue a política de privacidade da instituição que opera a plataforma.
 
 ## Créditos
 

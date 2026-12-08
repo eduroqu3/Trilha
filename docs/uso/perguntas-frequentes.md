@@ -1,14 +1,12 @@
-# Perguntas frequentes — TRILHA
+# Perguntas frequentes
 
 Respostas curtas para as dúvidas mais comuns sobre a plataforma. Cada resposta indica o guia completo quando há mais detalhes.
 
-**Revisão:** 06/12/2026.
-
 ## Acesso e contas
 
-**Como entro no TRILHA?** Com o email e a senha cadastrados pela escola, no endereço https://trilhaatual.onrender.com. A primeira página pode demorar alguns segundos se o serviço estiver hibernando.
+**Como entro no TRILHA?** Com o email e a senha cadastrados pela escola, no endereço publicado da aplicação. A primeira página pode demorar alguns segundos se o serviço estiver hibernando.
 
-**Esqueci minha senha. O que faço?** Procure a coordenação. Ela pode orientar o acesso ou gerar uma credencial temporária; troque a senha no primeiro acesso.
+**Esqueci minha senha. O que faço?** Use **Esqueci minha senha** na tela de login ou procure a coordenação. Ela pode orientar o acesso ou gerar uma credencial temporária; troque a senha no primeiro acesso.
 
 **Meu convite expirou. E agora?** Convites duram três dias. Peça um novo convite a quem o enviou: a coordenação ou um professor responsável pela sua turma.
 
@@ -28,7 +26,7 @@ Respostas curtas para as dúvidas mais comuns sobre a plataforma. Cada resposta 
 
 **Por que não vejo a avaliação de um professor?** O vínculo pode não estar no ciclo, o período pode não ter começado ou você pode já ter respondido.
 
-**Quem avalia a coordenação?** Os participantes habilitados no ciclo, com uma nota de 1 a 5 e sem texto. Uma nova avaliação só fica disponível após 90 dias.
+**Quem avalia a coordenação?** Os participantes habilitados, com uma nota de 1 a 5 e sem texto. Uma nova avaliação só fica disponível após 90 dias.
 
 ## Resultados e privacidade
 
@@ -70,10 +68,10 @@ Respostas curtas para as dúvidas mais comuns sobre a plataforma. Cada resposta 
 
 ## Suporte e documentos
 
-**Onde encontro instruções detalhadas?** Nos guias por perfil: [aluno](GUIA_DO_ALUNO.md), [professor](GUIA_DO_PROFESSOR.md), [coordenação](GUIA_DA_COORDENACAO.md) e [administrador](GUIA_DO_ADMINISTRADOR.md).
+**Onde encontro instruções detalhadas?** Nos guias por perfil: [aluno](guia-do-aluno.md), [professor](guia-do-professor.md), [coordenação](guia-da-coordenacao.md) e [administrador](guia-do-administrador.md).
 
-**Como entendo as proteções de privacidade?** Veja [Privacidade e anonimato](PRIVACIDADE_E_ANONIMATO.md).
+**Como entendo as proteções de privacidade?** Veja [Privacidade e anonimato](../produto/privacidade-e-anonimato.md).
 
-**A documentação técnica está disponível?** Sim, no Notion da equipe, separada dos guias de uso para não misturar manutenção com operação.
+**A documentação técnica está disponível?** Sim, na pasta [técnica](../tecnico/arquitetura.md) desta documentação e no índice geral.
 
 **Encontrei um erro ou tenho uma sugestão. Como envio?** Fale com a coordenação da escola ou com a equipe do projeto. Capturas de tela ajudam, desde que não exponham dados pessoais.

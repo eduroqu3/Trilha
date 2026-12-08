@@ -138,7 +138,6 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-# O fonte Tailwind em static/src é usado na compilação, não é um artefato servido.
 STATICFILES_DIRS = [
     ("css", BASE_DIR / "static/css"),
     ("img", BASE_DIR / "static/img"),
