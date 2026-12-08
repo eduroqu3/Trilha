@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.core.validators import EmailValidator
 from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase, TransactionTestCase
@@ -182,6 +183,22 @@ class SyntheticSeedCommandTests(TestCase):
         coordinator = User.objects.filter(role=User.Role.COORDINATOR).first()
         self.client.force_login(coordinator)
         self.assertEqual(self.client.get(reverse("accounts:dashboard")).status_code, 200)
+
+    def test_seeded_emails_are_plain_and_accepted_by_the_login_form(self):
+        call_command("seed_synthetic_data", stdout=StringIO())
+        validator = EmailValidator()
+        emails = list(User.objects.exclude(email="").values_list("email", flat=True))
+        self.assertGreater(len(emails), 60)
+        for email in emails:
+            self.assertTrue(email.isascii(), email)
+            validator(email)
+
+        teacher = User.objects.filter(role=User.Role.TEACHER).order_by("id").first()
+        response = self.client.post(
+            reverse("accounts:login"),
+            {"username": teacher.email, "password": "Trilha123"},
+        )
+        self.assertEqual(response.status_code, 302)
 
     def test_seed_can_be_repeated_without_duplicate_demo_data(self):
         call_command("seed_synthetic_data", stdout=StringIO())

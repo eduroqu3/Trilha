@@ -25,6 +25,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
+from django.utils.text import slugify
 
 from accounts.cycle_config import default_selection
 from accounts.evaluation_metrics import ensure_default_questions
@@ -385,7 +386,7 @@ class Command(BaseCommand):
 
         user_rows = [
             {
-                "email": f"coordenacao.{first.lower()}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                "email": f"coordenacao.{slugify(first)}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
                 "first_name": first,
                 "last_name": last,
                 "role": User.Role.COORDINATOR,
@@ -395,7 +396,7 @@ class Command(BaseCommand):
         ]
         user_rows += [
             {
-                "email": f"{first.lower()}.{last.lower()}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                "email": f"{slugify(first)}.{slugify(last)}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
                 "first_name": first,
                 "last_name": last,
                 "role": User.Role.TEACHER,
@@ -409,7 +410,7 @@ class Command(BaseCommand):
             last = LAST_NAMES[(index * 5 + 3) % len(LAST_NAMES)]
             student_rows.append(
                 {
-                    "email": f"aluno.{first.lower()}.{last.lower()}{index + 1}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
+                    "email": f"aluno.{slugify(first)}.{slugify(last)}{index + 1}@{spec['slug'].replace('apresentacao-', '')}.edu.br",
                     "first_name": first,
                     "last_name": last,
                     "role": User.Role.STUDENT,
